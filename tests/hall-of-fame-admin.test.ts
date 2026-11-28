@@ -83,6 +83,8 @@ test("W1 invite payload requires explicit user selection and confirmation and st
     eventYear: 2026,
     inductionReason: "2024年获奖，2026年入选二级成员",
     tag: "ACM 区域赛金牌",
+    honorTitle: "算法竞赛先锋",
+    awardProject: "ACM 程序设计竞赛省级金牌",
   });
   assert.equal(valid.ok, true);
   if (valid.ok) {
@@ -94,6 +96,8 @@ test("W1 invite payload requires explicit user selection and confirmation and st
       eventYear: 2026,
       inductionReason: "2024年获奖，2026年入选二级成员",
       tag: "ACM 区域赛金牌",
+      honorTitle: "算法竞赛先锋",
+      awardProject: "ACM 程序设计竞赛省级金牌",
     });
     assert.equal("name" in valid.data, false);
     assert.equal("college" in valid.data, false);
@@ -178,6 +182,8 @@ test("W3 update payload requires expectedRevision and forbids direct level edits
     status: "active",
     displayOrder: 1,
     tag: "算法竞赛一等奖",
+    honorTitle: "算法先锋",
+    awardProject: "ACM 程序设计竞赛省级金奖",
     bio: "长期参与算法设计与数据建模赛事。",
     adminBio: "",
   });
@@ -185,13 +191,15 @@ test("W3 update payload requires expectedRevision and forbids direct level edits
   if (update.ok) {
     assert.equal(update.data.expectedRevision, 3);
     assert.equal(update.data.memberStatus, "honorary");
+    assert.equal(update.data.honorTitle, "算法先锋");
+    assert.equal(update.data.awardProject, "ACM 程序设计竞赛省级金奖");
     assert.equal("level" in update.data, false);
   }
 
-  // 进阶目标严格查配置表，不根据数字大小推断方向
+  // 等级纠错目标严格查配置表，不根据数字大小推断方向。
   assert.deepEqual(getAllowedPromotionTargets(1), [2, 3]);
-  assert.deepEqual(getAllowedPromotionTargets(2), [3]);
-  assert.deepEqual(getAllowedPromotionTargets(3), []);
+  assert.deepEqual(getAllowedPromotionTargets(2), [1, 3]);
+  assert.deepEqual(getAllowedPromotionTargets(3), [1, 2]);
   assert.deepEqual(getAllowedPromotionTargets(null), [1, 2, 3]);
   assert.deepEqual(getAllowedPromotionTargets(3, { 3: [1] }), [1]);
 
@@ -233,6 +241,7 @@ test("W3 update payload requires expectedRevision and forbids direct level edits
   );
   assert.match(editDialogSource, /读取最新版本/);
   assert.match(editDialogSource, /采用新版本号并保留当前草稿/);
+  assert.match(editDialogSource, /调整等级/);
 
   const adminPageSource = readFileSync(
     "src/app/(dashboard)/admin/hall-of-fame/page.tsx",
@@ -574,12 +583,13 @@ test("F2 admin milestone history renders reasons, both years, multi-promotions, 
   assert.match(milestonesHtml, /入选年份：2025 年/);
   assert.match(
     milestonesHtml,
-    /2024年取得数学建模竞赛省级一等奖，2025年入选一级成员。/,
+    /2024年取得数学建模竞赛省级一等奖，2025年入选天骄。/,
   );
-  assert.match(milestonesHtml, /一级成员 → 二级成员/);
-  assert.match(milestonesHtml, /二级成员 → 三级成员/);
+  assert.match(milestonesHtml, /天骄 → 地英/);
+  assert.match(milestonesHtml, /地英 → 人杰/);
+  assert.match(milestonesHtml, /等级调整/);
   assert.match(milestonesHtml, /成绩年份：2026 年/);
-  assert.match(milestonesHtml, /进阶年份：2026 年/);
+  assert.match(milestonesHtml, /调整年份：2026 年/);
   assert.doesNotMatch(milestonesHtml, /<script>/);
   assert.match(milestonesHtml, /&lt;script&gt;/);
 

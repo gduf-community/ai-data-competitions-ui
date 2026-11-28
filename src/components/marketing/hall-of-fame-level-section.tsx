@@ -9,6 +9,7 @@ import type {
 } from "@/lib/contracts/profiles";
 import {
   getHallOfFameLevelMeta,
+  getHallOfFameLevelHref,
   HALL_OF_FAME_LEVEL_ORDER,
   type HallOfFameLevel,
 } from "@/lib/hall-of-fame";
@@ -50,7 +51,7 @@ export function HallOfFameLevelSection({
           </div>
 
           <Link
-            href={`/hall-of-fame/${level}`}
+            href={getHallOfFameLevelHref(level)}
             className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
           >
             查看本级详情

@@ -8,12 +8,12 @@ export interface HallOfFameLevelMeta {
   shortName: string;
   description: string;
   allowedPromotionTargets: readonly HallOfFameLevel[];
-  /** 正式称号与进阶方向由维护者最终确认；未确认前使用中性等级占位。 */
-  policyConfirmed: false;
+  /** 等级名称来自老师确认的表格；等级纠错方向由该配置显式维护。 */
+  policyConfirmed: boolean;
 }
 
 /**
- * 名人堂三级展示与进阶方向集中配置。
+ * 名人堂三级展示与等级调整方向集中配置。
  * 等级高低与可进阶目标仅由该配置表显式声明，严禁根据数字大小比较推断业务含义。
  */
 export const HALL_OF_FAME_LEVEL_CONFIG: Record<
@@ -22,30 +22,27 @@ export const HALL_OF_FAME_LEVEL_CONFIG: Record<
 > = {
   1: {
     level: 1,
-    name: "一级成员",
-    shortName: "一级",
-    description:
-      "在学院竞赛训练与各类赛事中表现突出、经正式核验入选的名人堂成员（中性等级占位名称）。",
+    name: "天骄",
+    shortName: "天骄",
+    description: "名人堂最高等级，收录经正式核验取得突出竞赛成绩的成员。",
     allowedPromotionTargets: [2, 3],
-    policyConfirmed: false,
+    policyConfirmed: true,
   },
   2: {
     level: 2,
-    name: "二级成员",
-    shortName: "二级",
-    description:
-      "持续在高水平赛事中取得优异成绩并承担骨干引领作用的名人堂成员（中性等级占位名称）。",
-    allowedPromotionTargets: [3],
-    policyConfirmed: false,
+    name: "地英",
+    shortName: "地英",
+    description: "名人堂第二等级，收录经正式核验取得优秀竞赛成绩的成员。",
+    allowedPromotionTargets: [1, 3],
+    policyConfirmed: true,
   },
   3: {
     level: 3,
-    name: "三级成员",
-    shortName: "三级",
-    description:
-      "在学院竞赛历程中具有代表性与深远影响的高阶名人堂成员（中性等级占位名称）。",
-    allowedPromotionTargets: [],
-    policyConfirmed: false,
+    name: "人杰",
+    shortName: "人杰",
+    description: "名人堂第三等级，收录经正式核验入选的竞赛优秀成员。",
+    allowedPromotionTargets: [1, 2],
+    policyConfirmed: true,
   },
 };
 
@@ -53,6 +50,16 @@ export function getHallOfFameLevelMeta(
   level: HallOfFameLevel,
 ): HallOfFameLevelMeta {
   return HALL_OF_FAME_LEVEL_CONFIG[level];
+}
+
+export function getHallOfFameLevelSlug(level: HallOfFameLevel): string {
+  if (level === 1) return "tianjiao";
+  if (level === 2) return "diying";
+  return "renjie";
+}
+
+export function getHallOfFameLevelHref(level: HallOfFameLevel): string {
+  return `/hall-of-fame#${getHallOfFameLevelSlug(level)}`;
 }
 
 export function getAllowedPromotionTargets(
@@ -127,7 +134,7 @@ export const HALL_OF_FAME_PHOTO_REVIEW_LABELS = {
 
 export const HALL_OF_FAME_MILESTONE_TYPE_LABELS = {
   inducted: "首次入选",
-  promoted: "进阶晋级",
+  promoted: "等级调整",
 } as const;
 
 export const HALL_OF_FAME_PHOTO_MAX_BYTES = 5 * 1024 * 1024;

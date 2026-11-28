@@ -82,6 +82,8 @@ export const syntheticAdminEntries: AdminHallOfFameEntry[] = [
     displayGrade: "2023级",
     displayCollege: "信息学院",
     displayMajor: "软件工程",
+    honorTitle: "算法先锋",
+    awardProject: "ACM 程序设计竞赛省级金奖",
     college: "信息学院",
     tag: "算法竞赛一等奖",
     bio: "长期参与算法设计与数据建模赛事。",
@@ -104,7 +106,7 @@ export const syntheticAdminEntries: AdminHallOfFameEntry[] = [
         toLevel: 1,
         achievementYear: 2024,
         eventYear: 2025,
-        reason: "2024年取得数学建模竞赛省级一等奖，2025年入选一级成员。",
+        reason: "2024年取得数学建模竞赛省级一等奖，2025年入选天骄。",
       },
       {
         id: "40000000-0000-4000-8000-000000000402",
@@ -113,7 +115,7 @@ export const syntheticAdminEntries: AdminHallOfFameEntry[] = [
         toLevel: 2,
         achievementYear: 2025,
         eventYear: 2026,
-        reason: "2025年取得算法竞赛国家级奖项，2026年进阶二级成员。",
+        reason: "2025年取得算法竞赛国家级奖项，2026年调整为地英。",
       },
     ],
     updatedAt: "2026-11-10T10:00:00.000Z",
@@ -126,6 +128,8 @@ export const syntheticAdminEntries: AdminHallOfFameEntry[] = [
     displayGrade: "2021级",
     displayCollege: "金融与投资学院",
     displayMajor: "金融工程",
+    honorTitle: "量化传帮带标兵",
+    awardProject: "全国大学生金融建模竞赛二等奖",
     college: "金融与投资学院",
     tag: "量化建模优秀成员",
     bio: "负责学院量化竞赛经验传承与队内分享。",
@@ -384,7 +388,7 @@ export const syntheticPublicNamesOverview: PublicHallOfFameNamesOverview = {
   levels: [
     {
       level: 1,
-      name: "一级成员",
+      name: "天骄",
       totalCount: 25,
       members: Array.from({ length: 25 }, (_, index) => ({
         id: `entry-level1-${index + 1}`,
@@ -396,12 +400,12 @@ export const syntheticPublicNamesOverview: PublicHallOfFameNamesOverview = {
               ? "合成成员甲"
               : index === 2
                 ? "超长姓名欧阳合成测试同学"
-                : `一级成员${index + 1}`,
+                : `天骄${index + 1}`,
       })),
     },
     {
       level: 2,
-      name: "二级成员",
+      name: "地英",
       totalCount: 2,
       members: [
         {
@@ -418,7 +422,7 @@ export const syntheticPublicNamesOverview: PublicHallOfFameNamesOverview = {
     },
     {
       level: 3,
-      name: "三级成员",
+      name: "人杰",
       totalCount: 0,
       members: [],
     },
@@ -427,8 +431,8 @@ export const syntheticPublicNamesOverview: PublicHallOfFameNamesOverview = {
 
 export const syntheticPublicLevel2Detail: PublicHallOfFameLevelDetail = {
   level: 2,
-  name: "二级成员",
-  description: "持续在高水平赛事中取得优异成绩并承担骨干引领作用的名人堂成员。",
+  name: "地英",
+  description: "名人堂第二等级，收录经正式核验取得优秀竞赛成绩的成员。",
   counts: {
     total: 2,
     serving: 1,
@@ -441,6 +445,9 @@ export const syntheticPublicLevel2Detail: PublicHallOfFameLevelDetail = {
       displayName: "王现役",
       memberStatus: "serving",
       tag: "算法竞赛一等奖",
+      honorTitle: "算法先锋",
+      awardProject: "ACM 程序设计竞赛省级金奖",
+      bio: "长期参与算法设计与数据建模赛事，享受把复杂问题拆成清晰步骤的过程。",
       displayGrade: "2023级",
       displayCollege: "信息学院",
       displayMajor: "软件工程",
@@ -454,6 +461,9 @@ export const syntheticPublicLevel2Detail: PublicHallOfFameLevelDetail = {
       displayName: "孙荣誉",
       memberStatus: "honorary",
       tag: "数学建模国奖",
+      honorTitle: "数据探索者",
+      awardProject: "全国大学生数据分析竞赛二等奖",
+      bio: "在团队中负责数据清洗与建模验证，也持续参与经验分享。",
       displayGrade: null,
       displayCollege: null,
       displayMajor: null,
@@ -478,6 +488,8 @@ export const syntheticPublicProfile: PublicProfile = {
     userImage: SYNTHETIC_PORTRAIT_URL,
     college: "信息学院",
     tag: "算法竞赛一等奖",
+    honorTitle: "算法先锋",
+    awardProject: "ACM 程序设计竞赛省级金奖",
     bio: "长期参与算法设计与数据建模赛事。",
     displayOrder: 1,
     level: 2,
@@ -496,7 +508,7 @@ export const syntheticPublicProfile: PublicProfile = {
         toLevel: 1,
         achievementYear: 2024,
         eventYear: 2025,
-        reason: "2024年取得数学建模竞赛省级一等奖，2025年入选一级成员。",
+        reason: "2024年取得数学建模竞赛省级一等奖，2025年入选天骄。",
       },
       {
         id: "40000000-0000-4000-8000-000000000402",
@@ -505,7 +517,7 @@ export const syntheticPublicProfile: PublicProfile = {
         toLevel: 2,
         achievementYear: 2025,
         eventYear: 2026,
-        reason: "2025年取得算法竞赛国家级奖项，2026年进阶二级成员。",
+        reason: "2025年取得算法竞赛国家级奖项，2026年调整为地英。",
       },
     ],
   },

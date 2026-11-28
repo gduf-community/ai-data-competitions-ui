@@ -366,6 +366,48 @@ html {
   }
 }
 
+@keyframes hall-of-fame-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hall-of-fame-shutter {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.hall-of-fame-enter {
+  animation: hall-of-fame-enter 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hall-of-fame-shutter {
+  animation: hall-of-fame-shutter 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hall-of-fame-delay-1 { animation-delay: 60ms; }
+.hall-of-fame-delay-2 { animation-delay: 120ms; }
+.hall-of-fame-delay-3 { animation-delay: 180ms; }
+.hall-of-fame-delay-4 { animation-delay: 240ms; }
+.hall-of-fame-delay-5 { animation-delay: 300ms; }
+.hall-of-fame-delay-6 { animation-delay: 360ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hall-of-fame-enter,
+  .hall-of-fame-shutter {
+    animation: none;
+    clip-path: none;
+  }
+}
 @layer utilities {
   .font-tabular {
     font-variant-numeric: tabular-nums;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Award } from "lucide-react";
 
-import { HallOfFameLevelsOverview } from "@/components/marketing/hall-of-fame-level-section";
+import { HallOfFameWall } from "@/components/marketing/hall-of-fame-wall";
 import { resolvePublicHallOfFamePortraitSrc } from "@/components/profile/hall-of-fame-milestone-list";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
@@ -10,34 +10,27 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   getHallOfFameLevelMeta,
+  HALL_OF_FAME_LEVEL_ORDER,
   HALL_OF_FAME_MEMBER_STATUS_LABELS,
   isHallOfFameHierarchyEnabled,
 } from "@/lib/hall-of-fame";
 import {
   getHallOfFameEntries,
-  getHallOfFameNamesOverview,
+  getHallOfFameLevelDetail,
 } from "@/lib/web-data";
 
 export default async function HallOfFamePage() {
   const hierarchyEnabled = isHallOfFameHierarchyEnabled();
 
   if (hierarchyEnabled) {
-    const overview = await getHallOfFameNamesOverview();
+    const levels = (await Promise.all(
+      HALL_OF_FAME_LEVEL_ORDER.map((level) => getHallOfFameLevelDetail(level)),
+    )).filter((level) => level !== null);
 
     return (
-      <div className="min-h-screen bg-[linear-gradient(180deg,#f7f3ea_0%,#fcfbf8_38%,#f5f1e8_100%)]">
+      <div className="min-h-screen bg-[#f4f6f6]">
         <PortalNavbar />
-        <main className="mx-auto max-w-5xl px-4 py-12 md:px-6">
-          <div className="space-y-8">
-            <div className="space-y-2">
-              <h1 className="text-2xl font-bold text-slate-950">名人堂</h1>
-              <p className="text-sm text-slate-500">
-                按入选等级完整展示在各类竞赛中表现突出的同学名单，点击姓名可查看正式档案与进阶履历。
-              </p>
-            </div>
-            <HallOfFameLevelsOverview overview={overview} />
-          </div>
-        </main>
+        <HallOfFameWall levels={levels} />
         <PortalFooter />
       </div>
     );
