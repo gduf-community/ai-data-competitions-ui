@@ -24,7 +24,7 @@ export default async function HallOfFamePersonPage({
     <div className="min-h-screen bg-[#f4f6f6]">
       <PortalNavbar />
       <HallOfFamePersonProfile profile={profile} />
-      <PortalFooter />
+      <PortalFooter separated={false} />
     </div>
   );
 }

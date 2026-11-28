@@ -179,6 +179,8 @@ test("new hall wall renders Tianjiao, Diying and Renjie cards with title, projec
     wallHtml,
     new RegExp(`href="/hall-of-fame/people/${SYNTHETIC_USER_IDS.wangActive}"`),
   );
+  assert.match(wallHtml, /公开成员/);
+  assert.doesNotMatch(wallHtml, /看见学院竞赛者|长期投入|人物照片待展示/);
   assert.doesNotMatch(wallHtml, /算法竞赛一等奖/);
   assert.equal((wallHtml.match(/该等级暂未公布公开成员/g) ?? []).length, 2);
 });

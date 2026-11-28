@@ -326,15 +326,6 @@ html {
   animation: hero-orb-float 12s ease-in-out infinite reverse;
 }
 
-.hero-gradient-surface[data-effects-paused="true"] :is(.hero-dot-matrix, .hero-band-drift, .hero-orb-float, .hero-orb-float-delayed) {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce), (pointer: coarse) {
-  .hero-gradient-surface :is(.hero-dot-matrix, .hero-band-drift, .hero-orb-float, .hero-orb-float-delayed) { animation: none; }
-  .hero-pointer-glow { display: none; }
-}
-
 @keyframes hero-grid-pan {
   0% {
     transform: translate3d(0, 0, 0);
@@ -377,37 +368,20 @@ html {
   }
 }
 
-@keyframes hall-of-fame-shutter {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-
 .hall-of-fame-enter {
   animation: hall-of-fame-enter 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.hall-of-fame-shutter {
-  animation: hall-of-fame-shutter 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 .hall-of-fame-delay-1 { animation-delay: 60ms; }
 .hall-of-fame-delay-2 { animation-delay: 120ms; }
 .hall-of-fame-delay-3 { animation-delay: 180ms; }
-.hall-of-fame-delay-4 { animation-delay: 240ms; }
-.hall-of-fame-delay-5 { animation-delay: 300ms; }
-.hall-of-fame-delay-6 { animation-delay: 360ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hall-of-fame-enter,
-  .hall-of-fame-shutter {
+  .hall-of-fame-enter {
     animation: none;
-    clip-path: none;
   }
 }
+
 @layer utilities {
   .font-tabular {
     font-variant-numeric: tabular-nums;

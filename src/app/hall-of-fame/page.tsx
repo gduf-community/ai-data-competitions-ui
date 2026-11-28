@@ -1,13 +1,10 @@
 import Link from "next/link";
-import { Award } from "lucide-react";
 
 import { HallOfFameWall } from "@/components/marketing/hall-of-fame-wall";
 import { resolvePublicHallOfFamePortraitSrc } from "@/components/profile/hall-of-fame-milestone-list";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   getHallOfFameLevelMeta,
   HALL_OF_FAME_LEVEL_ORDER,
@@ -28,10 +25,10 @@ export default async function HallOfFamePage() {
     )).filter((level) => level !== null);
 
     return (
-      <div className="min-h-screen bg-[#f4f6f6]">
+      <div className="min-h-svh bg-[#f3f5f5]">
         <PortalNavbar />
         <HallOfFameWall levels={levels} />
-        <PortalFooter />
+        <PortalFooter separated={false} />
       </div>
     );
   }
@@ -39,19 +36,20 @@ export default async function HallOfFamePage() {
   const entries = await getHallOfFameEntries();
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(180deg,#f7f3ea_0%,#fcfbf8_38%,#f5f1e8_100%)]">
+    <div className="min-h-svh bg-[#f3f5f5]">
       <PortalNavbar />
-      <main className="mx-auto max-w-5xl px-4 py-12 md:px-6">
-        <div className="space-y-8">
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-slate-950">名人堂</h1>
-            <p className="text-sm text-slate-500">
-              展示在各类竞赛中表现突出的同学，分享备赛经验与获奖心得。
-            </p>
-          </div>
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <header className="bg-[#e8ecef] px-5 py-7 sm:px-7">
+          <h1 className="text-5xl font-semibold tracking-[-0.04em] text-slate-950 sm:text-6xl">
+            名人堂
+          </h1>
+          <p className="mt-3 text-base leading-7 text-slate-700">
+            查看已公开的名人堂成员和竞赛信息。
+          </p>
+        </header>
 
-          {entries.length > 0 ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {entries.length > 0 ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {entries.map((entry) => {
                 const initial = entry.userName.charAt(0);
                 const safeSrc =
@@ -60,78 +58,59 @@ export default async function HallOfFamePage() {
                   <Link
                     key={entry.id}
                     href={`/profile/${encodeURIComponent(entry.userId)}`}
-                    className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                    className="group flex min-w-0 gap-4 bg-white p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                   >
-                    <Card className="h-full border-slate-200/70 bg-white/92 shadow-sm transition-shadow hover:shadow-md">
-                      <CardContent className="flex flex-col items-center gap-4 p-6 text-center">
-                        <Avatar className="size-20 border border-slate-200/70">
-                          <AvatarImage
-                            src={safeSrc}
-                            alt={`${entry.userName} 头像`}
-                            className="object-cover"
-                          />
-                          <AvatarFallback className="bg-gradient-to-br from-blue-100 to-indigo-200 text-2xl font-bold text-indigo-700">
-                            {initial}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="space-y-1.5">
-                          <h3 className="text-base font-semibold text-slate-950">
-                            {entry.userName}
-                          </h3>
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
-                            {entry.level ? (
-                              <Badge className="rounded-full bg-slate-900 text-white hover:bg-slate-900">
-                                {getHallOfFameLevelMeta(entry.level).name}
-                              </Badge>
-                            ) : null}
-                            {entry.memberStatus ? (
-                              <Badge
-                                variant="outline"
-                                className="rounded-full border-emerald-200 bg-emerald-50 text-emerald-700"
-                              >
-                                {HALL_OF_FAME_MEMBER_STATUS_LABELS[entry.memberStatus]}
-                              </Badge>
-                            ) : null}
-                            {entry.inductionYear ? (
-                              <span className="text-xs text-slate-500">
-                                入选 {entry.inductionYear} 年
-                              </span>
-                            ) : null}
-                          </div>
-                          {entry.tag ? (
-                            <Badge
-                              variant="secondary"
-                              className="rounded-full bg-amber-50 text-amber-800 hover:bg-amber-50"
-                            >
-                              <Award className="mr-1 size-3" />
-                              {entry.tag}
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <p className="text-sm leading-6 text-slate-600">
+                    <Avatar className="size-16 shrink-0 rounded-none">
+                      <AvatarImage
+                        src={safeSrc}
+                        alt={`${entry.userName} 头像`}
+                        className="object-cover"
+                      />
+                      <AvatarFallback className="rounded-none bg-[#dfe5e7] text-xl font-semibold text-slate-700">
+                        {initial}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h2 className="break-words text-xl font-semibold text-slate-950">
+                          {entry.userName}
+                        </h2>
+                        {entry.level ? (
+                          <span className="text-sm font-medium text-slate-700">
+                            {getHallOfFameLevelMeta(entry.level).name}
+                          </span>
+                        ) : null}
+                        {entry.memberStatus ? (
+                          <span className="text-sm text-slate-500">
+                            {HALL_OF_FAME_MEMBER_STATUS_LABELS[entry.memberStatus]}
+                          </span>
+                        ) : null}
+                      </div>
+                      {entry.tag ? (
+                        <p className="break-words text-sm text-slate-700">{entry.tag}</p>
+                      ) : null}
+                      {entry.bio ? (
+                        <p className="break-words text-sm leading-6 text-slate-600">
                           {entry.bio}
                         </p>
-                        {entry.college ? (
-                          <p className="text-xs text-slate-400">
-                            {entry.college}
-                          </p>
-                        ) : null}
-                      </CardContent>
-                    </Card>
+                      ) : null}
+                      <p className="text-sm text-slate-500">
+                        {[entry.college, entry.inductionYear ? `入选 ${entry.inductionYear} 年` : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
                   </Link>
                 );
               })}
-            </div>
-          ) : (
-            <Card className="border-dashed border-slate-300 bg-white/86">
-              <CardContent className="p-8 text-center">
-                <p className="text-sm text-slate-500">当前暂无公开名人堂成员</p>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="mt-4 bg-[#e8ecef] px-6 py-10">
+            <p className="text-sm text-slate-600">当前暂无公开名人堂成员</p>
+          </div>
+        )}
       </main>
-      <PortalFooter />
+      <PortalFooter separated={false} />
     </div>
   );
 }
