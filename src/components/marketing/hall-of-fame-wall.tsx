@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { LazyFillImage } from "@/components/shared/lazy-fill-image";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import type {
   PublicHallOfFameLevelDetail,
@@ -35,35 +35,27 @@ export function HallOfFamePersonCard({
       <Link
         href={`/hall-of-fame/people/${encodeURIComponent(member.userId)}`}
         aria-label={`查看${member.displayName}的名人堂人物档案`}
-        className="flex h-full min-w-0 flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+        className="flex h-full min-w-0 items-start gap-3 p-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:gap-4 sm:p-4"
       >
-        <div className="relative aspect-[4/3] overflow-hidden bg-[#dfe5e7]">
+        <Avatar className="size-14 shrink-0 border border-slate-200/80 bg-[#dfe5e7] sm:size-16">
           {portrait ? (
-            <LazyFillImage
+            <AvatarImage
               src={portrait}
-              alt={`${member.displayName} 名人堂展示照片`}
-              sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
-              fallbackText={initial(member.displayName)}
-              fallbackClassName="bg-[#dfe5e7] text-3xl font-semibold text-[#53666b]"
-              nearViewport
-              className="transition-transform duration-500 group-hover:scale-[1.03]"
+              alt={`${member.displayName} 名人堂头像`}
+              loading="lazy"
+              decoding="async"
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
-          ) : (
-            <div className="flex size-full items-center justify-center bg-[#dfe5e7] text-4xl font-semibold text-[#53666b]">
+          ) : null}
+          <AvatarFallback className="bg-[#dfe5e7] text-lg font-semibold text-[#53666b]">
               {initial(member.displayName)}
-            </div>
-          )}
-        </div>
+          </AvatarFallback>
+        </Avatar>
 
-        <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-            <h3 className="break-words text-lg font-semibold text-slate-950">
-              {member.displayName}
-            </h3>
-            <span className="text-[13px] text-slate-500">
-              {HALL_OF_FAME_MEMBER_STATUS_LABELS[member.memberStatus]}
-            </span>
-          </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h3 className="break-words text-base font-semibold text-slate-950">
+            {member.displayName}
+          </h3>
           {title ? (
             <p className="mt-1 break-words text-sm font-medium leading-5 text-primary">
               {title}
@@ -75,10 +67,15 @@ export function HallOfFamePersonCard({
             </p>
           ) : null}
 
-          <span className="mt-auto inline-flex min-h-9 items-center justify-end gap-1.5 pt-3 text-[13px] font-medium text-slate-700">
-            查看档案
-            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-          </span>
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-3">
+            <span className="text-[13px] text-slate-500">
+              {HALL_OF_FAME_MEMBER_STATUS_LABELS[member.memberStatus]}
+            </span>
+            <span className="inline-flex min-h-8 items-center gap-1.5 text-[13px] font-medium text-slate-700">
+              查看档案
+              <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </div>
         </div>
       </Link>
     </Card>

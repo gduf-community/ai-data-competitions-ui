@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-import { LazyFillImage } from "@/components/shared/lazy-fill-image";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import type { PublicProfile } from "@/lib/contracts/profiles";
 import {
@@ -42,26 +42,23 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
         </Link>
 
         <Card className="mt-5 gap-0 overflow-hidden rounded-xl border-0 bg-background p-0">
-          <article className="grid md:grid-cols-[18rem_minmax(0,1fr)]">
-            <div className="hall-of-fame-enter hall-of-fame-delay-1 relative aspect-[4/3] overflow-hidden bg-[#dfe5e7] md:aspect-auto md:min-h-[26rem]">
-              {portrait ? (
-                <LazyFillImage
-                  src={portrait}
-                  alt={`${displayName} 名人堂展示照片`}
-                  sizes="(max-width: 768px) 100vw, 36vw"
-                  priority
-                  fetchPriority="high"
-                  fallbackText={displayName.charAt(0)}
-                  fallbackClassName="bg-[#dfe5e7] text-[#53666b]"
-                />
-              ) : (
-                <div className="flex size-full items-center justify-center bg-[#dfe5e7] text-7xl font-semibold text-[#53666b]">
+          <article className="grid gap-5 p-5 sm:p-6 md:grid-cols-[10rem_minmax(0,1fr)] md:items-center">
+            <div className="hall-of-fame-enter hall-of-fame-delay-1 flex justify-center md:justify-start">
+              <Avatar className="size-24 border border-slate-200/80 bg-[#dfe5e7] sm:size-28 md:size-36">
+                {portrait ? (
+                  <AvatarImage
+                    src={portrait}
+                    alt={`${displayName} 名人堂头像`}
+                    className="object-cover"
+                  />
+                ) : null}
+                <AvatarFallback className="bg-[#dfe5e7] text-4xl font-semibold text-[#53666b]">
                   {displayName.charAt(0)}
-                </div>
-              )}
+                </AvatarFallback>
+              </Avatar>
             </div>
 
-            <div className="hall-of-fame-enter hall-of-fame-delay-2 min-w-0 px-5 py-7 sm:px-8">
+            <div className="hall-of-fame-enter hall-of-fame-delay-2 min-w-0">
               <h1 className="break-words text-4xl font-semibold tracking-[-0.04em] sm:text-7xl lg:text-[7rem]">
                 {displayName}
               </h1>

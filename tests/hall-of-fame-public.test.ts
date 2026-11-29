@@ -210,6 +210,8 @@ test("new hall person page shows full profile, testimonial and safe return link"
   assert.match(wallSource, /min-w-0/);
   assert.match(wallSource, /grid-cols-2/);
   assert.match(wallSource, /xl:grid-cols-4/);
+  assert.match(wallSource, /AvatarImage/);
+  assert.match(wallSource, /size-14/);
   assert.match(wallSource, /break-words/);
 });
 
