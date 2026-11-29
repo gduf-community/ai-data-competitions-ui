@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { LazyFillImage } from "@/components/shared/lazy-fill-image";
+import { Card } from "@/components/ui/card";
 import type {
   PublicHallOfFameLevelDetail,
   PublicHallOfFameLevelMember,
@@ -12,107 +13,75 @@ import {
   HALL_OF_FAME_LEVEL_ORDER,
   HALL_OF_FAME_MEMBER_STATUS_LABELS,
   sanitizePublicPortraitSrc,
-  type HallOfFameLevel,
 } from "@/lib/hall-of-fame";
 
 function initial(name: string) {
   return name.trim().charAt(0) || "誉";
 }
 
-function testimonialExcerpt(bio: string) {
-  const compact = bio.replace(/\s+/g, " ").trim();
-  if (compact.length <= 84) return compact;
-  return `${compact.slice(0, 84).trimEnd()}…`;
-}
-
-function levelGridClass(level: HallOfFameLevel) {
-  return level === 1
-    ? "grid gap-4 lg:grid-cols-2"
-    : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
-}
-
 export function HallOfFamePersonCard({
   member,
-  level,
 }: {
   member: PublicHallOfFameLevelMember;
-  level: HallOfFameLevel;
 }) {
   const portrait = sanitizePublicPortraitSrc(
     member.portraitThumbUrl ?? member.portraitUrl ?? null,
   );
   const title = member.honorTitle?.trim();
   const project = member.awardProject?.trim();
-  const quote = testimonialExcerpt(member.bio);
 
   return (
-    <Link
-      href={`/hall-of-fame/people/${encodeURIComponent(member.userId)}`}
-      aria-label={`查看${member.displayName}的名人堂人物档案`}
-      className="group block min-w-0 bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-900"
-    >
-      <article
-        className={
-          level === 1
-            ? "grid min-w-0 sm:grid-cols-[minmax(10rem,0.68fr)_minmax(0,1fr)]"
-            : "min-w-0"
-        }
+    <Card data-ui className="group h-full min-w-0 gap-0 overflow-hidden rounded-xl bg-background p-0 transition-colors hover:border-slate-400">
+      <Link
+        href={`/hall-of-fame/people/${encodeURIComponent(member.userId)}`}
+        aria-label={`查看${member.displayName}的名人堂人物档案`}
+        className="flex h-full min-w-0 flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
       >
-        <div
-          className={
-            level === 1
-              ? "relative aspect-[4/5] w-full overflow-hidden bg-[#dfe5e7] sm:aspect-auto sm:min-h-[21rem]"
-              : "relative aspect-[4/5] overflow-hidden bg-[#dfe5e7]"
-          }
-        >
+        <div className="relative aspect-[4/3] overflow-hidden bg-[#dfe5e7]">
           {portrait ? (
             <LazyFillImage
               src={portrait}
               alt={`${member.displayName} 名人堂展示照片`}
-              sizes={level === 1 ? "(max-width: 1024px) 100vw, 30vw" : "(max-width: 640px) 100vw, 33vw"}
+              sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
               fallbackText={initial(member.displayName)}
               fallbackClassName="bg-[#dfe5e7] text-3xl font-semibold text-[#53666b]"
               nearViewport
-              className="transition-transform duration-500 group-hover:scale-[1.02]"
+              className="transition-transform duration-500 group-hover:scale-[1.03]"
             />
           ) : (
-            <div className="flex size-full items-center justify-center bg-[#dfe5e7] text-5xl font-semibold text-[#53666b]">
+            <div className="flex size-full items-center justify-center bg-[#dfe5e7] text-4xl font-semibold text-[#53666b]">
               {initial(member.displayName)}
             </div>
           )}
         </div>
 
-        <div className={`flex min-w-0 flex-col p-5 sm:p-6 ${level === 1 ? "sm:justify-center" : ""}`}>
-          <p className="text-sm text-slate-600">
-            {HALL_OF_FAME_MEMBER_STATUS_LABELS[member.memberStatus]}
-          </p>
-
-          <h3 className="mt-2 break-words text-2xl font-semibold tracking-[-0.025em] text-slate-950">
-            {member.displayName}
-          </h3>
+        <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <h3 className="break-words text-lg font-semibold text-slate-950">
+              {member.displayName}
+            </h3>
+            <span className="text-[13px] text-slate-500">
+              {HALL_OF_FAME_MEMBER_STATUS_LABELS[member.memberStatus]}
+            </span>
+          </div>
           {title ? (
-            <p className="mt-2 break-words text-base font-medium leading-6 text-slate-700">
+            <p className="mt-1 break-words text-sm font-medium leading-5 text-primary">
               {title}
             </p>
           ) : null}
           {project ? (
-            <p className="mt-2 break-words text-sm leading-6 text-slate-600">
+            <p className="mt-1.5 line-clamp-2 break-words text-[13px] leading-5 text-slate-600">
               {project}
             </p>
           ) : null}
-          {quote ? (
-            <blockquote className="mt-4 border-l-4 border-slate-900 pl-4 text-sm leading-6 text-slate-700">
-              {quote}
-            </blockquote>
-          ) : null}
 
-          <span className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-950">
-            查看人物档案
-            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+          <span className="mt-auto inline-flex min-h-9 items-center justify-end gap-1.5 pt-3 text-[13px] font-medium text-slate-700">
+            查看档案
+            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
           </span>
         </div>
-      </article>
-    </Link>
+      </Link>
+    </Card>
   );
 }
 
@@ -170,35 +139,33 @@ export function HallOfFameWall({ levels }: { levels: PublicHallOfFameLevelDetail
             <section
               key={level}
               id={getHallOfFameLevelSlug(level)}
-              className="scroll-mt-24 py-12 sm:py-16"
+              className="scroll-mt-24 py-10 sm:py-12"
             >
-              <header className="hall-of-fame-enter grid gap-4 md:grid-cols-[12rem_minmax(0,1fr)] md:items-end">
-                <h2 className="text-4xl font-semibold tracking-[-0.035em] sm:text-5xl">
+              <header className="hall-of-fame-enter mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-2 bg-[#e8ecef] px-4 py-4 sm:px-5">
+                <h2 className="text-3xl font-semibold tracking-[-0.03em]">
                   {detail?.name || HALL_OF_FAME_LEVEL_CONFIG[level].name}
                 </h2>
-                <div>
-                  <p className="max-w-[52ch] text-base leading-7 text-slate-700">
-                    {detail?.description || HALL_OF_FAME_LEVEL_CONFIG[level].description}
-                  </p>
-                  <p className="mt-2 text-sm text-slate-600">
-                    共 {detail?.counts.total ?? 0} 位成员，现役 {detail?.counts.serving ?? 0} 位，荣誉 {detail?.counts.honorary ?? 0} 位
-                  </p>
-                </div>
+                <p className="text-sm text-slate-600">
+                  共 {detail?.counts.total ?? 0} 人 · 现役 {detail?.counts.serving ?? 0} · 荣誉 {detail?.counts.honorary ?? 0}
+                </p>
+                <p className="w-full max-w-[52ch] text-sm leading-6 text-slate-600 md:ml-auto md:w-auto">
+                  {detail?.description || HALL_OF_FAME_LEVEL_CONFIG[level].description}
+                </p>
               </header>
 
               {detail?.members.length ? (
-                <div className={`hall-of-fame-enter hall-of-fame-delay-2 mt-8 ${levelGridClass(level)}`}>
+                <div className="hall-of-fame-enter hall-of-fame-delay-2 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
                   {detail.members.map((member, cardIndex) => (
                     <div
                       key={member.id}
                       className={`hall-of-fame-enter hall-of-fame-delay-${Math.min(3, cardIndex + 1)} min-w-0`}
                     >
-                      <HallOfFamePersonCard member={member} level={level} />
+                      <HallOfFamePersonCard member={member} />
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="hall-of-fame-enter hall-of-fame-delay-2 mt-8 bg-[#e8ecef] px-6 py-10">
+                <div className="hall-of-fame-enter hall-of-fame-delay-2 bg-[#e8ecef] px-6 py-10">
                   <p className="text-base text-slate-600">该等级暂未公布公开成员。</p>
                 </div>
               )}

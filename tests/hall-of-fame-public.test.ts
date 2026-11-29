@@ -160,7 +160,7 @@ test("W4 level detail view renders accurate counts, serving/honorary badges, and
   assert.match(emptyDetailHtml, /该等级当前暂无公开成员/);
 });
 
-test("new hall wall renders Tianjiao, Diying and Renjie cards with title, project, excerpt and person links", () => {
+test("new hall wall renders compact certificate-style cards with title, project and person links", () => {
   const wallHtml = renderToStaticMarkup(
     React.createElement(HallOfFameWall, {
       levels: [syntheticPublicLevel2Detail],
@@ -174,7 +174,7 @@ test("new hall wall renders Tianjiao, Diying and Renjie cards with title, projec
   assert.match(wallHtml, /王现役/);
   assert.match(wallHtml, /算法先锋/);
   assert.match(wallHtml, /ACM 程序设计竞赛省级金奖/);
-  assert.match(wallHtml, /长期参与算法设计与数据建模赛事/);
+  assert.doesNotMatch(wallHtml, /长期参与算法设计与数据建模赛事/);
   assert.match(
     wallHtml,
     new RegExp(`href="/hall-of-fame/people/${SYNTHETIC_USER_IDS.wangActive}"`),
@@ -197,6 +197,7 @@ test("new hall person page shows full profile, testimonial and safe return link"
   assert.match(profileHtml, /王现役/);
   assert.match(profileHtml, /算法先锋/);
   assert.match(profileHtml, /ACM 程序设计竞赛省级金奖/);
+  assert.match(profileHtml, /代表获奖项目/);
   assert.match(profileHtml, /获奖感言/);
   assert.match(profileHtml, /长期参与算法设计与数据建模赛事/);
   assert.match(profileHtml, /名人堂履历/);
@@ -207,7 +208,8 @@ test("new hall person page shows full profile, testimonial and safe return link"
     "utf8",
   );
   assert.match(wallSource, /min-w-0/);
-  assert.match(wallSource, /sm:grid-cols-2/);
+  assert.match(wallSource, /grid-cols-2/);
+  assert.match(wallSource, /xl:grid-cols-4/);
   assert.match(wallSource, /break-words/);
 });
 
