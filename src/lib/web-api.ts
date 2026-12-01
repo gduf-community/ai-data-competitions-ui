@@ -1,6 +1,5 @@
 import "server-only";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
 import { getTransportConfig, forwardedHeaders, permittedPublicServerRead } from "@/lib/web-transport";
 import { permittedAwardGalleryServerRead } from "@/lib/award-gallery";
 
@@ -32,9 +31,4 @@ export async function readAPI<T>(pathname: string): Promise<T> {
 export async function readOptionalAPI<T>(pathname: string): Promise<T | null> {
   try { return await readAPI<T>(pathname); }
   catch (error) { if (error instanceof WebApiError && error.status === 404) return null; throw error; }
-}
-export async function requiredAPI<T>(pathname: string): Promise<T> {
-  const value = await readOptionalAPI<T>(pathname);
-  if (!value) notFound();
-  return value;
 }
