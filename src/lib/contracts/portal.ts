@@ -18,14 +18,6 @@ export interface PublishedNoticeRecord {
   updatedAt: string;
 }
 
-export interface HomepageFaqRecord {
-  id: string;
-  question: string;
-  answer: string;
-  competitionId: string;
-  competitionTitle: string;
-}
-
 export interface HomepagePortalData {
   featuredCompetitions: PublicCompetitionSummary[];
   hallOfFameEntries: HallOfFameRow[];

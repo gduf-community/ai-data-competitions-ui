@@ -15,37 +15,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import type { ApplicationDetailForReview } from "@/lib/contracts/applications";
 import type { ApplicationRecord } from "@/lib/types";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
-
-interface ApplicationDetail {
-  id: string;
-  competitionId: string;
-  competitionTitle: string;
-  applicantName: string;
-  college: string;
-  major: string;
-  grade: string;
-  submittedAt: string;
-  mode: ApplicationRecord["mode"];
-  status: ApplicationRecord["status"];
-  reviewer: string;
-  note: string;
-  selectedSubTrack: string | null;
-  statement: string | null;
-  teamName: string | null;
-  teamMembers: Array<{
-    name: string;
-    college: string;
-    major: string;
-    grade: string;
-  }>;
-  advisors?: Array<{
-    name: string;
-    college: string;
-    major: string;
-  }> | null;
-}
 
 interface ApplicationReviewDialogProps {
   application: ApplicationRecord;
@@ -59,7 +31,7 @@ export function ApplicationReviewDialog({
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState(application.note || "");
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
-  const [detail, setDetail] = useState<ApplicationDetail | null>(null);
+  const [detail, setDetail] = useState<ApplicationDetailForReview | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -81,7 +53,7 @@ export function ApplicationReviewDialog({
           cache: "no-store",
         });
         if (!response.ok) return;
-        const payload = (await response.json()) as { application?: ApplicationDetail };
+        const payload = (await response.json()) as { application?: ApplicationDetailForReview };
         if (!cancelled) {
           setDetail(payload.application ?? null);
         }

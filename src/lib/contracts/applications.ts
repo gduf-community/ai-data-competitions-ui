@@ -1,17 +1,6 @@
 import type { ApplicationRecord } from "@/lib/types";
-export interface ApplicationDetailForReview {
-  id: string;
-  competitionId: string;
-  competitionTitle: string;
-  applicantName: string;
-  college: string;
-  major: string;
-  grade: string;
-  submittedAt: string;
-  mode: ApplicationRecord["mode"];
-  status: ApplicationRecord["status"];
-  reviewer: string;
-  note: string;
+
+export interface ApplicationDetailForReview extends ApplicationRecord {
   selectedSubTrack: string | null;
   statement: string | null;
   teamName: string | null;
@@ -26,8 +15,6 @@ export interface ApplicationDetailForReview {
     college: string;
     major: string;
   }> | null;
-  accessRole?: "owner" | "team_member";
-  readOnly?: boolean;
 }
 
 export interface ApplicationForEdit {
