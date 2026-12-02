@@ -12,6 +12,63 @@ export const MAX_AWARD_PAGE_NUMBER = 10000;
 /** Matches the API filter cap; include and exclude representations share it. */
 export const MAX_AWARD_LEVEL_FILTERS = 100;
 
+export function parseAwardPageNumber(value: string | string[] | undefined): number | undefined | null {
+  if (value === undefined) return undefined;
+  if (Array.isArray(value) || !/^[1-9]\d{0,4}$/.test(value)) return null;
+  const page = Number(value);
+  return page <= MAX_AWARD_PAGE_NUMBER ? page : null;
+}
+
+export function parseAwardLevelFilters(value: string | string[] | undefined): string[] | undefined | null {
+  if (value === undefined) return undefined;
+  const values = Array.isArray(value) ? value : [value];
+  if (values.length > MAX_AWARD_LEVEL_FILTERS) return null;
+  const levels = new Set<string>();
+  for (const raw of values) {
+    const level = raw.trim();
+    if (!level || [...level].length > 120 || level.includes("\0")) return null;
+    levels.add(level);
+  }
+  return levels.size ? [...levels] : undefined;
+}
+
+export function resolveAwardLevelFilter({ levels, selectedLevels, excludedLevels }: {
+  levels: { level: string; certificateCount: number }[];
+  selectedLevels?: string[];
+  excludedLevels?: string[];
+}) {
+  const allLevels = levels.map(item => item.level);
+  const included = selectedLevels?.length ? new Set(selectedLevels) : null;
+  const excludedInput = !included && excludedLevels?.length ? new Set(excludedLevels) : null;
+  const selected = included
+    ? allLevels.filter(level => included.has(level))
+    : excludedInput
+      ? allLevels.filter(level => !excludedInput.has(level))
+      : allLevels;
+  return {
+    allLevels,
+    selected,
+    excluded: allLevels.filter(level => !selected.includes(level)),
+    filterActive: included !== null || excludedInput !== null,
+    filteredCount: levels.filter(item => selected.includes(item.level)).reduce((sum, item) => sum + item.certificateCount, 0),
+  };
+}
+
+/** Use the smaller bounded representation; unrepresentable subsets retain the all-selected URL fallback. */
+export function encodeAwardLevelSelection({ allLevels, selected }: {
+  allLevels: string[];
+  selected: string[];
+}): { levels?: string[]; excludeLevels?: string[] } {
+  if (selected.length === allLevels.length) return {};
+  const excluded = allLevels.filter(level => !selected.includes(level));
+  if (selected.length === 0) {
+    return allLevels.length <= MAX_AWARD_LEVEL_FILTERS ? { excludeLevels: allLevels } : {};
+  }
+  if (selected.length <= MAX_AWARD_LEVEL_FILTERS && selected.length <= excluded.length) return { levels: selected };
+  if (excluded.length <= MAX_AWARD_LEVEL_FILTERS) return { excludeLevels: excluded };
+  return {};
+}
+
 export function galleryHref(selection: { year?: number; competition?: string; cursor?: string; page?: number; levels?: string[]; excludeLevels?: string[] }) {
   if (selection.year === undefined) {
     if (selection.competition) throw new Error("A competition requires a year");

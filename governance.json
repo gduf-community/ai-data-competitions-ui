@@ -26,6 +26,32 @@
       ]
     },
     {
+      "id": "security.situation_read",
+      "description": "态势全量读取、轮询和SSE各自持有当前请求，保留失败数据、晚到隔离和卸载取消。",
+      "documentation": [
+        "docs/代码组织与组件约定.md",
+        "docs/测试与验收.md"
+      ],
+      "checks": [
+        "boundaries",
+        "situation-lifecycle",
+        "build"
+      ]
+    },
+    {
+      "id": "awards.gallery_filters",
+      "description": "赛事与个人荣誉图库共用参数解析及等级筛选，保持URL、页码/游标差异与渲染顺序。",
+      "documentation": [
+        "docs/代码组织与组件约定.md",
+        "docs/测试与验收.md"
+      ],
+      "checks": [
+        "boundaries",
+        "gallery-filters",
+        "build"
+      ]
+    },
+    {
       "id": "notifications.read",
       "description": "通知正文不等待可选会话、已读状态单调且按用户隔离。",
       "documentation": [
@@ -77,6 +103,44 @@
         "clubs.conflict_preserves_input",
         "clubs.unmount_cancels_publish",
         "clubs.response_identity"
+      ],
+      "requires": [],
+      "timeoutSeconds": 600
+    },
+    {
+      "id": "situation-lifecycle",
+      "kind": "command",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "--test",
+        "tests/security-situation-presentation.test.ts"
+      ],
+      "properties": [
+        "security.situation_load_ownership",
+        "security.situation_poll_ownership",
+        "security.situation_sse_preservation",
+        "security.situation_cleanup"
+      ],
+      "requires": [],
+      "timeoutSeconds": 600
+    },
+    {
+      "id": "gallery-filters",
+      "kind": "command",
+      "category": "synthetic",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "--test",
+        "tests/award-gallery.test.ts"
+      ],
+      "properties": [
+        "awards.gallery_query_parsing",
+        "awards.gallery_filter_encoding",
+        "awards.gallery_render_order"
       ],
       "requires": [],
       "timeoutSeconds": 600

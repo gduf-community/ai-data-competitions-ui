@@ -23,25 +23,20 @@ export function useSituationData() {
   const [policy, setPolicy] = useState<SituationAccessPolicyView | null>(null);
   const [whitelist, setWhitelist] = useState<SituationWhitelistEntryView[]>([]);
 
-  const request = useRef({
-    id: 0,
-    overviewId: 0,
-    active: false,
-    live: [] as SituationAccessLogView[],
-    controller: undefined as AbortController | undefined,
-    poll: undefined as AbortController | undefined,
-  });
+  const request = useRef<{
+    load: { phase: "reading"; controller: AbortController; live: SituationAccessLogView[] }
+      | { phase: "settled"; controller: AbortController } | null;
+    poll: AbortController | null;
+  }>({ load: null, poll: null });
   const loadCoreData = useCallback(async () => {
     const state = request.current;
-    state.id++;
-    state.overviewId++;
-    state.controller?.abort();
+    state.load?.controller.abort();
     state.poll?.abort();
-    const id = state.id;
-    const controller = new AbortController();
-    state.controller = controller;
-    state.active = true;
-    state.live = [];
+    const load: Extract<NonNullable<typeof state.load>, { phase: "reading" }> = {
+      phase: "reading", controller: new AbortController(), live: [],
+    };
+    state.load = load;
+    const { controller } = load;
     setLoading(true);
     try {
       const [nextOverview, nextMap, nextEvents, nextPolicy, nextWhitelist] =
@@ -67,20 +62,20 @@ export function useSituationData() {
             { cache: "no-store", signal: controller.signal },
           ),
         ]);
-      if (id !== state.id || controller.signal.aborted) return;
+      if (state.load !== load || controller.signal.aborted) return;
       setOverview(nextOverview);
       setMapData(nextMap);
       // Preserve the existing no-deduplication live semantics without overwriting newer arrivals.
       setEvents(
-        state.live.length
-          ? [...state.live, ...nextEvents.items].slice(0, 200)
+        load.live.length
+          ? [...load.live, ...nextEvents.items].slice(0, 200)
           : nextEvents.items,
       );
       setPolicy(nextPolicy.policy);
       setWhitelist(nextWhitelist.items);
     } finally {
-      if (id === state.id && !controller.signal.aborted) {
-        state.active = false;
+      if (state.load === load && !controller.signal.aborted) {
+        state.load = { phase: "settled", controller };
         setLoading(false);
       }
     }
@@ -119,7 +114,7 @@ export function useSituationData() {
         const parsed = JSON.parse(
           (event as MessageEvent).data,
         ) as SituationAccessLogView;
-        if (state.active) state.live = [parsed, ...state.live].slice(0, 200);
+        if (state.load?.phase === "reading") state.load.live = [parsed, ...state.load.live].slice(0, 200);
         setEvents((previous) => [parsed, ...previous].slice(0, 200));
       } catch {
         /* Keep the existing malformed-event behavior. */
@@ -128,26 +123,23 @@ export function useSituationData() {
     // Keep native reconnection after the API's bounded connection lifetime.
     // A subsequent 401/403 stops EventSource; unmount cleanup still closes it.
     const timer = setInterval(() => {
-      if (state.active) return;
+      if (state.load?.phase === "reading") return;
       state.poll?.abort();
       const controller = new AbortController();
       state.poll = controller;
-      const id = ++state.overviewId;
       void requestJSON<SituationOverviewView>(
         "/api/admin/security/situation/overview",
         { cache: "no-store", signal: controller.signal },
       )
         .then((payload) => {
-          if (!closed && id === state.overviewId && !controller.signal.aborted)
+          if (!closed && state.poll === controller && !controller.signal.aborted)
             setOverview(payload);
         })
         .catch(() => {});
     }, 15_000);
     return () => {
       closed = true;
-      state.id++;
-      state.overviewId++;
-      state.controller?.abort();
+      state.load?.controller.abort();
       state.poll?.abort();
       source.close();
       clearTimeout(initial);

@@ -75,8 +75,8 @@ export function packageRuntime(root, unit, sha, repository, companion = "") {
   const intermediate = path.join(output,"runtime-source.tar");
   try {
     // Use the explicitly locked tar dependency. Preserve pnpm's graph; dereferencing changes Node resolution.
-    tar.c({file:intermediate,cwd:standalone,sync:true,portable:true},["."]);
-    tar.c({file:payload,gzip:true,sync:true,portable:true,filter:(name,entry)=>{
+    tar.createSync({file:intermediate,cwd:standalone,portable:true},["."]);
+    tar.createSync({file:payload,gzip:true,portable:true,filter:(name,entry)=>{
       if (entry.type === "SymbolicLink") {
         const target = linkTargets.get(name.replace(/^\.\//,""));
         if (!target) throw new Error("Unknown runtime link: " + name);
@@ -95,7 +95,7 @@ async function verifyRuntime(root, manifest) {
   let child;
   try {
     const links = [];
-    tar.x({file:path.join(root,"build/release/runtime.tar.gz"),cwd:temporary,sync:true,filter:(name,entry)=>{
+    tar.extractSync({file:path.join(root,"build/release/runtime.tar.gz"),cwd:temporary,filter:(name,entry)=>{
       if (process.platform === "win32" && entry.type === "SymbolicLink") {links.push({name,target:entry.linkpath});return false;}
       return true;
     }});

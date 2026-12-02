@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { AwardCompetitionCertificates, PublicGalleryCertificate } from "@/lib/contracts/award-gallery";
-import { galleryHref, MAX_AWARD_LEVEL_FILTERS } from "@/lib/award-gallery";
+import { encodeAwardLevelSelection, galleryHref, resolveAwardLevelFilter } from "@/lib/award-gallery";
 import { buildPageWindow } from "@/lib/page-window";
 import { CertificateCard } from "../certificate-card";
 import { GalleryAction, GalleryFrame } from "./frame";
@@ -21,41 +21,16 @@ export function AwardCompetition({
   selectedLevels?: string[];
   excludedLevels?: string[];
 }) {
-  const allLevels = data.levels.map(level => level.level);
-  const included = selectedLevels?.length ? new Set(selectedLevels) : null;
-  const excludedInput = !included && excludedLevels?.length ? new Set(excludedLevels) : null;
-  // No parameter means every level is selected; `excludeLevels` expresses the complement.
-  const selected = included
-    ? allLevels.filter(level => included.has(level))
-    : excludedInput
-      ? allLevels.filter(level => !excludedInput.has(level))
-      : allLevels;
-  const excluded = allLevels.filter(level => !selected.includes(level));
-  const filterActive = included !== null || excludedInput !== null;
-  const filteredCount = data.levels.filter(level => selected.includes(level.level)).reduce((sum, level) => sum + level.certificateCount, 0);
-  /**
-   * Pick the smaller representation. This keeps the URL inside the API's
-   * per-list cap for any subset of up to twice the cap; beyond that an
-   * unrepresentable state falls back to the canonical all-selected URL rather
-   * than throwing during SSR.
-   */
-  const levelSelection = (next: string[]): { levels?: string[]; excludeLevels?: string[] } => {
-    if (next.length === allLevels.length) return {};
-    const nextExcluded = allLevels.filter(level => !next.includes(level));
-    if (next.length === 0) {
-      return allLevels.length <= MAX_AWARD_LEVEL_FILTERS ? { excludeLevels: allLevels } : {};
-    }
-    if (next.length <= MAX_AWARD_LEVEL_FILTERS && next.length <= nextExcluded.length) return { levels: next };
-    if (nextExcluded.length <= MAX_AWARD_LEVEL_FILTERS) return { excludeLevels: nextExcluded };
-    return {};
-  };
-  const activeSelection = levelSelection(selected);
+  const { allLevels, selected, excluded, filterActive, filteredCount } = resolveAwardLevelFilter({
+    levels: data.levels, selectedLevels, excludedLevels,
+  });
+  const activeSelection = encodeAwardLevelSelection({ allLevels, selected });
   const selection = { year: data.year, competition: data.competitionId, ...activeSelection };
   const currentPage = data.page.pageNumber ?? null;
   const pageCount = data.page.pageCount ?? null;
   const toggleHref = (level: string) => {
     const next = selected.includes(level) ? selected.filter(item => item !== level) : allLevels.filter(item => selected.includes(item) || item === level);
-    return galleryHref({ year: data.year, competition: data.competitionId, ...levelSelection(next) });
+    return galleryHref({ year: data.year, competition: data.competitionId, ...encodeAwardLevelSelection({ allLevels, selected: next }) });
   };
   const groups: { level: string; start: number; awards: PublicGalleryCertificate[] }[] = [];
   // Keep API order. Even older API responses with interleaved levels keep their cursor order.

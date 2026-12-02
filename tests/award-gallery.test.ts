@@ -6,12 +6,15 @@ import vm from "node:vm";
 import ts from "typescript";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { galleryHref, awardCompetitionCertificatesSchema, awardYearSummariesSchema, permittedAwardGalleryServerRead } from "../src/lib/award-gallery";
-import type { AwardCompetitionCertificates } from "../src/lib/contracts/award-gallery";
+import * as awardGallery from "../src/lib/award-gallery";
+import type { AwardCompetitionCertificates, AwardUserCertificates } from "../src/lib/contracts/award-gallery";
 import { permittedBrowserRequest } from "../src/lib/web-transport";
 import { AwardCompetition } from "../src/components/marketing/award-gallery/competition";
 import { AwardOverview } from "../src/components/marketing/award-gallery/overview";
 import { AwardYear } from "../src/components/marketing/award-gallery/year";
+import { UserAwardGallery, userAwardsHref } from "../src/components/marketing/award-gallery/user";
+
+const { galleryHref, awardCompetitionCertificatesSchema, awardYearSummariesSchema, permittedAwardGalleryServerRead } = awardGallery;
 
 const require = createRequire(import.meta.url);
 const competitionId = "11111111-1111-4111-8111-111111111111";
@@ -163,6 +166,137 @@ test("C preserves the API order when a level appears in multiple runs", () => {
   const html = renderToStaticMarkup(React.createElement(AwardCompetition, { data: { ...page, awards } }));
   const certificateLinks = [...html.matchAll(/href="\/awards\/([0-9a-f-]+)"/g)].map(match => match[1]);
   assert.deepEqual(certificateLinks, awards.map(award => award.id));
+});
+
+test("both galleries preserve selected levels, canonical filters, paging and certificate order", () => {
+  const levels = ["一等奖", "二等奖", "三等奖"];
+  const awards = [page.awards[0], { ...page.awards[0], id: "33333333-3333-4333-8333-333333333333", level: "二等奖" },
+    { ...page.awards[0], id: "44444444-4444-4444-8444-444444444444" }];
+  const data: AwardUserCertificates = { userId: competitionId, userName: "合成个人", certificateCount: 60,
+    filteredCertificateCount: 60, levels: levels.map((level, index) => ({ level, certificateCount: (index + 1) * 10 })),
+    awards, page: { limit: 24, pageNumber: 2, pageCount: 9 } };
+  const surfaces = [
+    { base: `/awards/year/2030/${competitionId}`, render: (filters: { selectedLevels?: string[]; excludedLevels?: string[] }) =>
+      renderToStaticMarkup(React.createElement(AwardCompetition, { data: { ...page, ...data, year: 2030, competitionId,
+        competitionTitle: "合成比赛", page: { ...data.page, nextCursor: null, previousCursor: null } }, ...filters })) },
+    { base: `/profile/${competitionId}/awards`, render: (filters: { selectedLevels?: string[]; excludedLevels?: string[] }) =>
+      renderToStaticMarkup(React.createElement(UserAwardGallery, { data, ...filters })) },
+  ];
+  const cases: [{ selectedLevels?: string[]; excludedLevels?: string[] }, string[], string[]][] = [
+    [{}, levels, []],
+    [{ selectedLevels: [] }, levels, []],
+    [{ selectedLevels: ["二等奖", "一等奖", "二等奖"] }, levels.slice(0, 2), ["三等奖"]],
+    [{ excludedLevels: ["三等奖"] }, levels.slice(0, 2), ["三等奖"]],
+    [{ selectedLevels: ["不存在"] }, [], levels],
+    [{ excludedLevels: levels }, [], levels],
+    [{ selectedLevels: ["一等奖"], excludedLevels: ["一等奖"] }, ["一等奖"], []],
+  ];
+  for (const surface of surfaces) for (const [filters, selected, active] of cases) {
+    const html = surface.render(filters).replace(/<!-- -->/g, "");
+    const pills = html.slice(html.indexOf('<ul aria-label="按奖项等级筛选"'), html.indexOf("</ul>"));
+    const enabled = [...pills.matchAll(/<a\b[^>]*aria-current="true"[^>]*title="取消筛选([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(enabled, selected);
+    const query = selected.length === 1 ? `levels=${encodeURIComponent("一等奖")}`
+      : active.map(level => `excludeLevels=${encodeURIComponent(level)}`).join("&amp;");
+    assert.ok(html.includes(`href="${surface.base}?page=3${query ? `&amp;${query}` : ""}"`));
+    const links = [...html.matchAll(/href="\/awards\/([0-9a-f-]+)"/g)].map(match => match[1]);
+    assert.deepEqual(links, awards.map(award => award.id));
+    const firstToggle = selected.includes("一等奖") ? selected.filter(level => level !== "一等奖") : ["一等奖"];
+    const toggle = firstToggle.length === 2 ? `excludeLevels=${encodeURIComponent("一等奖")}`
+      : firstToggle.map(level => `levels=${encodeURIComponent(level)}`).join("&amp;");
+    const emptyToggle = levels.map(level => `excludeLevels=${encodeURIComponent(level)}`).join("&amp;");
+    assert.ok(pills.includes(`href="${surface.base}?${toggle || emptyToggle}"`));
+  }
+  assert.equal(userAwardsHref("synthetic/id", { page: 1 }), "/profile/synthetic%2Fid/awards");
+  assert.equal(userAwardsHref(competitionId, { page: 2, levels: [" A ", "A"], excludeLevels: ["B"] }),
+    `/profile/${competitionId}/awards?page=2&levels=+A+&levels=A&excludeLevels=B`);
+});
+
+test("both galleries preserve bounded include/exclude fallbacks without losing their rendered selection", () => {
+  for (const size of [100, 101, 202]) {
+    const levels = Array.from({ length: size }, (_, index) => `等级${index}`);
+    const selected = size === 202 ? levels.slice(0, 101) : ["不存在"];
+    const data: AwardUserCertificates = { userId: competitionId, userName: "合成人物", certificateCount: size,
+      filteredCertificateCount: 0, levels: levels.map(level => ({ level, certificateCount: 1 })), awards: [],
+      page: { limit: 24, pageNumber: 2, pageCount: 9 } };
+    const renders = [
+      { base: `/awards/year/2030/${competitionId}`, html: renderToStaticMarkup(React.createElement(AwardCompetition, {
+        data: { ...page, ...data, page: { ...data.page, nextCursor: null, previousCursor: null } }, selectedLevels: selected })) },
+      { base: `/profile/${competitionId}/awards`, html: renderToStaticMarkup(React.createElement(UserAwardGallery, { data, selectedLevels: selected })) },
+    ];
+    for (const { base, html } of renders) {
+      assert.equal((html.match(/aria-current="true"/g) ?? []).length, size === 202 ? 101 : 0);
+      const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+      assert.equal((form.match(/name="excludeLevels"/g) ?? []).length, size === 100 ? 100 : 0);
+      assert.doesNotMatch(form, /name="levels"/);
+      if (size > 100) assert.ok(html.includes(`href="${base}?page=3"`));
+      const pills = html.slice(html.indexOf('<ul aria-label="按奖项等级筛选"'), html.indexOf("</ul>"));
+      const first = [...pills.matchAll(/href="([^"]+)"/g)][0][1].replace(/&amp;/g, "&");
+      const selection = new URL(first, "https://synthetic.invalid").searchParams;
+      assert.deepEqual(selection.getAll("levels"), size === 202 ? levels.slice(1, 101) : [levels[0]]);
+      assert.deepEqual(selection.getAll("excludeLevels"), []);
+    }
+  }
+});
+
+test("both real gallery pages preserve URL parsing, limits and rejection before data reads", async () => {
+  type Query = { page?: string | string[]; levels?: string | string[]; excludeLevels?: string | string[]; cursor?: string | string[] };
+  type Page = (props: { params: Promise<Record<string, string>>; searchParams: Promise<Query> }) => Promise<React.ReactElement>;
+  const notFound = new Error("synthetic not found");
+  const calls: unknown[][] = [];
+  const data = { ...page, page: { ...page.page, pageNumber: 1, pageCount: 10000 } };
+  const dependencies = {
+    "next/navigation": { notFound: () => { throw notFound; } },
+    "@/lib/award-gallery": awardGallery,
+    "@/lib/contracts/award-gallery": require("../src/lib/contracts/award-gallery"),
+    "@/lib/web-data": { listAwardsByCompetition: async (...args: unknown[]) => { calls.push(args); return data; },
+      listAwardsForUser: async (...args: unknown[]) => { calls.push(args); return { ...data, userId: competitionId }; } },
+    "@/lib/web-api": { WebApiError: Error },
+    "@/components/marketing/award-gallery/competition": { AwardCompetition },
+    "@/components/marketing/award-gallery/user": { UserAwardGallery },
+  };
+  const routes: [string, typeof AwardCompetition | typeof UserAwardGallery, (string | number)[], Record<string, string>][] = [
+    ["src/app/awards/year/[year]/[competitionId]/page.tsx", AwardCompetition, [2030, competitionId], { year: "2030", competitionId }],
+    ["src/app/profile/[id]/awards/page.tsx", UserAwardGallery, [competitionId], { id: competitionId }],
+  ];
+  for (const [file, component, prefix, params] of routes) {
+    const Page = (evaluate(file, dependencies) as { default: Page }).default;
+    const valid: [Query, { page: number; levels?: string[]; excludeLevels?: string[] }][] = [
+      [{}, { page: 1 }], [{ page: "10000" }, { page: 10000 }],
+      [{ levels: [" 一等奖 ", "二等奖", "一等奖"] }, { page: 1, levels: ["一等奖", "二等奖"] }],
+      [{ excludeLevels: [" 三等奖 ", "三等奖"] }, { page: 1, excludeLevels: ["三等奖"] }],
+      [{ levels: [] }, { page: 1 }],
+      [{ levels: Array(100).fill("一等奖") }, { page: 1, levels: ["一等奖"] }],
+      [{ levels: "😀".repeat(120) }, { page: 1, levels: ["😀".repeat(120)] }],
+    ];
+    for (const [query, expected] of valid) {
+      calls.length = 0;
+      const result = await Page({ params: Promise.resolve(params), searchParams: Promise.resolve(query) });
+      assert.equal(result.type, component);
+      assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[...prefix, expected]]);
+    }
+    const invalid: Query[] = [
+      ...["", "0", "01", "10001", "1.0", "-1", "1e2"].map(page => ({ page })),
+      { page: ["1"] }, { page: ["1", "2"] }, { levels: " " }, { levels: "a\0b" },
+      { levels: "😀".repeat(121) }, { excludeLevels: " " }, { excludeLevels: "a\0b" },
+      { excludeLevels: "😀".repeat(121) }, { levels: Array(101).fill("一等奖") },
+      { excludeLevels: Array(101).fill("一等奖") }, { levels: ["一等奖"], excludeLevels: ["二等奖"] },
+    ];
+    for (const query of invalid) {
+      calls.length = 0;
+      await assert.rejects(Page({ params: Promise.resolve(params), searchParams: Promise.resolve(query) }), error => error === notFound);
+      assert.deepEqual(calls, []);
+    }
+  }
+  const CompetitionPage = (evaluate("src/app/awards/year/[year]/[competitionId]/page.tsx", dependencies) as { default: Page }).default;
+  calls.length = 0;
+  await CompetitionPage({ params: Promise.resolve({ year: "2030", competitionId }), searchParams: Promise.resolve({ cursor: "old_-cursor" }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[2030, competitionId, { cursor: "old_-cursor" }]]);
+  for (const query of [{ cursor: "" }, { cursor: ["old"] }, { cursor: "old", page: "1" }]) {
+    calls.length = 0;
+    await assert.rejects(CompetitionPage({ params: Promise.resolve({ year: "2030", competitionId }), searchParams: Promise.resolve(query) }), error => error === notFound);
+    assert.deepEqual(calls, []);
+  }
 });
 test("new public server reads remain precise and are not browser capabilities", () => {
   for (const path of ["/api/awards/years", "/api/awards/years/2030", `/api/awards/years/2030/${competitionId}?cursor=x`]) {

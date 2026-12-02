@@ -28,7 +28,7 @@
 | 调用方 | 使用入口 | 可访问范围 |
 | --- | --- | --- |
 | 浏览器组件 | 同源 `/api/...`，JSON 优先用 `requestJSON`，上传用 `fetchWithCsrf` | 必须命中 BFF 的路径和方法策略；完整业务要求 trusted 模式 |
-| Server Component / 服务端数据函数 | `readAPI`、`readOptionalAPI`、`requiredAPI` 或 `web-data.ts` 的适配函数 | public 只允许公开读取策略；trusted 可带当前会话读取业务数据 |
+| Server Component / 服务端数据函数 | `readAPI`、`readOptionalAPI` 或 `web-data.ts` 的适配函数 | public 只允许公开读取策略；trusted 可带当前会话读取业务数据 |
 | Web 页面入口检查 | `proxy.ts` → API `/api/web/access?path=...` | Web 内部服务调用，浏览器 BFF 不开放此路径 |
 
 源码：[BFF](<../src/app/api/[...path]/route.ts>)、[传输策略](../src/lib/web-transport.ts)、[SSR 客户端](../src/lib/web-api.ts)、[数据适配](../src/lib/web-data.ts)、[浏览器客户端](../src/lib/http-client.ts)、[页面 proxy](../src/proxy.ts)。运行配置见[开发环境与 HTTP 边界](./开发环境与HTTP边界.md)。
@@ -55,7 +55,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 - 浏览器不发送服务 Bearer。Web 从运行时创建 `Authorization`，不转发浏览器自带的 Authorization；仅 trusted 转发会话 Cookie 和上游 Set-Cookie。会话签名、权限、对象归属和状态转换由 API 再次校验。
 - trusted BFF 要求 Host 等于配置的 Web host；写请求要求 Origin，缺失时使用 Referer 的 origin。业务 CSRF 使用 `competition_csrf_token` Cookie 与 `x-csrf-token` 头；`fetchWithCsrf` 仅在同源写入且 Cookie 存在时补头，不负责获取缺失令牌。Auth.js 登录/退出另使用其自身 CSRF 流程。
 - `requestJSON<T>` 的 `json` 与 `body` 互斥；`expect: 'empty'` 允许无成功载荷。非 2xx 抛 `HttpRequestError`，保留 `status`/`payload` 并优先采用 `message`；不会自动重试写入。泛型是消费端声明，不是运行时响应校验。
-- `readAPI<T>` 使用 `no-store`、手动重定向和 15 秒超时；`readOptionalAPI` 只将 404 变成 null，`requiredAPI` 据此调用 `notFound()`。`getWebSession` 仅把 401 视为匿名，其余服务故障继续抛出。
+- `readAPI<T>` 使用 `no-store`、手动重定向和 15 秒超时；`readOptionalAPI` 只将 404 变成 null，详情页自行决定是否调用 `notFound()`。`getWebSession` 仅把 401 视为匿名，其余服务故障继续抛出。
 - BFF 保留上游状态、流式 body、下载响应头和重定向；API 同源的 Location 改写到 Web origin。SSE、multipart 和多 Set-Cookie 按传输策略转发，不能一律调用 `response.json()`。
 
 | 状态/来源 | 典型含义 | Web 处理 |

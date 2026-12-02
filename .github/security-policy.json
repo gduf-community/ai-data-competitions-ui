@@ -366,6 +366,31 @@
           "name": "Web launcher rejects the previous Node before starting the server"
         }
       ]
+    },
+    {
+      "entry": "scripts/package-runtime.mjs",
+      "sha256": "dd6f4fbfd2e05d8b86a6daf23c0ca2b1db0c238a46e7571e0bbf333a84f3b59b",
+      "scope": "2026-12-02 tar 8 compatibility review of the local runtime packager: createSync/extractSync preserve the previous synchronous artifact lifecycle. Candidate identity and clean-source guards, environment-file rejection, relative symlink containment, source/lock/payload manifest digests and detached runtime probes are retained. The existing real archive test passes with listSync, including external-link and environment-contamination rejection. This review grants no application trust or deployment approval.",
+      "controls": {
+        "authentication": "not-applicable: This is a local artifact CLI, not a user login or session HTTP endpoint. Invocation identity is controlled outside the script.",
+        "authorization": "not-applicable: No business record or deployment operation is exposed. Candidate unit, repository and SHA are validated before local packaging.",
+        "currentPermissions": "not-applicable: No user role, grant or membership is read. Current business authorization remains in the API.",
+        "origin": "not-applicable: No browser request or cookie is accepted. Local CLI execution has no Origin or CSRF boundary.",
+        "rateLimit": "not-applicable: There is no public request intake. This script packages one explicitly selected local runtime.",
+        "schema": "not-applicable: No application DTO or database schema is accepted. Runtime identity and manifest fields retain their explicit validation.",
+        "bodyLimit": "not-applicable: No HTTP request body is consumed. The input is the existing standalone tree with environment and external-link rejection.",
+        "responseLimit": "not-applicable: This CLI writes a runtime archive and manifest, not an application HTTP collection or response stream.",
+        "cache": "not-applicable: No HTTP cache is served. Artifact digests bind the payload and lock to the selected source commit.",
+        "sensitiveData": "not-applicable: No business data endpoint is exposed. Environment files are rejected and detached probes use an environment allowlist; this does not certify every compiled literal.",
+        "audit": "not-applicable: No business mutation occurs. The local manifest records source, companion, lock and payload identity separately from request audit logs.",
+        "stateMachine": "not-applicable: No application workflow, production ref or deployment activation is changed. Packaging and detached probes retain their existing control flow."
+      },
+      "negativeTests": [
+        {
+          "file": "tests/release.test.mjs",
+          "name": "runtime packaging produces verifiable payload and refuses environment contamination or external links"
+        }
+      ]
     }
   ],
   "auditExceptions": [

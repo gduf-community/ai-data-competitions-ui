@@ -1,28 +1,8 @@
 import { notFound } from "next/navigation";
 
 import { UserAwardGallery } from "@/components/marketing/award-gallery/user";
-import { MAX_AWARD_LEVEL_FILTERS, MAX_AWARD_PAGE_NUMBER } from "@/lib/award-gallery";
+import { parseAwardLevelFilters, parseAwardPageNumber } from "@/lib/award-gallery";
 import { listAwardsForUser } from "@/lib/web-data";
-
-function parsePageNumber(value: string | string[] | undefined): number | undefined | null {
-  if (value === undefined) return undefined;
-  if (Array.isArray(value) || !/^[1-9]\d{0,4}$/.test(value)) return null;
-  const page = Number(value);
-  return page <= MAX_AWARD_PAGE_NUMBER ? page : null;
-}
-
-function parseLevelFilters(value: string | string[] | undefined): string[] | undefined | null {
-  if (value === undefined) return undefined;
-  const values = Array.isArray(value) ? value : [value];
-  if (values.length > MAX_AWARD_LEVEL_FILTERS) return null;
-  const levels = new Set<string>();
-  for (const raw of values) {
-    const level = raw.trim();
-    if (!level || [...level].length > 120 || level.includes("\0")) return null;
-    levels.add(level);
-  }
-  return levels.size ? [...levels] : undefined;
-}
 
 export default async function ProfileAwardsPage({
   params,
@@ -37,9 +17,9 @@ export default async function ProfileAwardsPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const page = parsePageNumber(query.page);
-  const levels = parseLevelFilters(query.levels);
-  const excludeLevels = parseLevelFilters(query.excludeLevels);
+  const page = parseAwardPageNumber(query.page);
+  const levels = parseAwardLevelFilters(query.levels);
+  const excludeLevels = parseAwardLevelFilters(query.excludeLevels);
   if (page === null || levels === null || excludeLevels === null || (levels && excludeLevels)) {
     notFound();
   }

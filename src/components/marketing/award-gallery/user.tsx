@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import type { AwardUserCertificates, PublicGalleryCertificate } from "@/lib/contracts/award-gallery";
-import { MAX_AWARD_LEVEL_FILTERS } from "@/lib/award-gallery";
+import { encodeAwardLevelSelection, resolveAwardLevelFilter } from "@/lib/award-gallery";
 import { buildPageWindow } from "@/lib/page-window";
 import { CertificateCard } from "../certificate-card";
 
@@ -39,43 +39,15 @@ export function UserAwardGallery({
   selectedLevels?: string[];
   excludedLevels?: string[];
 }) {
-  const allLevels = data.levels.map((item) => item.level);
-  const included = selectedLevels?.length ? new Set(selectedLevels) : null;
-  const excludedInput =
-    !included && excludedLevels?.length ? new Set(excludedLevels) : null;
-  const selected = included
-    ? allLevels.filter((level) => included.has(level))
-    : excludedInput
-      ? allLevels.filter((level) => !excludedInput.has(level))
-      : allLevels;
-  const excluded = allLevels.filter((level) => !selected.includes(level));
-  const filterActive = included !== null || excludedInput !== null;
-  const filteredCount = data.levels
-    .filter((item) => selected.includes(item.level))
-    .reduce((sum, item) => sum + item.certificateCount, 0);
-
-  const levelSelection = (next: string[]) => {
-    if (next.length === allLevels.length) return {};
-    const nextExcluded = allLevels.filter((level) => !next.includes(level));
-    if (next.length === 0) {
-      return allLevels.length <= MAX_AWARD_LEVEL_FILTERS
-        ? { excludeLevels: allLevels }
-        : {};
-    }
-    if (next.length <= MAX_AWARD_LEVEL_FILTERS && next.length <= nextExcluded.length) {
-      return { levels: next };
-    }
-    if (nextExcluded.length <= MAX_AWARD_LEVEL_FILTERS) {
-      return { excludeLevels: nextExcluded };
-    }
-    return {};
-  };
-  const activeSelection = levelSelection(selected);
+  const { allLevels, selected, excluded, filterActive, filteredCount } = resolveAwardLevelFilter({
+    levels: data.levels, selectedLevels, excludedLevels,
+  });
+  const activeSelection = encodeAwardLevelSelection({ allLevels, selected });
   const toggleHref = (level: string) => {
     const next = selected.includes(level)
       ? selected.filter((item) => item !== level)
       : allLevels.filter((item) => selected.includes(item) || item === level);
-    return userAwardsHref(data.userId, levelSelection(next));
+    return userAwardsHref(data.userId, encodeAwardLevelSelection({ allLevels, selected: next }));
   };
 
   const groups: {
