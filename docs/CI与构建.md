@@ -60,6 +60,8 @@ Web 传输层的 `permittedBrowserRequest` 只有在 handler 顶层明确 `if (!
 
 Dependabot 每周检查 npm/pnpm 和 Actions，框架与认证依赖分别分组。2026-10-31门禁阶段曾将Next/ESLint升至16.4.1、Auth.js beta.32、Zod 4.6.6和sanitize-html 2.18.x；当前Web Next/ESLint为16.4.6、React/DOM为19.3.1、Zod为4.6.7，以package.json及冻结锁为准。API 另升级 Drizzle/Sharp，SheetJS 使用官方 0.20.3 tarball（锁文件固定 integrity），并限定旧版工具传递依赖的安全修复版本。该环境变化影响开发、CI 和今后构建的运行产物；**本次不改变现有生产实例**。
 
+当前发布打包显式使用 `tar@8.0.0`，要求 Node >=22，与仓库固定的 Node 22.23.5 一致。工具链传递依赖通过 `pnpm.overrides` 固定 `cross-spawn@7.1.0` 与 `minimatch@11.0.8`，修复相应安全公告；按原有冻结安装、全依赖审计及发布打包回归验证，不新增安全例外。
+
 工作流汇总检查要求质量、构建/运行、安全继承/依赖/密钥与 SAST 全部成功；失败、取消、跳过均失败。按用户本轮范围，**不配置分支保护、Required Checks、CODEOWNERS 或独立受信任工作流**；这些仍是可由 PR 修改的自动检查，不宣称已建立不可绕过的合并门禁。测试文件/标题关联也仍是静态索引，本轮未加入测试实际执行及覆盖入口的动态证明。
 
 Web 的 `regressionMatrix` 绑定匿名、Origin、public/trusted、上传下载和敏感数据边界测试；API 的撤权、对象/字段、scope、状态机和并发以 API 配对 HTTP/DB 作业为准。稳定的 `Web quality and runtime artifact` 名称现在用于汇总；`Web build and tests` 执行原质量/构建产物流程。

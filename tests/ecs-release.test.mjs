@@ -21,7 +21,7 @@ test("ECS staging verifies exact bytes, preserves internal links, rejects overwr
   const payload = path.join(root, "runtime.tar.gz"), manifestFile = path.join(root, "runtime-manifest.json");
   const sha = "a".repeat(40);
   function archive() {
-    tar.c({ file: payload, cwd: source, gzip: true, sync: true }, ["."]);
+    tar.createSync({ file: payload, cwd: source, gzip: true }, ["."]);
     const digest = createHash("sha256").update(fs.readFileSync(payload)).digest("hex");
     const manifest = { version: 1, unit, sha, payloadSha256: digest, platform: process.platform, arch: process.arch,
       node: "v22.23.5", repository: "gduf-community/" + (unit === "api" ? "competition-Q-A-website" : "ai-data-competitions-ui"), server };
