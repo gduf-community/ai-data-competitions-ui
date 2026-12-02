@@ -8,6 +8,12 @@ import ts from "typescript";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFormControl } from "react-hook-form";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
+import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
+import { ResetPasswordForm1 } from "../src/app/(auth)/reset-password/components/reset-password-form-1.tsx";
+import { newPasswordFields, postAuthForm } from "../src/app/(auth)/components/credentials.ts";
 
 const resetPath = "../src/app/(auth)/reset-password/components/reset-password-form-1.tsx";
 const navPath = "../src/components/nav-user.tsx";
@@ -39,7 +45,7 @@ function handler(sf, name, context) {
 }
 const reset = parsed(resetPath);
 const nav = parsed(navPath);
-const schema = initializer(reset, "resetPasswordFormSchema", { z });
+const schema = initializer(reset, "resetPasswordFormSchema", { z, newPasswordFields });
 const fields = {
   email: "synthetic-reset@example.invalid",
   verificationCode: "",
@@ -106,20 +112,28 @@ test("email, password strength and confirmation remain required in both modes", 
 
 test("the hidden-field branch uses the mode-aware resolver in the shipped form", () => {
   assert.match(reset.text, /resolver: zodResolver\(resetPasswordFormSchema\(usesLegacyLink\)\)/);
-  assert.match(reset.text, /<form onSubmit=\{form\.handleSubmit\(onSubmit\)\}>/);
-  assert.match(reset.text, /\{usesLegacyLink \? null : \(\s*<FormField\s*control=\{form\.control\}\s*name="verificationCode"/);
+  for (const legacy of [false, true]) {
+    const query = new URLSearchParams({ email: fields.email, token: legacy ? "synthetic-token" : "" });
+    const html = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} },
+      createElement(SearchParamsContext.Provider, { value: query }, createElement(ResetPasswordForm1))));
+    assert.equal(html.includes('name="verificationCode"'), !legacy);
+    const email = html.match(/<input\b[^>]*\bname="email"[^>]*>/)[0];
+    assert.equal(email.includes(' disabled=""'), legacy);
+    assert.match(html, /<form>/);
+    assert.match(html, /type="submit"/);
+  }
 });
 
 for (const legacy of [true, false]) {
-  test(`${legacy ? "legacy token" : "current code"} submits the existing payload and redirects only on success`, async () => {
+  test(`${legacy ? "legacy token" : "current code"} submits the existing payload and redirects only on success`, async t => {
     const requests = [], navigation = [], success = [], pending = [];
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+      requests.push({ url, ...JSON.parse(init.body) });
+      return { ok: true, json: async () => ({ message: "done" }) };
+    });
     const onSubmit = handler(reset, "onSubmit", {
-      usesLegacyLink: legacy, legacyToken: "synthetic-token",
+      usesLegacyLink: legacy, legacyToken: "synthetic-token", postAuthForm,
       setSubmitting: value => pending.push(value),
-      fetch: async (url, init) => {
-        requests.push({ url, ...JSON.parse(init.body) });
-        return { ok: true, json: async () => ({ message: "done" }) };
-      },
       router: { push: path => navigation.push(path) },
       toast: { success: message => success.push(message), error: () => assert.fail("unexpected error") },
     });
@@ -131,18 +145,18 @@ for (const legacy of [true, false]) {
     assert.deepEqual(pending, [true, false]);
   });
 
-  test(`${legacy ? "legacy token" : "current code"} failure preserves values and allows retry`, async () => {
+  test(`${legacy ? "legacy token" : "current code"} failure preserves values and allows retry`, async t => {
     for (const failure of ["response", "network"]) {
       const errors = [], pending = [];
       let attempts = 0;
+      t.mock.method(globalThis, "fetch", async () => {
+        attempts++;
+        if (failure === "network") throw new Error("network unavailable");
+        return { ok: false, json: async () => ({ message: "expired or invalid" }) };
+      });
       const onSubmit = handler(reset, "onSubmit", {
-        usesLegacyLink: legacy, legacyToken: "synthetic-expired-token",
+        usesLegacyLink: legacy, legacyToken: "synthetic-expired-token", postAuthForm,
         setSubmitting: value => pending.push(value),
-        fetch: async () => {
-          attempts++;
-          if (failure === "network") throw new Error("network unavailable");
-          return { ok: false, json: async () => ({ message: "expired or invalid" }) };
-        },
         router: { push: () => assert.fail("failed reset navigated") },
         toast: { success: () => assert.fail("failed reset succeeded"), error: message => errors.push(message) },
       });

@@ -16,29 +16,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { fetchWithCsrf } from "@/lib/security/csrf-client";
 import { AWARD_LEVEL_OPTIONS, AWARD_SCOPE_OPTIONS, displayAwardLevel } from "@/lib/award-level";
+import type { AwardForReviewRow } from "@/lib/contracts/profiles";
 import { awardReviewListState } from "@/lib/admin-award-review";
 import { buildPageWindow } from "@/lib/page-window";
-
-interface AwardCertificate {
-  id: string;
-  userId: string;
-  userName: string;
-  userImage: string | null;
-  competitionId: string;
-  competitionTitle: string;
-  awardScope: string | null;
-  awardLevel: string | null;
-  awardLevelText: string | null;
-  awardYear: number | null;
-  imageUrl: string;
-  imageLargeUrl: string | null;
-  status: string;
-  showOnHomepage: boolean;
-  reviewComment: string | null;
-  displayOrder: number;
-  createdAt: string;
-  memberNames: string[];
-}
 
 const statusLabels: Record<string, string> = {
   pending: "待审核",
@@ -64,11 +44,11 @@ const statusOptions = [
 ];
 
 export default function AdminAwardReviewsPage() {
-  const [awards, setAwards] = useState<AwardCertificate[]>([]);
+  const [awards, setAwards] = useState<AwardForReviewRow[]>([]);
   const [canManage, setCanManage] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("pending");
-  const [reviewTarget, setReviewTarget] = useState<AwardCertificate | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<AwardForReviewRow | null>(null);
   const [savingShowcaseId, setSavingShowcaseId] = useState<string | null>(null);
   const [deletingAwardId, setDeletingAwardId] = useState<string | null>(null);
   const [scopeFilters, setScopeFilters] = useState<string[]>([]);
@@ -79,12 +59,12 @@ export default function AdminAwardReviewsPage() {
   const [gridColumns, setGridColumns] = useState(3);
   const [memberSearch, setMemberSearch] = useState("");
 
-  async function fetchAwards(status: string): Promise<AwardCertificate[]> {
+  async function fetchAwards(status: string): Promise<AwardForReviewRow[]> {
     const params = status !== "all" ? `?status=${status}` : "";
     const res = await fetch(`/api/admin/award-certificates${params}`);
     if (!res.ok) throw new Error("获取奖状列表失败");
     const payload = (await res.json()) as {
-      data?: AwardCertificate[];
+      data?: AwardForReviewRow[];
       permissions?: {
         canManage?: boolean;
       };
@@ -160,7 +140,7 @@ export default function AdminAwardReviewsPage() {
 
   function updateAwardLocal(
     id: string,
-    patch: Partial<Pick<AwardCertificate, "showOnHomepage" | "displayOrder" | "status">>,
+    patch: Partial<Pick<AwardForReviewRow, "showOnHomepage" | "displayOrder" | "status">>,
   ) {
     setAwards((current) =>
       current.map((award) => (award.id === id ? { ...award, ...patch } : award)),
@@ -202,7 +182,7 @@ export default function AdminAwardReviewsPage() {
     }
   }
 
-  async function handleShowcaseSave(award: AwardCertificate) {
+  async function handleShowcaseSave(award: AwardForReviewRow) {
     setSavingShowcaseId(award.id);
     try {
       const res = await fetchWithCsrf(`/api/admin/award-certificates/${award.id}`, {
@@ -230,7 +210,7 @@ export default function AdminAwardReviewsPage() {
     }
   }
 
-  async function handleDeleteAward(award: AwardCertificate) {
+  async function handleDeleteAward(award: AwardForReviewRow) {
     setDeletingAwardId(award.id);
     try {
       const res = await fetchWithCsrf(`/api/admin/award-certificates/${award.id}`, {

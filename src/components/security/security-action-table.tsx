@@ -54,19 +54,11 @@ import type {
   SecurityListPayload,
 } from "@/lib/security/types";
 import { EulerBridgeLoader } from "@/components/shared/euler-bridge-loader";
+import { buildCountLabel, formatDateTime as formatSecurityDateTime } from "./security-situation-presentation";
+import { SecurityDetailField } from "./security-detail-field";
 
 function formatDateTime(value: string | null) {
-  if (!value) return "未设置";
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).format(new Date(value));
+  return value ? formatSecurityDateTime(value) : "未设置";
 }
 
 function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
@@ -74,13 +66,6 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
   if (status === "success") return "secondary";
   if (status === "pending" || status === "executing") return "default";
   return "outline";
-}
-
-function buildCountLabel(visibleCount: number, totalCount: number, noun: string) {
-  if (totalCount > visibleCount) {
-    return `当前显示 ${visibleCount} / 共 ${totalCount} 条${noun}`;
-  }
-  return `共 ${totalCount} 条${noun}`;
 }
 
 interface ActionDetailPayload {
@@ -630,40 +615,27 @@ export function SecurityActionTable() {
           {selected ? (
             <div className="space-y-4">
               <div className="grid gap-3 text-sm md:grid-cols-2">
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">处置动作</p>
-                  <p className="mt-1 font-medium">
-                    {getSecurityActionTypeLabel(selected.action.actionType)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">执行状态</p>
-                  <p className="mt-1 font-medium">
-                    {getSecurityActionStatusLabel(selected.action.status)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">处置目标类型</p>
-                  <p className="mt-1 font-medium">
-                    {getSecurityTargetTypeLabel(selected.action.targetType)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">处置目标</p>
-                  <p className="mt-1 font-mono text-xs">{selected.action.targetValue}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">创建时间</p>
-                  <p className="mt-1 font-medium">{formatDateTime(selected.action.createdAt)}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">生效截止</p>
-                  <p className="mt-1 font-medium">{formatDateTime(selected.action.expiresAt)}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3 md:col-span-2">
-                  <p className="text-xs text-muted-foreground">处置原因</p>
-                  <p className="mt-1">{selected.action.reason}</p>
-                </div>
+                <SecurityDetailField label="处置动作">
+                  {getSecurityActionTypeLabel(selected.action.actionType)}
+                </SecurityDetailField>
+                <SecurityDetailField label="执行状态">
+                  {getSecurityActionStatusLabel(selected.action.status)}
+                </SecurityDetailField>
+                <SecurityDetailField label="处置目标类型">
+                  {getSecurityTargetTypeLabel(selected.action.targetType)}
+                </SecurityDetailField>
+                <SecurityDetailField label="处置目标" valueClassName="mt-1 font-mono text-xs">
+                  {selected.action.targetValue}
+                </SecurityDetailField>
+                <SecurityDetailField label="创建时间">
+                  {formatDateTime(selected.action.createdAt)}
+                </SecurityDetailField>
+                <SecurityDetailField label="生效截止">
+                  {formatDateTime(selected.action.expiresAt)}
+                </SecurityDetailField>
+                <SecurityDetailField label="处置原因" wide valueClassName="mt-1">
+                  {selected.action.reason}
+                </SecurityDetailField>
               </div>
 
               <div className="space-y-3">

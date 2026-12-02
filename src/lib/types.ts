@@ -94,15 +94,6 @@ export interface ApplicationRecord {
   readOnly?: boolean;
 }
 
-export interface PlatformUser {
-  id: string;
-  name: string;
-  role: UserRole;
-  college: string;
-  email: string;
-  status: "active" | "pending_verification" | "disabled";
-}
-
 export type NoticePriority = "normal" | "important" | "critical";
 export type NoticeDeliveryScope = "competition" | "global";
 
@@ -142,71 +133,4 @@ export type ClubContactType =
   | "wechat"
   | "qq_group";
 
-export interface HallOfFameEntry {
-  id: string;
-  userId: string;
-  userName: string;
-  userImage: string | null;
-  college: string;
-  tag: string;
-  bio: string;
-  adminBio: string | null;
-  status: "active" | "hidden" | "invited" | "candidate";
-  displayOrder: number;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface ExperiencePost {
-  id: string;
-  userId: string;
-  userName: string;
-  competitionId: string | null;
-  competitionTitle: string;
-  title: string;
-  content: string;
-  awardLevel: string;
-  coverImage: string | null;
-  isPublished: boolean;
-  publishedAt: string;
-}
-
 export type QuestionStatus = "open" | "closed" | "hidden";
-
-export interface QuestionRecord {
-  id: string;
-  competitionId: string;
-  authorId: string;
-  authorName: string;
-  authorImage?: string | null;
-  title: string;
-  body: string;
-  status: QuestionStatus;
-  isPinned: boolean;
-  answerCount: number;
-  createdAt: string;
-}
-
-export interface AnswerRecord {
-  id: string;
-  questionId: string;
-  authorId: string;
-  authorName: string;
-  authorImage?: string | null;
-  body: string;
-  isAccepted: boolean;
-  createdAt: string;
-}
-
-export interface QuestionCommentRecord {
-  id: string;
-  questionId: string;
-  answerId: string | null;
-  parentId: string | null;
-  depth: number;
-  authorId: string;
-  authorName: string;
-  authorImage?: string | null;
-  body: string;
-  createdAt: string;
-}

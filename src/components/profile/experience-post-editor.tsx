@@ -22,6 +22,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormTextField,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 
@@ -201,18 +202,12 @@ export function ExperiencePostEditor({
               <CardTitle className="text-base">文章信息</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
-              <FormField
+              <FormTextField
                 control={form.control}
                 name="title"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
-                    <FormLabel>标题</FormLabel>
-                    <FormControl>
-                      <Input placeholder="请输入文章标题" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label="标题"
+                itemClassName="sm:col-span-2"
+                placeholder="请输入文章标题"
               />
 
               <FormField

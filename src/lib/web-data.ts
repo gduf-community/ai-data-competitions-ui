@@ -1,9 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { readAPI, readOptionalAPI } from "@/lib/web-api";
-import type { Competition, ApplicationRecord, ClubContentType, QuestionRecord } from "@/lib/types";
+import type { Competition, ApplicationRecord, ClubContentType } from "@/lib/types";
 import type { PublicCompetitionDetail, PublicCompetitionSummary } from "@/lib/contracts/public-portal";
 import type { ApplicationDetailForReview, ApplicationForEdit, ApplicationAuditLog } from "@/lib/contracts/applications";
+import type { QuestionWithAuthor } from "@/lib/contracts/questions";
 import type { PublishedNoticeRecord } from "@/lib/contracts/portal";
 import type { PublicClubContent, ClubContentSummaryRow, ClubContactRow } from "@/lib/contracts/clubs";
 import {
@@ -107,7 +108,7 @@ export async function getVisibleAwardById(awardId: string) { const payload = awa
 export async function listPublishedNotices(limit: number) { return (await readAPI<{notices: PublishedNoticeRecord[]}>("/api/notices/published?limit=" + limit)).notices; }
 export const getCompetitionShowcase = cache((competitionId: string) => readAPI<{posts: PublishedExperiencePostByCompetitionRow[]; entries: PublicHallOfFameEntry[]}>("/api/competitions/" + id(competitionId) + "/showcase"));
 export async function listPublishedPostsByCompetition(competitionId: string, limit: number) { return (await getCompetitionShowcase(competitionId)).posts.slice(0, limit); }
-export async function getQuestionSummaryByCompetition(competitionId: string, limit: number) { return (await readAPI<{questions: QuestionRecord[]}>("/api/questions?competitionId=" + id(competitionId) + "&pageSize=" + limit)).questions; }
+export async function getQuestionSummaryByCompetition(competitionId: string, limit: number) { return (await readAPI<{questions: QuestionWithAuthor[]}>("/api/questions?competitionId=" + id(competitionId) + "&pageSize=" + limit)).questions; }
 export async function getClubContacts(slug: string): Promise<Pick<ClubContactRow, "contactType" | "label" | "value">[]> { return (await readAPI<{data: {contacts: Pick<ClubContactRow, "contactType" | "label" | "value">[]}}>("/api/clubs/" + id(slug))).data.contacts; }
 function clubDates<T extends ClubContentSummaryRow>(row: Wire<T>): T {
   const value = {...row} as unknown as T;

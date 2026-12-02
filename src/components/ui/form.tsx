@@ -8,12 +8,15 @@ import {
   FormProvider,
   useFormContext,
   useFormState,
+  type Control,
   type ControllerProps,
   type FieldPath,
+  type FieldPathByValue,
   type FieldValues,
 } from "react-hook-form"
 
 import { cn } from "@/lib/utils"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 const Form = FormProvider
@@ -155,6 +158,31 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
   )
 }
 
+function FormTextField<T extends FieldValues>({
+  control, name, label, itemClassName, ...inputProps
+}: {
+  control: Control<T>
+  name: FieldPathByValue<T, string>
+  label: string
+  itemClassName?: string
+} & Pick<React.ComponentProps<typeof Input>, "type" | "placeholder" | "autoComplete" | "inputMode" | "maxLength" | "disabled">) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem className={itemClassName}>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input {...inputProps} {...field} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  )
+}
+
 export {
   useFormField,
   Form,
@@ -164,4 +192,5 @@ export {
   FormDescription,
   FormMessage,
   FormField,
+  FormTextField,
 }

@@ -147,10 +147,6 @@ function Select({
   );
 }
 
-function SelectGroup({ children }: { children?: React.ReactNode }) {
-  return <>{children}</>;
-}
-
 function SelectValue({ placeholder }: { placeholder?: string }) {
   void placeholder;
   return null;
@@ -206,11 +202,6 @@ function SelectContent({ children }: { children?: React.ReactNode }) {
   return null;
 }
 
-function SelectLabel({ children }: { children?: React.ReactNode }) {
-  void children;
-  return null;
-}
-
 function SelectItem({
   children,
 }: {
@@ -222,27 +213,10 @@ function SelectItem({
   return null;
 }
 
-function SelectSeparator() {
-  return null;
-}
-
-function SelectScrollUpButton() {
-  return null;
-}
-
-function SelectScrollDownButton() {
-  return null;
-}
-
 export {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
-  SelectScrollDownButton,
-  SelectScrollUpButton,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 };

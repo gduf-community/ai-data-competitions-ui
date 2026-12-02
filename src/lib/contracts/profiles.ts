@@ -40,25 +40,12 @@ export const awardGalleryRowSchema = publicAwardDetailSchema.extend({
 });
 export type AwardGalleryRow = z.infer<typeof awardGalleryRowSchema>;
 
-export interface AwardForReviewRow {
-  id: string;
-  userId: string;
-  userName: string;
+export interface AwardForReviewRow extends PublicAwardDetail {
   userImage: string | null;
-  competitionId: string;
-  competitionTitle: string;
-  awardScope: string | null;
-  awardLevel: string | null;
-  awardLevelText: string | null;
-  awardYear: number | null;
-  imageUrl: string;
-  imageLargeUrl: string | null;
   status: string;
   showOnHomepage: boolean;
   reviewComment: string | null;
   displayOrder: number;
-  createdAt: string;
-  memberNames: string[];
 }
 
 export const awardMemberRowSchema = z.object({

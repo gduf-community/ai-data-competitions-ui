@@ -29,19 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EulerBridgeLoader } from "@/components/shared/euler-bridge-loader";
-
-function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).format(new Date(value));
-}
+import { buildCountLabel, formatDateTime, riskVariant } from "./security-situation-presentation";
 
 function statusVariant(
   status: string,
@@ -50,22 +38,6 @@ function statusVariant(
   if (status === "ack") return "default";
   if (status === "resolved") return "secondary";
   return "outline";
-}
-
-function severityVariant(
-  severity: string,
-): "default" | "secondary" | "destructive" | "outline" {
-  if (severity === "critical" || severity === "high") return "destructive";
-  if (severity === "medium") return "default";
-  if (severity === "low") return "secondary";
-  return "outline";
-}
-
-function buildCountLabel(visibleCount: number, totalCount: number, noun: string) {
-  if (totalCount > visibleCount) {
-    return `当前显示 ${visibleCount} / 共 ${totalCount} 条${noun}`;
-  }
-  return `共 ${totalCount} 条${noun}`;
 }
 
 function getResponseMessage(value: unknown, fallback: string) {
@@ -250,7 +222,7 @@ export function SecurityAlertTable() {
                     {item.alertType}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={severityVariant(item.severity)}>
+                    <Badge variant={riskVariant(item.severity)}>
                       {item.severity}
                     </Badge>
                   </TableCell>
