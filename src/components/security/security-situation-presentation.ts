@@ -63,6 +63,13 @@ export function formatPercent(value: number) {
   return `${value.toFixed(1)}%`;
 }
 
+export function buildCountLabel(visibleCount: number, totalCount: number, noun: string) {
+  if (totalCount > visibleCount) {
+    return `当前显示 ${visibleCount} / 共 ${totalCount} 条${noun}`;
+  }
+  return `共 ${totalCount} 条${noun}`;
+}
+
 export function riskVariant(
   level: string,
 ): "default" | "secondary" | "destructive" | "outline" {

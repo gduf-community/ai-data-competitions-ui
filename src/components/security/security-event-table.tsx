@@ -43,6 +43,8 @@ import {
 } from "@/lib/security/security-display";
 import type { SecurityEventView, SecurityListPayload } from "@/lib/security/types";
 import { EulerBridgeLoader } from "@/components/shared/euler-bridge-loader";
+import { buildCountLabel, formatDateTime, riskVariant } from "./security-situation-presentation";
+import { SecurityDetailField } from "./security-detail-field";
 
 type EventFilterState = {
   eventType: string;
@@ -59,26 +61,6 @@ const initialFilters: EventFilterState = {
   ip: "",
   path: "",
 };
-
-function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).format(new Date(value));
-}
-
-function severityVariant(severity: string): "default" | "secondary" | "destructive" | "outline" {
-  if (severity === "critical" || severity === "high") return "destructive";
-  if (severity === "medium") return "default";
-  if (severity === "low") return "secondary";
-  return "outline";
-}
 
 function asPrettyJson(value: Record<string, unknown>) {
   const keys = Object.keys(value);
@@ -115,13 +97,6 @@ function extractErrorDetails(event: SecurityEventView) {
   }
 
   return details;
-}
-
-function buildCountLabel(visibleCount: number, totalCount: number, noun: string) {
-  if (totalCount > visibleCount) {
-    return `当前显示 ${visibleCount} / 共 ${totalCount} 条${noun}`;
-  }
-  return `共 ${totalCount} 条${noun}`;
 }
 
 export function SecurityEventTable() {
@@ -386,7 +361,7 @@ export function SecurityEventTable() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={severityVariant(item.severity)}>
+                    <Badge variant={riskVariant(item.severity)}>
                       {getSecuritySeverityLabel(item.severity)}
                     </Badge>
                   </TableCell>
@@ -427,50 +402,32 @@ export function SecurityEventTable() {
           {selected ? (
             <div className="space-y-4">
               <div className="grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">事件名称</p>
-                  <p className="mt-1 font-medium">{getSecurityEventTypeLabel(selected.eventType)}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">事件级别</p>
-                  <p className="mt-1 font-medium">{getSecuritySeverityLabel(selected.severity)}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">事件来源</p>
-                  <p className="mt-1 font-medium">{getSecuritySourceLabel(selected.source)}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">发生时间</p>
-                  <p className="mt-1 font-medium">{formatDateTime(selected.createdAt)}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">访问 IP</p>
-                  <p className="mt-1 font-mono text-xs">{selected.ip ?? "-"}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">关联用户</p>
-                  <p className="mt-1 font-mono text-xs">{selected.userId ?? "-"}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">请求方式</p>
-                  <p className="mt-1 font-medium">{selected.method ?? "未记录"}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3">
-                  <p className="text-xs text-muted-foreground">状态码</p>
-                  <p className="mt-1 font-medium">{selected.status ?? "未返回"}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3 md:col-span-2">
-                  <p className="text-xs text-muted-foreground">命中路径</p>
-                  <p className="mt-1 break-all">{selected.path ?? "未记录"}</p>
-                </div>
-                <div className="rounded-lg border border-border/60 p-3 md:col-span-2">
-                  <p className="text-xs text-muted-foreground">命中原因</p>
-                  <p className="mt-1">
-                    {selected.ruleMessage
-                      ? getSituationReasonLabel(selected.ruleMessage)
-                      : "未记录补充说明"}
-                  </p>
-                </div>
+                <SecurityDetailField label="事件名称">
+                  {getSecurityEventTypeLabel(selected.eventType)}
+                </SecurityDetailField>
+                <SecurityDetailField label="事件级别">
+                  {getSecuritySeverityLabel(selected.severity)}
+                </SecurityDetailField>
+                <SecurityDetailField label="事件来源">
+                  {getSecuritySourceLabel(selected.source)}
+                </SecurityDetailField>
+                <SecurityDetailField label="发生时间">{formatDateTime(selected.createdAt)}</SecurityDetailField>
+                <SecurityDetailField label="访问 IP" valueClassName="mt-1 font-mono text-xs">
+                  {selected.ip ?? "-"}
+                </SecurityDetailField>
+                <SecurityDetailField label="关联用户" valueClassName="mt-1 font-mono text-xs">
+                  {selected.userId ?? "-"}
+                </SecurityDetailField>
+                <SecurityDetailField label="请求方式">{selected.method ?? "未记录"}</SecurityDetailField>
+                <SecurityDetailField label="状态码">{selected.status ?? "未返回"}</SecurityDetailField>
+                <SecurityDetailField label="命中路径" wide valueClassName="mt-1 break-all">
+                  {selected.path ?? "未记录"}
+                </SecurityDetailField>
+                <SecurityDetailField label="命中原因" wide valueClassName="mt-1">
+                  {selected.ruleMessage
+                    ? getSituationReasonLabel(selected.ruleMessage)
+                    : "未记录补充说明"}
+                </SecurityDetailField>
               </div>
 
               <div className="space-y-3">
