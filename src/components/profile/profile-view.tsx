@@ -28,6 +28,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormTextField,
 } from "@/components/ui/form";
 import { UserTitleBadges } from "@/components/profile/user-title-badges";
 import { AvatarUpload } from "@/components/profile/avatar-upload";
@@ -197,32 +198,8 @@ export function ProfileView({ initialData, titles }: ProfileViewProps) {
               <CardTitle className="text-base">基础身份信息</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>姓名</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="nickname"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>昵称</FormLabel>
-                    <FormControl>
-                      <Input placeholder="选填" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormTextField control={form.control} name="name" label="姓名" />
+              <FormTextField control={form.control} name="nickname" label="昵称" placeholder="选填" />
               <FormField
                 control={form.control}
                 name="gender"
@@ -274,58 +251,10 @@ export function ProfileView({ initialData, titles }: ProfileViewProps) {
               <CardTitle className="text-base">学籍信息</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="studentNo"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>学号</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="college"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>学院</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="major"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>专业</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="grade"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>年级</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormTextField control={form.control} name="studentNo" label="学号" />
+              <FormTextField control={form.control} name="college" label="学院" />
+              <FormTextField control={form.control} name="major" label="专业" />
+              <FormTextField control={form.control} name="grade" label="年级" />
             </CardContent>
           </Card>
 
@@ -343,19 +272,7 @@ export function ProfileView({ initialData, titles }: ProfileViewProps) {
                 />
                 <p className="text-xs text-muted-foreground">邮箱不可修改</p>
               </FormItem>
-              <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>手机号</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormTextField control={form.control} name="phone" label="手机号" />
             </CardContent>
           </Card>
 

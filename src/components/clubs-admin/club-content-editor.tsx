@@ -21,8 +21,8 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormTextField,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -414,107 +414,52 @@ export function ClubContentEditor({
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="title"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>标题</FormLabel>
-                    <FormControl>
-                      <Input placeholder="请输入标题" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <FormTextField control={form.control} name="title" label="标题" placeholder="请输入标题" />
 
               {contentType === "recruitment" ? (
                 <>
-                  <FormField
+                  <FormTextField
                     control={form.control}
                     name="recruitmentStartAt"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>报名开始时间</FormLabel>
-                        <FormControl>
-                          <Input type="datetime-local" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    label="报名开始时间"
+                    type="datetime-local"
                   />
-                  <FormField
+                  <FormTextField
                     control={form.control}
                     name="recruitmentEndAt"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>报名截止时间</FormLabel>
-                        <FormControl>
-                          <Input type="datetime-local" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    label="报名截止时间"
+                    type="datetime-local"
                   />
-                  <FormField
+                  <FormTextField
                     control={form.control}
                     name="registrationUrl"
-                    render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
-                        <FormLabel>报名链接（需 https）</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="https://..."
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    label="报名链接（需 https）"
+                    itemClassName="sm:col-span-2"
+                    placeholder="https://..."
                   />
                 </>
               ) : null}
 
               {contentType === "activity" ? (
                 <>
-                  <FormField
+                  <FormTextField
                     control={form.control}
                     name="eventStartAt"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>活动开始时间</FormLabel>
-                        <FormControl>
-                          <Input type="datetime-local" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    label="活动开始时间"
+                    type="datetime-local"
                   />
-                  <FormField
+                  <FormTextField
                     control={form.control}
                     name="eventEndAt"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>活动结束时间</FormLabel>
-                        <FormControl>
-                          <Input type="datetime-local" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    label="活动结束时间"
+                    type="datetime-local"
                   />
-                  <FormField
+                  <FormTextField
                     control={form.control}
                     name="eventLocation"
-                    render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
-                        <FormLabel>活动地点</FormLabel>
-                        <FormControl>
-                          <Input placeholder="例如：图书馆报告厅" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    label="活动地点"
+                    itemClassName="sm:col-span-2"
+                    placeholder="例如：图书馆报告厅"
                   />
                 </>
               ) : null}
