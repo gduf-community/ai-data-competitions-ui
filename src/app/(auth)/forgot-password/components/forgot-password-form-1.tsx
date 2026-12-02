@@ -6,25 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "@/lib/i18n/toast";
 import { z } from "zod";
-
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { FormTextField } from "@/components/ui/form";
+import { AuthForm, AuthLink, AuthSubmit } from "../../components/auth-form";
+import { postAuthForm } from "../../components/credentials";
 
 const forgotPasswordFormSchema = z.object({
   email: z.string().trim().toLowerCase().email("请输入有效邮箱"),
@@ -32,10 +16,7 @@ const forgotPasswordFormSchema = z.object({
 
 type ForgotPasswordFormValues = z.infer<typeof forgotPasswordFormSchema>;
 
-export function ForgotPasswordForm1({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
+export function ForgotPasswordForm1(props: React.ComponentProps<"div">) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,19 +30,7 @@ export function ForgotPasswordForm1({
   async function onSubmit(values: ForgotPasswordFormValues) {
     setSubmitting(true);
     try {
-      const response = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(values),
-      });
-
-      const payload = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(payload.message ?? "发送失败，请稍后重试。");
-      }
-
+      const payload = await postAuthForm("/api/auth/forgot-password", values, "发送失败，请稍后重试。");
       toast.success(
         payload.message ?? "如果该邮箱已注册，我们已发送重置验证码，请注意查收。",
       );
@@ -75,56 +44,17 @@ export function ForgotPasswordForm1({
   }
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">找回密码</CardTitle>
-          <CardDescription>
-            输入注册邮箱，我们会发送重置验证码（同一邮箱每日最多 5 次）。
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
-              <div className="grid gap-6">
-                <div className="grid gap-6">
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>邮箱</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="email"
-                            placeholder="name@college.edu.cn"
-                            autoComplete="email"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button loading={submitting}
-                    type="submit"
-                    className="w-full cursor-pointer"
-                    disabled={submitting}
-                  >
-                    {submitting ? "发送中..." : "发送重置验证码"}
-                  </Button>
-                </div>
-                <div className="text-center text-sm">
-                  想起密码了？{" "}
-                  <a href="/sign-in" className="underline underline-offset-4">
-                    返回登录
-                  </a>
-                </div>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthForm
+      containerProps={props}
+      title="找回密码"
+      description="输入注册邮箱，我们会发送重置验证码（同一邮箱每日最多 5 次）。"
+      form={form}
+      onSubmit={onSubmit}
+      fieldsClassName="grid gap-6"
+      footer={<AuthLink href="/sign-in" prompt="想起密码了？">返回登录</AuthLink>}
+    >
+      <FormTextField control={form.control} name="email" label="邮箱" type="email" placeholder="name@college.edu.cn" autoComplete="email" />
+      <AuthSubmit submitting={submitting}>{submitting ? "发送中..." : "发送重置验证码"}</AuthSubmit>
+    </AuthForm>
   );
 }
