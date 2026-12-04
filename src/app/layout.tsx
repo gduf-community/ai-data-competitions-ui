@@ -7,6 +7,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { SidebarConfigProvider } from "@/contexts/sidebar-context";
 import { NoticePopup, NoticeProvider } from "@/components/notifications/notice-popup";
 import { SecurityFetchProvider } from "@/components/security/security-fetch-provider";
+import { BrowserSupportNotice } from "@/components/shared/browser-support-notice";
+import { assessBrowser } from "@/lib/browser-support";
 import { inter, mono } from "@/lib/fonts";
 import { normalizeLocale } from "@/lib/i18n";
 
@@ -33,10 +35,17 @@ export default async function RootLayout({
 }) {
   const requestHeaders = await headers();
   const locale = normalizeLocale(requestHeaders.get("accept-language"));
+  const browserSupport = assessBrowser(requestHeaders.get("user-agent"));
 
   return (
-    <html suppressHydrationWarning lang={locale} className={`${inter.variable} ${mono.variable} antialiased`}>
+    <html
+      suppressHydrationWarning
+      lang={locale}
+      data-browser-support={browserSupport.level}
+      className={`${inter.variable} ${mono.variable} antialiased`}
+    >
       <body className={inter.className}>
+        <BrowserSupportNotice assessment={browserSupport} locale={locale} />
         <ThemeProvider defaultTheme="system" storageKey="nextjs-ui-theme">
           <SidebarConfigProvider>
             <NoticeProvider>
