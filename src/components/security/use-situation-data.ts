@@ -27,13 +27,14 @@ export function useSituationData() {
     load: { phase: "reading"; controller: AbortController; live: SituationAccessLogView[] }
       | { phase: "settled"; controller: AbortController } | null;
     poll: AbortController | null;
-  }>({ load: null, poll: null });
+    pending: SituationAccessLogView[];
+  }>({ load: null, poll: null, pending: [] });
   const loadCoreData = useCallback(async () => {
     const state = request.current;
     state.load?.controller.abort();
     state.poll?.abort();
     const load: Extract<NonNullable<typeof state.load>, { phase: "reading" }> = {
-      phase: "reading", controller: new AbortController(), live: [],
+      phase: "reading", controller: new AbortController(), live: [...state.pending],
     };
     state.load = load;
     const { controller } = load;
@@ -71,6 +72,7 @@ export function useSituationData() {
           ? [...load.live, ...nextEvents.items].slice(0, 200)
           : nextEvents.items,
       );
+      state.pending = [];
       setPolicy(nextPolicy.policy);
       setWhitelist(nextWhitelist.items);
     } finally {
@@ -107,6 +109,15 @@ export function useSituationData() {
     const state = request.current;
     const initial = setTimeout(() => { void loadCoreData().catch((error) => reportFailure(error, true)); }, 0);
     let closed = false;
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
+    const hidden = () => typeof document !== "undefined" && document.hidden;
+    const flush = () => {
+      flushTimer = undefined;
+      if (closed || !state.pending.length) return;
+      const pending = state.pending;
+      state.pending = [];
+      setEvents(previous => [...pending, ...previous].slice(0, 200));
+    };
     const source = new EventSource("/api/admin/security/situation/live");
     source.addEventListener("access", (event) => {
       if (closed) return;
@@ -115,7 +126,8 @@ export function useSituationData() {
           (event as MessageEvent).data,
         ) as SituationAccessLogView;
         if (state.load?.phase === "reading") state.load.live = [parsed, ...state.load.live].slice(0, 200);
-        setEvents((previous) => [parsed, ...previous].slice(0, 200));
+        state.pending = [parsed, ...state.pending].slice(0, 200);
+        flushTimer ??= setTimeout(flush, hidden() ? 1000 : 250);
       } catch {
         /* Keep the existing malformed-event behavior. */
       }
@@ -123,7 +135,7 @@ export function useSituationData() {
     // Keep native reconnection after the API's bounded connection lifetime.
     // A subsequent 401/403 stops EventSource; unmount cleanup still closes it.
     const timer = setInterval(() => {
-      if (state.load?.phase === "reading") return;
+      if (hidden() || state.load?.phase === "reading") return;
       state.poll?.abort();
       const controller = new AbortController();
       state.poll = controller;
@@ -137,13 +149,22 @@ export function useSituationData() {
         })
         .catch(() => {});
     }, 15_000);
+    const onVisibility = () => {
+      if (hidden()) return;
+      clearTimeout(flushTimer); flush();
+      void loadCoreData().catch(error => reportFailure(error, false));
+    };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
     return () => {
       closed = true;
       state.load?.controller.abort();
       state.poll?.abort();
       source.close();
       clearTimeout(initial);
+      clearTimeout(flushTimer);
+      state.pending = [];
       clearInterval(timer);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [loadCoreData, reportFailure]);
   return {

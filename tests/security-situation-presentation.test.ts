@@ -59,6 +59,9 @@ function situation() {
   const requests: Array<{ url: string; signal: AbortSignal; response: ReturnType<typeof deferred<unknown>> }> = [];
   const messages: string[] = [], reports: Array<{ eventType: string }> = [];
   const sources: Source[] = [];
+  let hidden = false;
+  const visibility = new Set<() => void>();
+  const delays: number[] = [];
   class Source {
     closed = false;
     listeners = new Map<string, (event: { data: string }) => void>();
@@ -93,7 +96,8 @@ function situation() {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   vm.runInNewContext(code, { exports, AbortController, Error, EventSource: Source,
-    setTimeout(callback: () => void) { timeouts.set(++timerId, callback); return timerId; },
+    document: { get hidden() { return hidden; }, addEventListener(_event: string, callback: () => void) { visibility.add(callback); }, removeEventListener(_event: string, callback: () => void) { visibility.delete(callback); } },
+    setTimeout(callback: () => void, milliseconds: number) { delays.push(milliseconds); timeouts.set(++timerId, callback); return timerId; },
     clearTimeout(id: number) { timeouts.delete(id); },
     setInterval(callback: () => void, milliseconds: number) { assert.equal(milliseconds, 15_000); intervals.set(++timerId, callback); return timerId; },
     clearInterval(id: number) { intervals.delete(id); },
@@ -123,6 +127,8 @@ function situation() {
     unmount() { effects.forEach(effect => effect.cleanup?.()); },
     timers: () => timeouts.size + intervals.size,
     writes: () => writes,
+    visibility(value: boolean) { hidden = value; visibility.forEach(callback => callback()); },
+    delays,
     requests, sources, messages, reports,
   };
 }
@@ -150,6 +156,7 @@ test("situation reads commit five resources together and retain old data when re
   h.requests[5].response.resolve({ ...empty, today: { ...empty.today, total: 2 } });
   h.requests[6].response.reject(new Error("synthetic map failure"));
   await pending;
+  h.initial(); // The live batch is displayed at its next 250 ms flush.
   const current = h.render();
   assert.equal(current.overview, previous.overview); assert.equal(current.mapData, previous.mapData);
   assert.deepEqual(Array.from(current.events, row => row.id), [99, 1]); assert.equal(current.policy, previous.policy);
@@ -259,4 +266,22 @@ test("situation failed reads retain cancellation ownership until replacement or 
     assert.ok(h.requests.slice(0, 5).every(request => request.signal.aborted), "unsettled siblings from a failed read must still be cancellable");
     if (replace) h.unmount();
   }
+});
+
+test("situation burst commits once per flush, keeps the latest 200 and pauses hidden polling", async () => {
+  const h = situation(); h.render(); h.initial(); fullResponse(h, 0, 1); await turn();
+  const before = h.writes();
+  for (let id = 2; id <= 301; id++) h.sources[0].emit("access", JSON.stringify(access(id)));
+  assert.equal(h.writes(), before, "individual messages must not commit React state");
+  assert.equal(h.delays.at(-1), 250);
+  h.initial();
+  assert.equal(h.writes(), before + 1);
+  assert.deepEqual(Array.from(h.render().events, row => row.id), Array.from({ length: 200 }, (_, index) => 301 - index));
+  h.visibility(true); h.poll(); assert.equal(h.requests.length, 5);
+  h.sources[0].emit("access", JSON.stringify(access(302)));
+  assert.equal(h.delays.at(-1), 1000);
+  h.visibility(false);
+  assert.equal(h.render().events[0].id, 302);
+  assert.equal(h.requests.length, 10, "foreground resumes with a complete snapshot");
+  h.unmount(); assert.equal(h.timers(), 0);
 });
