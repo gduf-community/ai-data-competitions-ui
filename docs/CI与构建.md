@@ -21,7 +21,9 @@ Web 对所有分支 push 和所有 PR 自动检查，也支持无发布参数的
 
 ## 质量、边界与构建
 
-`lint` = ESLint + `node scripts/check-web-boundaries.mjs`；`typecheck` = `next typegen` + `tsc --noEmit --incremental false`；`test` 执行 tests 下现有 ts/mjs 文件；`build` 为 Next standalone。前端、表单、搜索、HTTP/CSRF、BFF 与 runtime 测试的适用范围见[测试与验收](./测试与验收.md)。
+`pnpm check:docs` 纳入 lint：本地链接、文档索引可达性与包命令由[检查器](../scripts/check-docs.mjs)和[回归](../tests/web-boundaries.test.ts)验证。
+
+`lint` 包含 ESLint、Web 边界与文档检查；`typecheck` 包含路由类型、源码与 [HTTP 类型回归](../tsconfig.test.json)；`test` 执行 tests 下现有 ts/mjs 文件；`build` 为 Next standalone。适用范围见[测试与验收](./测试与验收.md)。
 
 边界脚本检查源码/SSR、别名、模块依赖和根配置/脚本，拒绝后端目录/管理依赖、SQL 查询台恢复与服务传输/凭据进入 client graph；产物再检查浏览器 JS。它不代替 API 的授权/数据库/HTTP 或浏览器验收。Node/Next 的固定版本见[环境说明](./开发环境与HTTP边界.md)。
 
@@ -47,6 +49,8 @@ API CI 响应获批准的pull_request_review或手动workflow_dispatch，核对r
 
 
 ## 安全继承与扫描门禁（API #162 第二阶段）
+
+2026-12-04 整合时确认实验摘要 `sourceBaselines.api` 的 40 位值是实际 Git commit，Gitleaks 将其误报为通用 API key。根 `.gitleaksignore` 仅记录原提交、报告路径、规则和行号的精确指纹；不排除目录、文件或规则，后续提交仍扫描，合成真实密钥自检继续执行。
 
 `security` 作业在完整历史的候选 PR head 上，以事件中的真实 base SHA 检查新增/受影响入口；普通构建与 CodeQL 检查 GitHub 的 PR 合并候选。无生产密钥、真实用户数据或部署权限；checkout 不保留凭据，不使用 `pull_request_target`、自托管 runner 或 PR 共享缓存。CodeQL 单独作业仅增加 `security-events:write`，本地 SARIF 门禁覆盖无上传权限的 fork。所有 Actions 固定提交；Gitleaks 固定 8.30.1 和下载 SHA256，并用临时合成 token 证明扫描器会拒绝泄露，输出始终脱敏。
 

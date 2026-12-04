@@ -17,7 +17,8 @@ function getNameInitial(name: string) {
 export async function QuestionSummaryCard({
   competitionId,
 }: QuestionSummaryCardProps) {
-  const questions = await getQuestionSummaryByCompetition(competitionId, 5);
+  const questions = await getQuestionSummaryByCompetition(competitionId, 5).catch(() => null);
+  if (!questions) return <p role="status">相关问答暂时无法加载，请稍后刷新。</p>;
 
   return (
     <Card className="border-border/70">

@@ -4,6 +4,51 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { scanWebBoundaries } from "../scripts/check-web-boundaries.mjs";
+import { checkDocs, pageFacts } from "../scripts/check-docs.mjs";
+
+test("page facts derive URLs from source and reject ambiguous or intercepted routes", t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "competition-web-page-facts-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (name: string) => {
+    const target = path.join(root, name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, 'throw new Error("never import a page to index it")');
+  };
+  write("src/app/page.tsx");
+  write("src/app/(dashboard)/items/[id]/page.tsx");
+  assert.deepEqual(pageFacts(root).map(page => page.url), ["/", "/items/[id]"]);
+  write("src/app/(other)/items/[id]/page.tsx");
+  assert.throws(() => pageFacts(root), /Duplicate page URL/);
+  fs.rmSync(path.join(root, "src/app/(other)"), { recursive: true });
+  write("src/app/@modal/(.)items/page.tsx");
+  assert.throws(() => pageFacts(root), /Parallel\/intercepted/);
+});
+
+test("documentation checks reject broken/encoded links, unknown commands and unindexed files", t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "competition-web-docs-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (file: string, text: string) => {
+    const target = path.join(root, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, text);
+  };
+  write("package.json", '{"scripts":{"check:docs":"node scripts/check-docs.mjs"}}');
+  write("README.md", "[docs](docs/README.md)");
+  write("docs/README.md", "[guide](<guide (中文).md>)\n[asset][image]\n[image]: asset.svg\n`[example](missing.md)`\n```md\n[example](missing.md)\n```");
+  write("docs/guide (中文).md", "pnpm run check:docs");
+  write("docs/asset.svg", "<svg/>");
+  assert.deepEqual(checkDocs(root), []);
+  write("docs/orphan.md", "pnpm run nonexistent\n[broken](missing.md)\n[encoded](%ZZ.md)");
+  const errors = checkDocs(root);
+  for (const reason of ["unknown package script", "broken link", "invalid URL encoding", "not reachable"]) assert.ok(errors.some(message => message.includes(reason)), errors.join("\n"));
+  write("AGENTS.md", "x".repeat(513));
+  write(".cursor/rules/example.mdc", "extra instructions");
+  write("src/archive/AGENTS.md", "source folders are not historical docs");
+  const contextErrors = checkDocs(root);
+  assert.ok(contextErrors.some(message => message.includes("context budget exceeds")));
+  assert.ok(contextErrors.some(message => message.includes("additional agent text")));
+  assert.ok(contextErrors.some(message => message.includes("src/archive/AGENTS.md")));
+});
 
 test("Web checker follows aliases, static imports, re-exports and config/build edges", t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "competition-web-boundary-"));

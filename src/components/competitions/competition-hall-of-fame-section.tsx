@@ -14,7 +14,9 @@ export async function CompetitionHallOfFameSection({
   competitionId,
   limit = 5,
 }: CompetitionHallOfFameSectionProps) {
-  const entries = (await getCompetitionShowcase(competitionId)).entries.slice(0, limit);
+  const showcase = await getCompetitionShowcase(competitionId).catch(() => null);
+  if (!showcase) return <p role="status">比赛名人堂暂时无法加载，请稍后刷新。</p>;
+  const entries = showcase.entries.slice(0, limit);
 
   if (entries.length === 0) {
     return null;

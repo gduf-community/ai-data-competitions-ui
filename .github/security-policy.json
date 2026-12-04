@@ -87,7 +87,7 @@
     },
     {
       "entry": "src/app/api/[...path]/route.ts",
-      "sha256": "1fbb53f0bc4236f1c2416f2571421b1bfe5154f2ffa569b00edcc926f8eae3b9",
+      "sha256": "b67249e00c1139a051423ea726ab3de06e3de6946efc94e5035f6ab357da17cc",
       "handlers": {
         "GET": {
           "controls": {
@@ -226,12 +226,17 @@
         {
           "file": "tests/web-transport.test.ts",
           "name": "hall of fame BFF capabilities allow only declared methods and reject public or private-preview leaks"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "asset validation headers and bodyless file lengths survive the actual BFF"
         }
-      ]
+      ],
+      "scope": "2026-12-04 integration review: retain the declared path/method, public/trusted, service-header, Origin and private-cache boundaries. If-None-Match is forwarded once; Content-Length is preserved only for unencoded bodyless uploads/portal HEAD metadata. Business authorization remains in the paired API."
     },
     {
       "entry": "src/proxy.ts",
-      "sha256": "f7abe5479c5f867a8d65394cf3155f0575e610f3a350710306ab0eaadd7fd828",
+      "sha256": "a3fcaaf227a45bd80f9f069405865a68762d869b9848d75a3a7fa39477497e93",
       "handlers": {
         "proxy": {
           "controls": {
@@ -263,7 +268,8 @@
           "file": "tests/web-transport.test.ts",
           "name": "foreign authority cannot be promoted by browser forwarding headers"
         }
-      ]
+      ],
+      "scope": "2026-12-04 integration review: proxy source is unchanged; its transport dependency now forwards If-None-Match. Page access still uses the API gate, overwrites the internal callback header and keeps current failure/CSRF/private-cache semantics. No browser capability or persisted permission is added."
     },
     {
       "entry": "scripts/verify-feature.mjs",
@@ -391,6 +397,76 @@
           "name": "runtime packaging produces verifiable payload and refuses environment contamination or external links"
         }
       ]
+    },
+    {
+      "entry": "scripts/check-docs.mjs",
+      "sha256": "be8e5d0b3e0c6f81c3b4b65517bdcd1aa9a8c883674141497157f942fedf60c0",
+      "controls": {
+        "authentication": "not-applicable: This local filesystem checker exposes no HTTP handler and receives no user session. It runs with the invoking process's existing checkout permissions; it does not authenticate production users.",
+        "authorization": "not-applicable: Only a caller-selected local checkout and its Markdown/source paths are inspected. No business object grants are accepted or altered; this is not an authorization check for API objects.",
+        "currentPermissions": "not-applicable: No user, competition or club assignment is loaded. The in-memory link/page graph is repository metadata rather than persisted business permissions.",
+        "origin": "not-applicable: No Request, Cookie, Origin or Referer is consumed, and external Markdown URLs are not fetched. Local relative links are checked as filesystem references, not HTTP authority.",
+        "rateLimit": "not-applicable: There is no public request endpoint or per-user request stream. Repository traversal has no new resource cap; this review does not claim resistance to hostile or oversized local trees.",
+        "schema": "not-applicable: No HTTP payload Schema is consumed. Local package JSON is parsed and script names, URL encodings, page-route ambiguity and link reachability are checked; negative fixtures exercise those checks.",
+        "bodyLimit": "not-applicable: No HTTP request body is read. Markdown/package files are read in full and this tool does not impose a general file-size bound; only root agent text has the explicit 512-byte budget.",
+        "responseLimit": "not-applicable: No HTTP response or business export is emitted. Diagnostics contain repository path/reference identifiers and --facts emits a page map; output grows with the caller-controlled local checkout.",
+        "cache": "not-applicable: The documentation/link graph exists only during a check and is not a shared application cache. No business response Cache-Control policy or cached authorization decision is introduced.",
+        "sensitiveData": "not-applicable: No business records or service-token source is intentionally consumed. Output includes local paths, link destinations and script names; the tool trusts repository text and is not a secret redactor or PII sanitizer.",
+        "audit": "not-applicable: The checker reads files and reports diagnostics; it does not update database records, grants or production state. CLI/CI output records its result without claiming application audit events.",
+        "stateMachine": "not-applicable: No business transition, upload transaction, migration or command is executed. The page fixture contains a throwing module to prove page indexing reads filenames without importing page code."
+      },
+      "negativeTests": [
+        {
+          "file": "tests/web-boundaries.test.ts",
+          "name": "page facts derive URLs from source and reject ambiguous or intercepted routes"
+        },
+        {
+          "file": "tests/web-boundaries.test.ts",
+          "name": "documentation checks reject broken/encoded links, unknown commands and unindexed files"
+        }
+      ],
+      "scope": "undefined; 2026-12-04 latest-main PR integration: source-fact/document budget enforcement and agentRules metadata only; retain main package versions and runtime header policy Actual combined validation is reported separately."
+    },
+    {
+      "entry": "next.config.ts",
+      "sha256": "b63368d0c5f117fbf4d20cc10420a6b741ad84551fe33f33eb3f16564a6aea1b",
+      "controls": {
+        "authentication": "not-applicable: This framework config exports no HTTP handler and accepts no user session. Disabling Next development agent-rule generation does not authenticate users; existing session/BFF boundaries remain separate.",
+        "authorization": "not-applicable: The added agentRules boolean neither grants object access nor changes route capability tables. Foreign-origin and undeclared-path rejection tests run independently against the existing transport.",
+        "currentPermissions": "not-applicable: No account, competition or club grant is read by this config or its pure header-policy dependency. Current permission checks are still API/session responsibilities, not supplied by agentRules.",
+        "origin": "not-applicable: The config has no Request/Origin decision. Its real headers callback still emits CSP form-action/base-uri self and frame denial; transport origin rejection is separately executed rather than credited to this helper.",
+        "rateLimit": "not-applicable: The change disables a development-time instruction-file feature and creates no public request path or request-rate state. It neither installs nor replaces application rate limiting.",
+        "schema": "not-applicable: No HTTP payload is parsed. Installed Next 16.4.5 declares agentRules as an optional boolean and the actual current config has false; this review does not claim business payload Schema validation.",
+        "bodyLimit": "not-applicable: Neither the config nor getSecurityHeaders consumes an HTTP body or upload stream. The opt-out leaves existing route/upload limits outside this config and unchanged by this diff.",
+        "responseLimit": "not-applicable: The actual headers callback returns fixed security-header metadata and no business response or export body. Download signature/cancellation rejection fixtures are separate transport evidence, not config controls.",
+        "cache": "not-applicable: The actual config headers callback emits no Cache-Control header in either environment, as directly tested. Private/no-store response behavior remains with transport/response adapters and is separately exercised.",
+        "sensitiveData": "not-applicable: Only NODE_ENV and the existing build cwd are consulted; no service token, Cookie or business PII is inserted into headers. The production callback retains CSP, nosniff, frame denial and HSTS.",
+        "audit": "not-applicable: No business write or grant mutation is performed by the added configuration property. Next startup may manage its own instruction files; no application audit logger is claimed or bypassed.",
+        "stateMachine": "not-applicable: agentRules false controls Next development instruction-file synchronization, not registration/content/upload business transitions. No dev server or instruction-file generator was started during this review."
+      },
+      "negativeTests": [
+        {
+          "file": "tests/security.test.mjs",
+          "name": "agent guidance opt-out preserves configured browser security headers"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "foreign authority cannot be promoted by browser forwarding headers"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "public preview cannot forward cookies or access private reads and writes"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "interaction paths allow only their declared methods and preserve origin checks"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "the actual BFF rejects undeclared paths and methods before contacting the API"
+        }
+      ],
+      "scope": "undefined; 2026-12-04 latest-main PR integration: source-fact/document budget enforcement and agentRules metadata only; retain main package versions and runtime header policy Actual combined validation is reported separately."
     }
   ],
   "auditExceptions": [

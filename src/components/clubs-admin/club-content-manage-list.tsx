@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { HttpRequestError, requestJSON } from "@/lib/http-client";
 import { confirmI18n } from "@/lib/i18n/client";
-import type { ClubContentRow } from "@/lib/contracts/clubs";
+import type { ManagedClubContentSummary } from "@/lib/contracts/clubs";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
 
 const STATUS_CONFIG: Record<
@@ -43,7 +43,7 @@ const STATUS_FILTERS: Array<{ value: string; label: string }> = [
 
 interface ClubContentManageListProps {
   clubId: string;
-  contents: ClubContentRow[];
+  contents: ManagedClubContentSummary[];
   governance?: boolean;
 }
 

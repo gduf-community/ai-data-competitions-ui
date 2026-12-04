@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { ClubContentManageList } from "@/components/clubs-admin/club-content-manage-list";
 import { clubsData } from "@/lib/data/clubs";
 import { getManagedClubs } from "@/lib/web-data";
-import type { ClubContentRow } from "@/lib/contracts/clubs";
+import type { ManagedClubContentSummary } from "@/lib/contracts/clubs";
 import { listManagedClubContents } from "@/lib/web-data";
 
 export default async function ManageClubContentsPage({
@@ -28,7 +28,7 @@ export default async function ManageClubContentsPage({
   }
 
   const session = await getWebSession();
-  const contents: ClubContentRow[] = await listManagedClubContents(clubSlug);
+  const contents: ManagedClubContentSummary[] = await listManagedClubContents(clubSlug);
 
   return (
     <div className="space-y-6 px-4 lg:px-6">

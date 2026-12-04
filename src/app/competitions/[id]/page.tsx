@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { HelpCircle } from "lucide-react";
 
 import { getOptionalWebSession as auth } from "@/lib/web-session";
@@ -25,29 +26,20 @@ export default async function CompetitionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [competition, session] = await Promise.all([
-    getPublicCompetition(id),
-    auth(),
-  ]);
+  const competition = await getPublicCompetition(id);
 
   if (!competition) {
     notFound();
   }
-  const canViewDraft = session?.user?.role
-    ? canAccessDashboard(session.user.role)
-    : false;
-  if (competition.status === "draft" && !canViewDraft) {
-    notFound();
+  if (competition.status === "draft") {
+    const session = await auth();
+    if (!session?.user?.role || !canAccessDashboard(session.user.role)) notFound();
   }
-
-  const currentUser = session?.user
-    ? { name: session.user.name ?? "未命名用户", role: session.user.role }
-    : null;
 
 
   return (
     <div className="min-h-screen bg-background">
-      <PortalNavbar currentUser={currentUser} />
+      <PortalNavbar />
       <Section className="pb-10">
         <div className="mx-auto max-w-7xl space-y-8">
           <CompetitionDetailHeader competition={competition} />
@@ -69,7 +61,9 @@ export default async function CompetitionDetailPage({
                   ))}
                 </CardContent>
               </Card>
-              <QuestionSummaryCard competitionId={id} />
+              <Suspense fallback={<p role="status">正在加载相关问答…</p>}>
+                <QuestionSummaryCard competitionId={id} />
+              </Suspense>
 
               <Card className="border-border/70">
                 <CardHeader>
@@ -94,8 +88,12 @@ export default async function CompetitionDetailPage({
             </div>
 
             <div className="space-y-6">
-              <CompetitionHallOfFameSection competitionId={id} />
-              <CompetitionExperienceSection competitionId={id} />
+              <Suspense fallback={<p role="status">正在加载比赛名人堂…</p>}>
+                <CompetitionHallOfFameSection competitionId={id} />
+              </Suspense>
+              <Suspense fallback={<p role="status">正在加载经验文章…</p>}>
+                <CompetitionExperienceSection competitionId={id} />
+              </Suspense>
             </div>
           </div>
         </div>

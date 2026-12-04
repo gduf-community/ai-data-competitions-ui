@@ -10,8 +10,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint . && node scripts/check-web-boundaries.mjs",
-    "typecheck": "next typegen && tsc --noEmit --incremental false",
+    "lint": "eslint . && node scripts/check-web-boundaries.mjs && node scripts/check-docs.mjs",
+    "typecheck": "next typegen && tsc --noEmit --incremental false && tsc -p tsconfig.test.json",
     "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs",
     "ci": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "check:framework": "node scripts/check-framework.mjs",
@@ -20,7 +20,8 @@
     "security:check": "node scripts/check-security.mjs",
     "security:audit": "node scripts/check-security.mjs audit build/security/audit.json",
     "security:sast": "node scripts/check-security.mjs sarif build/security/codeql",
-    "verify:feature": "node scripts/verify-feature.mjs"
+    "verify:feature": "node scripts/verify-feature.mjs",
+    "check:docs": "node scripts/check-docs.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

@@ -7,7 +7,7 @@ import { Pencil, Send, Trash2, Undo2 } from "lucide-react";
 import { toast } from "@/lib/i18n/toast";
 
 import { requestJSON } from "@/lib/http-client";
-import type { ExperiencePostRow } from "@/lib/contracts/profiles";
+import type { ExperiencePostSummaryRow } from "@/lib/contracts/profiles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,7 +24,7 @@ const statusConfig: Record<
 };
 
 interface ExperiencePostListProps {
-  posts: ExperiencePostRow[];
+  posts: ExperiencePostSummaryRow[];
 }
 
 export function ExperiencePostList({ posts }: ExperiencePostListProps) {

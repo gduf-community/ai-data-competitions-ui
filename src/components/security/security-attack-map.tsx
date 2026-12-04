@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Expand, Minimize2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ function loadMapScript(scriptId: string, src: string, onLoad: () => void, onErro
 }
 
 async function ensureMapRegistered(
-  echarts: typeof import("echarts"),
+  echarts: typeof import("./map-echarts"),
   asset: (typeof MAP_ASSETS)[keyof typeof MAP_ASSETS],
 ) {
   if (echarts.getMap(asset.mapName)) return;
@@ -241,36 +241,55 @@ function AttackMapCanvas({
   scope,
   className,
   onWorldUnavailable,
+  paused = false,
 }: {
   points: SituationMapPointView[];
   scope: MapScope;
   className?: string;
   onWorldUnavailable?: () => void;
+  paused?: boolean;
 }) {
   const chartRef = useRef<HTMLDivElement | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [chart, setChart] = useState<import("echarts/core").ECharts | null>(null);
 
   const visiblePoints = useMemo(() => getScopePoints(points, scope), [points, scope]);
 
   useEffect(() => {
     let disposed = false;
-    let resizeHandler: (() => void) | null = null;
-    let chart: import("echarts").ECharts | null = null;
+    let instance: import("echarts/core").ECharts | null = null;
+    const resize = () => instance?.resize();
+    void import("./map-echarts").then(echarts => {
+      if (disposed || !chartRef.current) return;
+      instance = echarts.getInstanceByDom(chartRef.current) ?? echarts.init(chartRef.current);
+      setChart(instance);
+      window.addEventListener("resize", resize);
+    }).catch(error => {
+      if (disposed) return;
+      setMapError(getFriendlyUiMessage("加载地图"));
+      void reportSecurityUiIssue({ eventType: "security.ui.load_failed", summary: "安全地图加载失败",
+        metadata: { module: "security_attack_map", detail: error instanceof Error ? error.message : "unknown" } });
+    });
+    return () => { disposed = true; window.removeEventListener("resize", resize); instance?.dispose(); };
+  }, []);
+
+  useEffect(() => {
+    if (!chart) return;
+    let disposed = false;
 
     const run = async () => {
       try {
         setMapReady(false);
         setMapError(null);
 
-        const echarts = await import("echarts");
+        const echarts = await import("./map-echarts");
         await ensureMapRegistered(echarts, MAP_ASSETS.china);
         if (scope === "world") {
           await ensureMapRegistered(echarts, MAP_ASSETS.world);
         }
-        if (disposed || !chartRef.current) return;
+        if (disposed) return;
 
-        chart = echarts.getInstanceByDom(chartRef.current) ?? echarts.init(chartRef.current);
         chart.setOption(
           {
             backgroundColor: "transparent",
@@ -317,7 +336,7 @@ function AttackMapCanvas({
                   color: (params: { data?: { riskLevel?: SituationMapPointView["riskLevel"] } }) =>
                     riskColor(params.data?.riskLevel ?? "low"),
                 },
-                data: buildLineData(visiblePoints),
+                data: [],
               },
               {
                 name: "来源节点",
@@ -335,7 +354,7 @@ function AttackMapCanvas({
                   shadowBlur: 10,
                   shadowColor: "rgba(56,189,248,0.45)",
                 },
-                data: buildScatterData(visiblePoints),
+                data: [],
               },
               {
                 name: "广州服务节点",
@@ -365,8 +384,6 @@ function AttackMapCanvas({
         );
 
         setMapReady(true);
-        resizeHandler = () => chart?.resize();
-        window.addEventListener("resize", resizeHandler);
       } catch (error) {
         if (disposed) return;
 
@@ -393,12 +410,17 @@ function AttackMapCanvas({
 
     return () => {
       disposed = true;
-      if (resizeHandler) {
-        window.removeEventListener("resize", resizeHandler);
-      }
-      chart?.dispose();
     };
-  }, [scope, visiblePoints, onWorldUnavailable]);
+  }, [chart, scope, onWorldUnavailable]);
+
+  useEffect(() => {
+    if (!chart || !mapReady) return;
+    chart.setOption({ series: [
+      { data: paused ? [] : buildLineData(visiblePoints), effect: { show: !paused } },
+      { data: paused ? [] : buildScatterData(visiblePoints), rippleEffect: { scale: paused ? 1 : 3.2 } },
+      { data: paused ? [] : [{ name: "广州服务节点", value: [...SERVER_COORD, 1] }] },
+    ] });
+  }, [chart, mapReady, paused, visiblePoints]);
 
   return (
     <div
@@ -436,15 +458,15 @@ interface SecurityAttackMapProps {
   points: SituationMapPointView[];
 }
 
-export function SecurityAttackMap({ points }: SecurityAttackMapProps) {
+export const SecurityAttackMap = memo(function SecurityAttackMap({ points }: SecurityAttackMapProps) {
   const [scope, setScope] = useState<MapScope>("china");
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
 
   const visiblePoints = useMemo(() => getScopePoints(points, scope), [points, scope]);
 
-  const handleWorldUnavailable = () => {
+  const handleWorldUnavailable = useCallback(() => {
     setScope((current) => (current === "world" ? "china" : current));
-  };
+  }, []);
 
   return (
     <>
@@ -475,7 +497,7 @@ export function SecurityAttackMap({ points }: SecurityAttackMapProps) {
           </div>
         </div>
 
-        <AttackMapCanvas points={points} scope={scope} onWorldUnavailable={handleWorldUnavailable} />
+        <AttackMapCanvas points={points} scope={scope} onWorldUnavailable={handleWorldUnavailable} paused={fullscreenOpen} />
       </div>
 
       <Dialog open={fullscreenOpen} onOpenChange={setFullscreenOpen}>
@@ -520,4 +542,4 @@ export function SecurityAttackMap({ points }: SecurityAttackMapProps) {
       </Dialog>
     </>
   );
-}
+});

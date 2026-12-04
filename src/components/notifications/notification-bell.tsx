@@ -4,12 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell } from "lucide-react";
 import Link from "next/link";
 
-import { fetchClientSessionUser } from "@/lib/auth/client-session";
-import { usePublishedNotices } from "@/components/notifications/notice-popup";
+import { useNoticeIdentity, usePublishedNotices } from "@/components/notifications/notice-popup";
 import {
   getReadNoticeIds,
   markNoticeRead,
-  mergeReadNoticeIdsFromServer,
   NOTICE_READ_EVENT,
 } from "@/lib/notice-read-state";
 import { formatNoticeDate } from "@/lib/notice-format";
@@ -31,40 +29,9 @@ function toPlainText(content: string) {
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
+  const { userId } = useNoticeIdentity();
   const [readNoticeIds, setReadNoticeIds] = useState<string[]>([]);
   const notices = usePublishedNotices();
-
-  useEffect(() => {
-    let active = true;
-    const bootstrap = async () => {
-      try {
-        const [sessionUser, readResponse] = await Promise.all([
-          fetchClientSessionUser(),
-          fetch("/api/me/notices/read", { cache: "no-store" }).catch(() => null),
-        ]);
-        if (!active) return;
-
-        setUserId(sessionUser?.id ?? null);
-        if (sessionUser?.id && readResponse?.ok) {
-          const readPayload = (await readResponse.json()) as { noticeIds?: string[] };
-          mergeReadNoticeIdsFromServer(
-            readPayload.noticeIds ?? [],
-            sessionUser.id,
-          );
-        }
-
-      } catch {
-        if (active) {
-          setUserId(null);
-        }
-      }
-    };
-    void bootstrap();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     const refresh = () => {

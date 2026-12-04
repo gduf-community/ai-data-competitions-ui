@@ -4,6 +4,33 @@ import { forwardedHeaders, permittedPublicServerRead, permittedBrowserRequest, t
 
 const config: TransportConfig = {api:new URL("http://127.0.0.1:3001"),web:new URL("https://business.example.invalid"),business:true,clientIpHeader:undefined,serviceToken:"a".repeat(64)};
 
+test("asset validation headers and bodyless file lengths survive the actual BFF", async () => {
+  const values = { API_ORIGIN: config.api.origin, WEB_TRUSTED_ORIGIN: config.web.origin, WEB_RELEASE_MODE: "trusted", API_SERVICE_TOKEN: config.serviceToken, WEB_CLIENT_IP_HEADER: "x-real-ip" };
+  const previous = Object.fromEntries(Object.keys(values).map(name => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch;
+  Object.assign(process.env, values);
+  try {
+    const { GET, HEAD } = await import("../src/app/api/[...path]/route");
+    globalThis.fetch = async (_url, options) => {
+      assert.equal(new Headers(options?.headers).get("if-none-match"), 'W/"synthetic"');
+      return new Response(null, { status: options?.method === "HEAD" ? 200 : 304,
+        headers: { "etag": 'W/"synthetic"', "content-length": "12345", "cache-control": "public, max-age=0, must-revalidate" } });
+    };
+    for (const method of ["GET", "HEAD"] as const) {
+      const response = await (method === "HEAD" ? HEAD : GET)(new Request(config.web.origin + "/api/portal/assets?key=synthetic&version=" + "a".repeat(64), {
+        method, headers: { host: config.web.host, "x-real-ip": "127.0.0.1", "if-none-match": 'W/"synthetic"' },
+      }));
+      assert.equal(response.status, method === "HEAD" ? 200 : 304);
+      assert.equal(response.headers.get("etag"), 'W/"synthetic"');
+      assert.equal(response.headers.get("content-length"), method === "HEAD" ? "12345" : null);
+      assert.equal((await response.arrayBuffer()).byteLength, 0);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
+});
+
 test("official awards add exactly two trusted GET capabilities and validate the file protocol", () => {
   const competitionId = "00000000-0000-4000-8000-000000000135";
   const base = `/api/admin/official-awards/competitions/${competitionId}`;

@@ -68,6 +68,7 @@ export interface QuestionListResponse {
   page: number;
   pageSize: number;
   hasMore: boolean;
+  searchCapabilities?: { regex: boolean };
 }
 export interface QuestionDetailResponse {
   question: QuestionWithAuthor;
@@ -75,4 +76,12 @@ export interface QuestionDetailResponse {
   comments: CommentWithAuthor[];
   canModerate: boolean;
   canAccept: boolean;
+  commentParent?: CommentWithAuthor | null;
+  commentAnswer?: AnswerWithAuthor | null;
+  commentCounts?: Record<string, number>;
+  replyCounts?: Record<string, number>;
+  pagination?: {
+    answers: { page: number; pageSize: number; total: number; hasMore: boolean };
+    comments: { page: number; pageSize: number; total: number; hasMore: boolean; answerId: string | null; parentId: string | null };
+  };
 }

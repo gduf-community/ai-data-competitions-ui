@@ -1,50 +1,46 @@
 import Link from "next/link";
-import { ChevronRight, LogIn } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { notFound } from "next/navigation";
 
-import { getOptionalWebSession as auth } from "@/lib/web-session";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
 import { Section } from "@/components/marketing/section";
 import { AnswerForm } from "@/components/questions/answer-form";
 import { QuestionDetail } from "@/components/questions/question-detail";
 import { QuestionModerationBar } from "@/components/questions/question-moderation-bar";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getPublicCompetition as getCompetitionById, getQuestionDetail } from "@/lib/web-data";
 import { CommentTree } from "@/components/questions/comment-tree";
 import { QuestionDetailAnswers } from "./question-detail-answers";
 
 export default async function QuestionDetailPage({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ id: string; qid: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, qid } = await params;
+  const query = await searchParams;
+  const answerPage = query.answerPage ?? "1", commentPage = query.commentPage ?? "1";
+  if ([answerPage, commentPage].some(page => typeof page !== "string" || !/^[0-9]+$/.test(page) || !Number.isSafeInteger(Number(page)) || Number(page) < 1 || Number(page) > 50_001) ||
+    (query.thread !== undefined && typeof query.thread !== "string") || (query.parent !== undefined && typeof query.parent !== "string")) notFound();
 
-  const [competition, data, session] = await Promise.all([
+  const [competition, data] = await Promise.all([
     getCompetitionById(id),
-    getQuestionDetail(id, qid),
-    auth(),
+    getQuestionDetail(id, qid, { answerPage: Number(answerPage), commentPage: Number(commentPage),
+      commentAnswerId: query.thread as string | undefined, commentParentId: query.parent as string | undefined }),
   ]);
 
   if (!competition || !data) {
     notFound();
   }
   const {question, answers, comments, canModerate, canAccept} = data;
-  const userRole = session?.user?.role;
-
-  const isLoggedIn = Boolean(session?.user);
-  const currentUser = session?.user
-    ? {
-        name: session.user.name ?? "未命名用户",
-        role: userRole ?? "student_user",
-      }
-    : null;
+  const pagination = data.pagination;
+  if (!pagination) throw new Error("问答分页接口版本不匹配，请检查配对部署。");
 
   return (
     <div className="min-h-screen bg-background">
-      <PortalNavbar currentUser={currentUser} />
+      <PortalNavbar />
       <Section className="pb-10">
         <div className="mx-auto max-w-3xl space-y-6">
           <nav className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -91,34 +87,28 @@ export default async function QuestionDetailPage({
             </CardContent>
           </Card>
 
-          <CommentTree comments={comments.filter(comment => comment.answerId === null)} questionId={qid} competitionId={id} isLoggedIn={isLoggedIn} />
-
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold">{answers.length} 个回答</h2>
+          <div id="answers" className="space-y-4">
+            <h2 className="text-lg font-semibold">{pagination.answers.total} 个回答</h2>
             <QuestionDetailAnswers
               answers={answers}
-              comments={comments}
-              isLoggedIn={isLoggedIn}
               questionId={qid}
               competitionId={id}
               canAccept={canAccept}
+              commentCounts={data.commentCounts ?? {}}
+              answerPage={pagination.answers.page}
             />
+            <nav aria-label="回答分页" className="flex items-center justify-between text-sm">
+              {pagination.answers.page > 1 ? <Link prefetch={false} href={`?answerPage=${pagination.answers.page - 1}`}>上一页回答</Link> : <span />}
+              <span>第 {pagination.answers.page} 页</span>
+              {pagination.answers.hasMore ? <Link prefetch={false} href={`?answerPage=${pagination.answers.page + 1}`}>下一页回答</Link> : <span />}
+            </nav>
           </div>
-
-          {isLoggedIn && question.status === "open" ? (
+          {data.commentAnswer && !answers.some(answer => answer.id === data.commentAnswer!.id) ? <div className="rounded-xl bg-muted/40 p-4"><p className="text-sm text-muted-foreground">正在查看 {data.commentAnswer.authorName} 的回答评论</p></div> : null}
+          <CommentTree comments={comments} parent={data.commentParent} replyCounts={data.replyCounts ?? {}}
+            questionId={qid} competitionId={id} answerId={pagination.comments.answerId} answerPage={pagination.answers.page} pagination={pagination.comments} />
+          {question.status === "open" ? (
             <div className="rounded-xl border border-border/70 p-5">
-              <h2 className="mb-4 font-medium">写下你的回答</h2>
-              <AnswerForm questionId={qid} competitionId={id} />
-            </div>
-          ) : !isLoggedIn ? (
-            <div className="flex items-center justify-between rounded-xl border border-dashed border-border/70 px-5 py-4">
-              <p className="text-sm text-muted-foreground">登录后可参与讨论</p>
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/sign-in">
-                  <LogIn className="mr-1.5 size-3.5" />
-                  登录
-                </Link>
-              </Button>
+              <AnswerForm questionId={qid} competitionId={id} requireSession showHeading successHref={`?answerPage=${Math.floor(pagination.answers.total / pagination.answers.pageSize) + 1}#answers`} />
             </div>
           ) : null}
         </div>

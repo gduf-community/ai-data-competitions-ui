@@ -23,7 +23,7 @@ const containerVariants = (staggerDelay: number) => ({
 });
 
 const itemVariants = (duration: number) => ({
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 1, y: 20 },
   visible: {
     opacity: 1,
     y: 0,
@@ -42,22 +42,19 @@ export function StaggerChildren({
   const isInView = useInView(ref, { once, margin: "-60px 0px" });
   const prefersReducedMotion = useReducedMotion();
 
-  if (prefersReducedMotion) {
-    return <div className={className}>{children}</div>;
-  }
-
   return (
     <motion.div
       ref={ref}
       className={cn(className)}
-      variants={containerVariants(staggerDelay)}
+      // Keep the server/client tree identical; the preference is unknown in SSR.
+      variants={containerVariants(prefersReducedMotion ? 0 : staggerDelay)}
       initial="hidden"
-      animate={isInView ? "visible" : "hidden"}
+      animate={prefersReducedMotion || isInView ? "visible" : "hidden"}
     >
       {React.Children.map(children, (child) => {
         if (!React.isValidElement(child)) return child;
         return (
-          <motion.div variants={itemVariants(duration)}>{child}</motion.div>
+          <motion.div variants={itemVariants(prefersReducedMotion ? 0 : duration)}>{child}</motion.div>
         );
       })}
     </motion.div>

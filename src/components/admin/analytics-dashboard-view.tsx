@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePortalSession } from "@/components/notifications/notice-popup";
 import {
   Bar,
   BarChart,
@@ -758,85 +759,64 @@ function RiskSection({ payload }: { payload: AdminAnalyticsPayload }) {
   );
 }
 
-export function AdminAnalyticsDashboardView({
-  activeTab,
-}: {
-  activeTab: AdminAnalyticsTabKey;
-}) {
-  const [payload, setPayload] = useState<AdminAnalyticsPayload | null>(null);
-  const [loading, setLoading] = useState(true);
+const AnalyticsDataContext = createContext<{
+  payload: AdminAnalyticsPayload | null; loading: boolean; refreshing: boolean;
+  error: string | null; refreshAnalytics: () => Promise<void>;
+} | null>(null);
+
+/** The analytics layout owns one snapshot, isolated by the freshly confirmed user and scope. */
+export function AdminAnalyticsDataProvider({ children }: { children: ReactNode }) {
+  const session = usePortalSession();
+  const identity = session.status === "ready" && session.user
+    ? JSON.stringify([session.user.id, [...session.user.roles].sort(), [...session.user.scopedCompetitionIds].sort()]) : null;
+  const [snapshot, setSnapshot] = useState<{ identity: string; payload: AdminAnalyticsPayload } | null>(null);
+  const [failure, setFailure] = useState<{ identity: string; message: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-
-  const fetchAnalyticsPayload = async () => {
-    const response = await fetch("/api/admin/analytics", {
-      cache: "no-store",
-    });
-    const data = (await response.json()) as AdminAnalyticsPayload & {
-      message?: string;
-    };
-    if (!response.ok) {
-      throw new Error(data.message ?? "加载数据看板失败");
-    }
-    return data;
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const run = async () => {
-      try {
-        const data = await fetchAnalyticsPayload();
-        if (!cancelled) {
-          setPayload(data);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          const detail = error instanceof Error ? error.message : "unknown";
-          toast.error(getFriendlyUiMessage("读取数据看板"));
-          void reportSecurityUiIssue({
-            eventType: "security.ui.load_failed",
-            summary: "读取数据看板失败",
-            metadata: {
-              module: "admin_analytics",
-              tab: activeTab,
-              detail,
-            },
-          });
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTab]);
-
-  const refreshAnalytics = async () => {
-    setRefreshing(true);
-    try {
-      const data = await fetchAnalyticsPayload();
-      setPayload(data);
-    } catch (error) {
+  const activeRequest = useRef<AbortController | null>(null);
+  const readAnalytics = useCallback(() => {
+    if (!identity) return Promise.resolve();
+    activeRequest.current?.abort();
+    const controller = new AbortController(); activeRequest.current = controller;
+    return fetch("/api/admin/analytics", { cache: "no-store", signal: controller.signal }).then(async response => {
+      const data = await response.json() as AdminAnalyticsPayload & { message?: string };
+      if (!response.ok) throw new Error(data.message ?? "加载数据看板失败");
+      return data;
+    }).then(data => {
+      if (!controller.signal.aborted) setSnapshot({ identity, payload: data });
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
       const detail = error instanceof Error ? error.message : "unknown";
+      setFailure({ identity, message: getFriendlyUiMessage("读取数据看板") });
       toast.error(getFriendlyUiMessage("刷新数据看板"));
       void reportSecurityUiIssue({
         eventType: "security.ui.action_failed",
         summary: "刷新数据看板失败",
-        metadata: {
-          module: "admin_analytics",
-          tab: activeTab,
-          detail,
-        },
+        metadata: { module: "admin_analytics", detail },
       });
-    } finally {
-      setRefreshing(false);
-    }
-  };
+    }).finally(() => {
+      if (activeRequest.current === controller) setRefreshing(false);
+    });
+  }, [identity]);
+  const refreshAnalytics = useCallback(() => {
+    if (!identity) return Promise.resolve();
+    setRefreshing(true); setFailure(null);
+    return readAnalytics();
+  }, [identity, readAnalytics]);
+  const snapshotIdentity = snapshot?.identity;
+  useEffect(() => {
+    if (identity && snapshotIdentity !== identity) void readAnalytics();
+    return () => activeRequest.current?.abort();
+  }, [identity, snapshotIdentity, readAnalytics]);
+  const payload = identity && snapshot?.identity === identity ? snapshot.payload : null;
+  const error = session.status === "error" ? "无法确认当前会话，请刷新后重试。"
+    : failure?.identity === identity ? failure.message : null;
+  return <AnalyticsDataContext.Provider value={{ payload, loading: !payload && !error, refreshing, error, refreshAnalytics }}>{children}</AnalyticsDataContext.Provider>;
+}
+
+export function AdminAnalyticsDashboardView({ activeTab }: { activeTab: AdminAnalyticsTabKey }) {
+  const data = useContext(AnalyticsDataContext);
+  if (!data) throw new Error("Analytics layout provider is required.");
+  const { payload, loading, refreshing, error, refreshAnalytics } = data;
 
   const section = sectionMeta[activeTab];
 
@@ -876,7 +856,7 @@ export function AdminAnalyticsDashboardView({
 
         <AnalyticsTabs activeKey={activeTab} />
 
-        {loading || !payload ? (
+        {error ? <Card><CardContent className="py-10 text-sm" role="alert">{error} <Button onClick={() => void refreshAnalytics()}>重试</Button></CardContent></Card> : loading || !payload ? (
           <Card>
             <CardContent className="py-10 text-sm text-muted-foreground">
               <LoadingStatus>数据看板加载中...</LoadingStatus>

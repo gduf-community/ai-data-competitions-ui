@@ -233,8 +233,8 @@ export function SecuritySituationOverview({
           </Card>
         </div>
       ) : null}
-      <div className="grid gap-6 xl:grid-cols-3 xl:items-stretch">
-        <Card className="flex h-full flex-col border-border/60 xl:col-span-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 xl:items-stretch">
+        <Card className="flex h-full min-w-0 flex-col border-border/60 xl:col-span-2">
           <CardHeader>
             <CardTitle>访问来源地图（近 24 小时）</CardTitle>
             <CardDescription>

@@ -23,6 +23,27 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const block = ({ children }) => React.createElement("section", null, children);
 const empty = () => null;
 const notice = { id: "notice-1", title: "公开通知", content: "<p>公开正文</p>", priority: "normal", deliveryScope: "global", competitionId: "competition-1" };
+
+test("reduced motion preserves the SSR child structure during hydration", () => {
+  const children = [React.createElement("p", { key: "one" }, "公开正文"), React.createElement("p", { key: "two" }, "第二段")];
+  for (const [file, name] of [
+    ["stagger-children", "StaggerChildren"], ["fade-in-on-scroll", "FadeInOnScroll"],
+  ]) {
+    const render = reduced => {
+      const Component = evaluate(`src/components/motion/${file}.tsx`, {
+        "framer-motion": { motion: { div: ({ children, className }) => React.createElement("div", { className }, children) },
+          useInView: () => false, useReducedMotion: () => reduced },
+        "@/lib/utils": { cn: value => value },
+      })[name];
+      return renderToStaticMarkup(React.createElement(Component, { className: "content" }, children));
+    };
+    const server = render(null);
+    assert.equal(render(true), server, `${name} must not remove wrappers on hydration`);
+    assert.equal(render(false), server);
+    assert.match(server, /公开正文/);
+  }
+});
+
 function notifications(session, list = async () => [notice]) {
   return evaluate("src/app/notifications/page.tsx", {
     "lucide-react": { Bell: empty, Megaphone: empty },
@@ -114,7 +135,7 @@ test("client notification enhancement preserves user-scoped storage and the read
   await turn();
   assert.equal(storage.get("read_notice_ids:user-1"), '["notice-1"]');
   assert.equal(storage.has("read_notice_ids"), false);
-  assert.equal(JSON.stringify(requests), JSON.stringify([["/api/me/notices/read", { method: "POST", json: { noticeIds: ["notice-1"] }, keepalive: true }]]));
+  assert.equal(JSON.stringify(requests), JSON.stringify([["/api/me/notices/read", { method: "POST", json: { noticeIds: ["notice-1"], expectedUserId: "user-1" }, keepalive: true }]]));
   sync.cleanup?.();
 });
 
@@ -136,4 +157,149 @@ test("late server read snapshots cannot undo local reads or cross user boundarie
   state.mergeReadNoticeIdsFromServer(["anonymous"], null);
   assert.equal(storage.has("read_notice_ids"), false);
   assert.equal(requests.length, 1, "merging server state must not replay read writes");
+});
+
+function providerHarness(session, read = async userId => ({ noticeIds: ["server-read"], userId })) {
+  const slots = [], pendingEffects = [], events = new EventTarget();
+  let cursor = 0, tree, pathname = "/", currentUserId, sessions = 0;
+  const requests = [], merged = [];
+  const render = () => { cursor = 0; tree = Provider({ children: null }); };
+  const hooks = {
+    ...React,
+    useState(initial) {
+      const index = cursor++;
+      if (!slots[index]) slots[index] = { value: initial };
+      return [slots[index].value, value => { slots[index].value = typeof value === "function" ? value(slots[index].value) : value; }];
+    },
+    useEffect(effect, dependencies) {
+      const index = cursor++, previous = slots[index];
+      if (!previous || dependencies.some((item, i) => item !== previous.dependencies[i])) {
+        previous?.cleanup?.(); slots[index] = { dependencies };
+        pendingEffects.push(() => { slots[index].cleanup = effect(); });
+      }
+    },
+  };
+  const { NoticeProvider: Provider } = evaluate("src/components/notifications/notice-popup.tsx", {
+    react: hooks, "next/navigation": { usePathname: () => pathname },
+    "lucide-react": { X: empty, Megaphone: empty }, "@/components/ui/button": { Button: empty },
+    "@/lib/auth/client-session": { CLIENT_SESSION_EVENT: "session-change", invalidateClientSession: () => events.dispatchEvent(new Event("session-change")),
+      fetchClientSessionUser: async () => { sessions++; const user = await session(); currentUserId = user?.id; return user; } },
+    "@/lib/notice-read-state": { markNoticeRead() {}, mergeReadNoticeIdsFromServer: (...args) => merged.push(args), isNoticeRead: () => false },
+    "@/lib/notice-format": { formatNoticeDate: () => "date" },
+    "@/lib/safe-storage": { getSafeStorageItem: () => null, setSafeStorageItem: () => true },
+  }, { window: events, document: Object.assign(new EventTarget(), { visibilityState: "visible" }), Event,
+    AbortController, AbortSignal, setTimeout, clearTimeout, console,
+    fetch: async url => { requests.push(url); return { ok: true, json: async () => url.startsWith("/api/notices/published") ? { notices: [notice] } : read(currentUserId) }; } });
+  render();
+  const settle = async () => {
+    for (let index = 0; index < 5; index++) { while (pendingEffects.length) pendingEffects.shift()(); await turn(); render(); }
+  };
+  return { settle, requests, merged, sessions: () => sessions, tree: () => tree,
+    navigate: next => { pathname = next; render(); }, invalidate: () => events.dispatchEvent(new Event("session-change")),
+    unmount: () => slots.forEach(slot => slot.cleanup?.()) };
+}
+
+test("portal bootstrap reads one session, published list once, and reads only after a confirmed user", async () => {
+  for (const user of [null, { id: "user-a", name: "A", role: "student_user" }]) {
+    const harness = providerHarness(async () => user);
+    await harness.settle();
+    assert.equal(harness.sessions(), 1);
+    assert.equal(harness.requests.filter(url => url.startsWith("/api/notices/published")).length, 1);
+    assert.equal(harness.requests.filter(url => url === "/api/me/notices/read").length, user ? 1 : 0);
+    assert.equal(harness.merged.length, user ? 1 : 0);
+    harness.unmount();
+  }
+});
+
+test("a late read snapshot is discarded after an identity change", async () => {
+  let user = { id: "user-a", name: "A", role: "student_user" }, resolveRead;
+  const read = new Promise(resolve => { resolveRead = resolve; });
+  const harness = providerHarness(async () => user, async id => id === "user-a" ? read : { userId: id, noticeIds: ["b-only"] });
+  await harness.settle();
+  user = { ...user, id: "user-b" };
+  harness.navigate("/competitions");
+  await harness.settle();
+  resolveRead({ userId: "user-a", noticeIds: ["a-only"] });
+  await harness.settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(harness.merged)), [[["b-only"], "user-b"]]);
+  assert.equal(harness.sessions(), 2);
+  harness.unmount();
+});
+
+test("concurrent imperative session readers share one request and fresh calls do not reuse settled authorization", async () => {
+  let resolve, calls = 0;
+  const state = evaluate("src/lib/auth/client-session.ts", {
+    "@/lib/http-client": { HttpRequestError: class extends Error {}, requestJSON: () => { calls++; return new Promise(done => { resolve = done; }); } },
+  });
+  const one = state.fetchClientSessionUser(), two = state.fetchClientSessionUser();
+  assert.equal(calls, 1);
+  resolve({ user: { id: "first" } });
+  assert.equal((await one).id, "first"); assert.equal((await two).id, "first");
+  const fresh = state.fetchClientSessionUser();
+  assert.equal(calls, 2);
+  resolve({ user: { id: "second" } });
+  assert.equal((await fresh).id, "second");
+});
+
+test("competition list uses a single paged request for latest and explicit years", async () => {
+  const search = await import("../src/lib/search.ts");
+  for (const selected of [undefined, "2025"]) {
+    const requests = [];
+    const Page = evaluate("src/app/competitions/page.tsx", {
+      "next/link": { default: ({ children, href }) => React.createElement("a", { href }, children) },
+      "@/lib/search": search,
+      "@/components/competitions/competition-card": { CompetitionCard: empty },
+      "@/components/competitions/competition-filter-bar": { CompetitionFilterBar: empty },
+      "@/components/marketing/new-footer": { NewFooter: empty }, "@/components/marketing/new-navbar": { NewNavbar: empty },
+      "@/components/marketing/section": { Section: block }, "@/components/shared/empty-state": { EmptyState: empty },
+      "@/components/shared/page-header": { PageHeader: empty },
+      "@/lib/competition-status": { publicCompetitionFilterStatuses: ["upcoming", "finished", "registration_open"] },
+      "@/lib/web-api": { WebApiError: class extends Error {}, readAPI: async url => {
+        requests.push(url); return { competitions: [], total: 0, years: [{ year: 2026, total: 1 }, { year: 2025, total: 1 }], resolvedYear: Number(selected ?? 2026), searchCapabilities: { regex: false } };
+      } },
+    }, { process: { env: {} }, URLSearchParams }).default;
+    await Page({ searchParams: Promise.resolve(selected ? { year: selected } : {}) });
+    assert.equal(requests.length, 1);
+    const query = new URL(requests[0], "https://example.invalid").searchParams;
+    assert.equal(query.get("search"), "1");
+    assert.equal(query.get("year"), selected ?? null);
+    assert.equal(query.get("defaultYear"), selected ? null : "latest");
+  }
+});
+
+test("club detail requests only the selected tab page and a single overview", async () => {
+  const requests = [];
+  const Page = evaluate("src/app/clubs/[slug]/page.tsx", {
+    "next/navigation": { notFound: () => { throw Error("not found"); } },
+    "next/headers": { cookies: async () => ({ get: () => undefined }), headers: async () => ({ get: () => "zh-CN" }) },
+    "@/lib/data/clubs": { clubsData: [{ id: "club-a" }] }, "@/lib/i18n": { normalizeLocale: () => "zh-CN" },
+    "@/components/clubs/club-content-tabs": { ClubContentTabs: empty }, "@/components/clubs/club-detail-hero": { ClubDetailHero: empty },
+    "@/components/marketing/new-navbar": { NewNavbar: empty }, "@/components/marketing/new-footer": { NewFooter: empty },
+    "@/lib/web-data": { getClubContentPage: async (...args) => { requests.push(args); return { data: [], contacts: [], counts: {}, pagination: { total: 60, limit: 20, offset: 20 } }; } },
+  }).default;
+  await Page({ params: Promise.resolve({ slug: "club-a" }), searchParams: Promise.resolve({ type: "activity", page: "2" }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(requests)), [["club-a", "activity", 20, 20]]);
+});
+
+test("public competition body does not wait for identity, while drafts still require it", async () => {
+  let authReads = 0, status = "upcoming";
+  const Page = evaluate("src/app/competitions/[id]/page.tsx", {
+    "next/navigation": { notFound: () => { throw Error("not found"); } },
+    "lucide-react": { HelpCircle: empty }, "@/lib/web-session": { getOptionalWebSession: () => { authReads++; return new Promise(() => {}); } },
+    "@/lib/auth/authorization": { canAccessDashboard: () => false },
+    "@/components/competitions/competition-detail-header": { CompetitionDetailHeader: empty },
+    "@/components/marketing/portal-footer": { PortalFooter: empty }, "@/components/marketing/portal-navbar": { PortalNavbar: empty },
+    "@/components/marketing/section": { Section: block }, "@/components/ui/card": { Card: block, CardContent: block, CardHeader: block, CardTitle: block },
+    "@/components/ui/accordion": { Accordion: block, AccordionContent: block, AccordionItem: block, AccordionTrigger: block },
+    "@/components/questions/question-summary-card": { QuestionSummaryCard: empty },
+    "@/components/competitions/competition-experience-section": { CompetitionExperienceSection: empty },
+    "@/components/competitions/competition-hall-of-fame-section": { CompetitionHallOfFameSection: empty },
+    "@/lib/web-data": { getPublicCompetition: async () => ({ id: "c", status, timeline: [], faqs: [] }) },
+  }).default;
+  const outcome = await Promise.race([Page({ params: Promise.resolve({ id: "c" }) }).then(tree => ({ tree })), turn().then(() => null)]);
+  assert.ok(outcome); assert.equal(authReads, 0);
+  assert.match(renderToStaticMarkup(outcome.tree), /时间安排/);
+  status = "draft";
+  assert.equal(await Promise.race([Page({ params: Promise.resolve({ id: "c" }) }).then(() => "rendered"), turn().then(() => "waiting")]), "waiting");
+  assert.equal(authReads, 1);
 });

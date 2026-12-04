@@ -116,7 +116,7 @@ export function hasBrowserApiCapability(request: Request, config: TransportConfi
   }
   return true;
 }
-const forwarded = ["accept", "accept-language", "content-type", "origin", "referer", "user-agent", "range", "if-range", "last-event-id", "x-csrf-token", "x-auth-return-redirect"];
+const forwarded = ["accept", "accept-language", "content-type", "origin", "referer", "user-agent", "range", "if-range", "if-none-match", "last-event-id", "x-csrf-token", "x-auth-return-redirect"];
 export function forwardedHeaders(incoming: Headers, config: TransportConfig) {
   const outgoing = new Headers();
   for (const name of forwarded) { const value = incoming.get(name); if (value) outgoing.set(name, value); }

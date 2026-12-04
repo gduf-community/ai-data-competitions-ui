@@ -1,10 +1,11 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import type { PublishedNoticeRecord } from "@/lib/contracts/portal";
 import { X, Megaphone } from "lucide-react";
 
-import { fetchClientSessionUser } from "@/lib/auth/client-session";
+import { CLIENT_SESSION_EVENT, fetchClientSessionUser, invalidateClientSession, type ClientSessionUser } from "@/lib/auth/client-session";
 import {
   markNoticeRead,
   mergeReadNoticeIdsFromServer,
@@ -16,8 +17,57 @@ import { Button } from "@/components/ui/button";
 
 const DISMISSED_KEY = "dismissed_notice_popups";
 const PublishedNoticesContext = createContext<PublishedNoticeRecord[]>([]);
+type PortalSession = { user: ClientSessionUser | null; status: "loading" | "ready" | "error" };
+const PortalSessionContext = createContext<PortalSession>({ user: null, status: "loading" });
+const NoticeIdentityContext = createContext({ userId: null as string | null, ready: false });
+export function usePortalSession() { return useContext(PortalSessionContext); }
+export function useNoticeIdentity() { return useContext(NoticeIdentityContext); }
+
 export function NoticeProvider({ children }: { children: React.ReactNode }) {
   const [notices, setNotices] = useState<PublishedNoticeRecord[]>([]);
+  const [session, setSession] = useState<PortalSession>({ user: null, status: "loading" });
+  const [readSession, setReadSession] = useState<PortalSession | null>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    let active = true;
+    let generation = 0;
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      const current = ++generation;
+      setSession({ user: null, status: "loading" });
+      void fetchClientSessionUser().then(user => {
+        if (active && current === generation) setSession({ user, status: "ready" });
+      }).catch(() => {
+        if (active && current === generation) setSession({ user: null, status: "error" });
+      });
+    };
+    refresh();
+    window.addEventListener(CLIENT_SESSION_EVENT, refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener(CLIENT_SESSION_EVENT, refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    const userId = session.user?.id;
+    if (session.status !== "ready" || !userId) return;
+    let active = true;
+    void fetch("/api/me/notices/read", { cache: "no-store", signal: AbortSignal.timeout(15_000) }).then(async response => {
+      if (!response.ok) return;
+      const payload = await response.json() as { noticeIds?: string[]; userId?: string };
+      if (active && payload.userId && payload.userId !== userId) { invalidateClientSession(); return; }
+      if (active && payload.userId === userId) mergeReadNoticeIdsFromServer(payload.noticeIds ?? [], userId);
+    }).catch(() => undefined).finally(() => {
+      if (active) setReadSession(session);
+    });
+    return () => { active = false; };
+  }, [session]);
 
   useEffect(() => {
     let active = true;
@@ -47,7 +97,10 @@ export function NoticeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <PublishedNoticesContext value={notices}>{children}</PublishedNoticesContext>;
+  const identity = { userId: session.user?.id ?? null, ready: session.status === "ready" && (!session.user || readSession === session) };
+  return <PortalSessionContext value={session}><NoticeIdentityContext value={identity}>
+    <PublishedNoticesContext value={notices}>{children}</PublishedNoticesContext>
+  </NoticeIdentityContext></PortalSessionContext>;
 }
 export function usePublishedNotices() { return useContext(PublishedNoticesContext); }
 
@@ -108,51 +161,28 @@ function getPopupNotice(
 
 export function NoticePopup() {
   const notices = usePublishedNotices();
-  const [notice, setNotice] = useState<PublishedNoticeItem | null>(null);
-  const [userId, setUserId] = useState<string | null>(null);
+  const { userId, ready } = useNoticeIdentity();
+  const [selection, setSelection] = useState<{ notice: PublishedNoticeItem | null; userId: string | null } | null>(null);
 
   useEffect(() => {
-    let active = true;
+    if (!ready) return;
     const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const [sessionUser, readResponse] = await Promise.all([
-            fetchClientSessionUser(),
-            fetch("/api/me/notices/read", { cache: "no-store" }).catch(() => null),
-          ]);
-          if (!active) return;
-
-          const currentUserId = sessionUser?.id ?? null;
-          setUserId(currentUserId);
-          if (currentUserId && readResponse?.ok) {
-            const readPayload = (await readResponse.json()) as { noticeIds?: string[] };
-            mergeReadNoticeIdsFromServer(
-              readPayload.noticeIds ?? [],
-              currentUserId,
-            );
-          }
-
-          setNotice(getPopupNotice(notices, currentUserId));
-        } catch {
-          if (!active) return;
-          setNotice(null);
-        }
-      })();
+      setSelection({ notice: getPopupNotice(notices, userId), userId });
     }, 0);
 
     return () => {
-      active = false;
       window.clearTimeout(timer);
     };
-  }, [notices]);
+  }, [notices, userId, ready]);
 
+  const notice = ready && selection?.userId === userId ? selection.notice : null;
   if (!notice) return null;
 
   function handleClose() {
     if (!notice) return;
     dismissNotice(notice.id);
     markNoticeRead(notice.id, userId);
-    setNotice(null);
+    setSelection(null);
   }
 
   return (

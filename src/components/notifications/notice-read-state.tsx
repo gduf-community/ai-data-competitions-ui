@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { fetchClientSessionUser } from "@/lib/auth/client-session";
+import { usePortalSession } from "@/components/notifications/notice-popup";
 import {
   isNoticeRead,
   markNoticeRead,
@@ -14,27 +14,17 @@ import {
  * 未登录时不显示控件；已登录用户可手动标为已读。
  */
 export function NoticeReadState({ noticeId }: { noticeId: string }) {
-  const [userId, setUserId] = useState<string | null>(null);
+  const { user } = usePortalSession();
+  const userId = user?.id ?? null;
   const [read, setRead] = useState(true);
 
   useEffect(() => {
-    let active = true;
-    void fetchClientSessionUser()
-      .then((user) => {
-        if (!active) return;
-        setUserId(user?.id ?? null);
-        setRead(user ? isNoticeRead(noticeId, user.id) : true);
-      })
-      .catch(() => undefined);
     const refresh = () => {
-      setRead((current) => {
-        const next = userId ? isNoticeRead(noticeId, userId) : current;
-        return next;
-      });
+      setRead(userId ? isNoticeRead(noticeId, userId) : true);
     };
+    refresh();
     window.addEventListener(NOTICE_READ_EVENT, refresh);
     return () => {
-      active = false;
       window.removeEventListener(NOTICE_READ_EVENT, refresh);
     };
   }, [noticeId, userId]);

@@ -54,7 +54,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 - 普通请求体用 `application/json`；表单上传用 `FormData`，不要手填 multipart 的 Content-Type/boundary。响应包裹按接口分别为 `data`、`application`、`competitions` 等，没有统一的 `{code,data}` 成功封装。
 - 浏览器不发送服务 Bearer。Web 从运行时创建 `Authorization`，不转发浏览器自带的 Authorization；仅 trusted 转发会话 Cookie 和上游 Set-Cookie。会话签名、权限、对象归属和状态转换由 API 再次校验。
 - trusted BFF 要求 Host 等于配置的 Web host；写请求要求 Origin，缺失时使用 Referer 的 origin。业务 CSRF 使用 `competition_csrf_token` Cookie 与 `x-csrf-token` 头；`fetchWithCsrf` 仅在同源写入且 Cookie 存在时补头，不负责获取缺失令牌。Auth.js 登录/退出另使用其自身 CSRF 流程。
-- `requestJSON<T>` 的 `json` 与 `body` 互斥；`expect: 'empty'` 允许无成功载荷。非 2xx 抛 `HttpRequestError`，保留 `status`/`payload` 并优先采用 `message`；不会自动重试写入。泛型是消费端声明，不是运行时响应校验。
+- `requestJSON` 的请求体类型、空载荷及错误/取消行为由[客户端](../src/lib/http-client.ts)与[编译期和运行时回归](../tests/http-client.test.ts)定义；测试类型检查已接入 `pnpm typecheck`。泛型仍是消费端声明，不是运行时响应校验。
 - `readAPI<T>` 使用 `no-store`、手动重定向和 15 秒超时；`readOptionalAPI` 只将 404 变成 null，详情页自行决定是否调用 `notFound()`。`getWebSession` 仅把 401 视为匿名，其余服务故障继续抛出。
 - BFF 保留上游状态、流式 body、下载响应头和重定向；API 同源的 Location 改写到 Web origin。SSE、multipart 和多 Set-Cookie 按传输策略转发，不能一律调用 `response.json()`。
 
@@ -80,9 +80,9 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | GET 路径 | 参数与返回包裹 | 主要消费者 |
 | --- | --- | --- |
 | `/api/homepage` | 无查询；`{featuredCompetitions, awardShowcaseEntries, hallOfFameEntries}` | 首页；`getHomepagePortalData` |
-| `/api/competitions` | 搜索使用 `search=1&q&mode&page&pageSize`，可加 `year/status`；返回 `{competitions, items, total, query, years, searchCapabilities}`。旧有界读取用 `limit/offset/sort/keyword/year/status`，返回 `{competitions,total,years,limit,offset,searchCapabilities}` | 比赛列表；先用 `limit=1` 读取年份/能力，再请求当前页 |
+| `/api/competitions` | 搜索使用 `search=1&q&mode&page&pageSize`，可加 `year/status/defaultYear=latest`；返回 `{competitions,items,total,query,years,resolvedYear,searchCapabilities}`。显式 year 优先；无 year/defaultYear 仍为全部年份。旧有界读取用 `limit/offset/sort/keyword/year/status`，响应不变 | 比赛列表一次请求返回当前页、年份桶及能力 |
 | `/api/portal/competitions/[id]` | `{competition: PublicCompetitionDetail}`；不包含报名表与私有行 | 公开比赛详情 |
-| `/api/competitions/[id]/showcase` | `{posts, entries}` | 比赛经验文章与人物展示 |
+| `/api/competitions/[id]/showcase` | `{posts, entries}`；posts含excerpt而非全文content | 比赛经验文章与人物展示 |
 | `/api/notices/published` | `limit`；`{notices: PublishedNoticeRecord[]}` | 通知页、导航铃铛、弹窗；导航使用最多 20 条 SSR 记录 |
 | `/api/awards` | `{awards: AwardGalleryRow[]}` | 旧兼容长廊读取；A/B/C不使用全量查询 |
 | `/api/awards/years` | `{totals,years}` | A：年度/赛事聚合，无证书图片 |
@@ -90,13 +90,13 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | `/api/awards/years/[year]/[competitionId]` | 默认/最多24条；`{year,competitionId,competitionTitle,certificateCount,levels,awards,page}` | C：服务端分页；page/兼容cursor互斥，levels/excludeLevels互斥 |
 | `/api/awards/[id]` | `{award: PublicAwardDetail}` | 单张奖状详情 |
 | `/api/hall-of-fame` | 默认返回 `{entries: PublicHallOfFameEntry[]}`；开启 `HALL_OF_FAME_HIERARCHY_ENABLED` 后总览消费 `?view=names`（`PublicHallOfFameNamesOverview`）、详情页消费 `?view=level&level=1|2|3`（`PublicHallOfFameLevelDetail`） | 公开名人堂总览与等级详情页（Web #206） |
-| `/api/profiles/[id]` | `{profile: PublicProfile}`（含正式展示快照 `level/memberStatus/portraitUrl/portraitThumbUrl`、稳定序 `milestones` 与 `experiencePosts`） | 公开人物资料、进阶履历与经验展示页（Web #207） |
+| `/api/profiles/[id]` | `{profile: PublicProfile}`（含正式展示快照 `level/memberStatus/portraitUrl/portraitThumbUrl`、稳定序 `milestones` 与含excerpt、不含content的 `experiencePosts`摘要） | 公开人物资料、进阶履历与经验展示页（Web #207） |
 | `/api/profiles/[id]/experiences/[postId]` | `{post: PublicExperiencePost}` | 公开经验详情 |
 | `/api/clubs/[slug]` | `{data: {contacts}}`；公开联系人仅消费 `contactType/label/value` | 社团详情 |
-| `/api/clubs/[slug]/contents` | `type` 为四种社团内容之一，`limit`；`{data: ClubContentSummaryRow[]}` | 社团分类内容列表 |
+| `/api/clubs/[slug]/contents` | `type/limit/offset`；`{data:ClubContentSummaryRow[],pagination:{total,limit,offset}}`。显式 `overview=1` 同时增加按四类型的 `counts` 和安全联系人 `contacts` | 社团详情以 URL type/page 只取当前类型20条，切分类与翻页再取，其他分类只展示计数 |
 | `/api/clubs/[slug]/contents/[id]` | `{data: PublicClubContent}` | 社团公开内容详情 |
 | `/api/questions` | 必须指定 `competitionId`；搜索用 `search=1&q&mode&page&pageSize`、可选 `status=open/closed`；`{questions,items,total,query,competitionId,filters,page,pageSize,hasMore}`。旧有界列表只返回 `{questions,page,pageSize,hasMore}` | 比赛问答列表、比赛详情问答摘要 |
-| `/api/questions/[id]` | `competitionId` 绑定比赛作用域；`{question,answers,comments,canModerate,canAccept}` | 问答详情 |
+| `/api/questions/[id]` | `competitionId` 绑定比赛作用域。Web 显式 `paged=1`，可加 `answerPage/answerPageSize/commentPage/commentPageSize/commentAnswerId/commentParentId`；默认/最多20/50条答案和某线程的直接子评论，增加 `pagination/commentCounts/replyCounts/commentParent/commentAnswer`。无 paged 保留旧完整数组响应 | 问答详情按 URL answerPage/thread/parent/commentPage 导航，每层回复独立分页；采纳答案在首个答案页优先 |
 
 `PublicCompetitionSummary` 只含 ID、标题、分类、年份、认定、状态、摘要、负责单位、报名模式/人数限制、四类时间、官网/推文 URL 和 CTA 字段。详情增加地点、说明、亮点、时间线、FAQ、附件和关联问答；报名表使用 trusted 的 `/api/competitions/[id]` 返回 `{competition: Competition}`。不要将公开详情类型当成完整报名配置。
 
@@ -135,7 +135,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | GET `/api/me/applications` | 当前身份 | `{applications: ApplicationRecord[]}` |
 | GET `/api/me/applications/[id]` | 本人或可见团队记录 | `{application,logs,editData}`；`editData` 可为 null |
 | DELETE `/api/me/applications/[id]` | 无业务请求体 | `{application}`；取消记录后刷新 |
-| GET `/api/admin/applications` | `competitionId? / status? / q? / keyword? / mode?` | `{applications}`，完整授权集合，不接受公共分页参数 |
+| GET `/api/admin/applications` | `competitionId?/status?/q?/keyword?/mode?/page?/pageSize?`，默认20、最多50 | `{applications,total,page,pageSize,competitionOptions}`；SQL筛选后分页，选择仅当前页 |
 | GET `/api/admin/applications/[id]` | ID，独立的报名 PII 读取权限 | `{application}` |
 | POST `/api/admin/applications/[id]/review` | `{action,comment}` | `{application}`；action 为 approve/reject/withdraw/cancel，comment 必填 |
 | POST `/api/admin/applications` | `{ids,action,comment,competitionId?}` | `{updated: number}`；先检查 HTTP 成功再消费实际处理计数，失败按 message 呈现 |
@@ -175,14 +175,14 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | GET `/api/me/competition-options` | `keyword` 最长 120 字符 | `{competitions:[{id,title}]}`，最多 20 项；登录/限流保护 |
 | GET / POST `/api/me/award-certificates` | POST multipart必填 `file,competitionId,awardScope,awardLevel,awardYear`，选填 `awardLevelText`；图片最大5 MiB | GET `{awards}`；POST `{id,url}`，走奖状专用入口 |
 | PATCH / DELETE `/api/me/award-certificates/[id]` | PATCH `{awardScope,awardLevel,awardYear,awardLevelText?}`；仅上传者 | PATCH `{success:true,changed:boolean}`：真实修改后重新审核；无变化保持原状态；DELETE `{success:true}`，成功后刷新 |
-| GET `/api/me/experience-posts` | 当前身份 | `{data: ExperiencePostRow[]}` |
+| GET `/api/me/experience-posts` | 当前身份 | `{data: ExperiencePostSummaryRow[]}`，含excerpt不含content；编辑取单条完整数据 |
 | POST `/api/me/experience-posts` | 当前自助创建入口停用 | 403；管理员邀请草稿；`/me/experiences/new` 实际重定向到列表 |
 | GET / PUT / DELETE `/api/me/experience-posts/[id]` | PUT `{title?,content?,awardLevel?}` | GET/PUT `{data}`；DELETE `{success:true}` |
 | POST `/api/me/experience-posts/[id]/submit`、`/withdraw`、`/offline` | 对应文章动作 | 沿现有服务端状态校验，成功后刷新 |
 | GET / POST / PUT / DELETE `/api/me/hall-of-fame` | 首次 `invited`/`candidate` PUT 传展示快照（`displayName/displayGrade/displayCollege/displayMajor`）、`tag/bio`、`photoKey/photoThumbKey`、`publicConsent: true` 与可选 `expectedRevision`；`active` 仅允许 `{tag, bio, expectedRevision?}` | GET `{entry}` 可为 null；POST 403；PUT 推进至 `candidate`（待审未公开）；DELETE `{success:true}` |
 | GET / POST `/api/me/hall-of-fame/photo-requests` | POST `{photoKey,photoThumbKey?,expectedRevision}` | GET `{requests,currentRevision?,permissions?}`（仅会话本人，不含审核人/私有 key）；POST 201 创建待审申请，待审存在或版本冲突 409 |
 | DELETE `/api/me/hall-of-fame/photo-requests/[id]` | 本人 `pending` 申请 ID（UUID） | 204/200 空或确认体；若与审批竞争返回 409 时重拉服务端终态并刷新页面 |
-| GET / POST `/api/me/notices/read` | POST `{noticeIds: UUID[]}`，1–100 个 | GET `{noticeIds}`；POST `{success:true}`；匿名已读在本地维护 |
+| GET / POST `/api/me/notices/read` | POST `{noticeIds:UUID[],expectedUserId?:UUID}`，1–100个通知；条件身份错配409无写 | GET `{noticeIds,userId}`，仅合并同身份快照；POST `{success:true}`；匿名不请求本人已读、不写 |
 
 个人资料 PUT 可选字段：`name/studentNo/college/major/grade/phone/nickname/gender/birthday/schoolName/department/enrollmentYear/educationLevel/inSchoolStatus/publicBio/skillTags/publicShowAvatar/publicShowCollegeMajor/publicShowTitles`。`gender=male/female/other/null`，`inSchoolStatus=yes/no/graduated/null`；入学年份 1990–2100 或 null，简介最长 500，技能最多 10 个、每个最长 30。字段是否允许 null 按 DTO/现有编辑器逐项处理，不把空值泛化到所有字段。
 
@@ -193,7 +193,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | 方法/路径 | 输入 | 返回 |
 | --- | --- | --- |
 | GET `/api/admin/clubs` | 当前有效授权 | `{data:[{slug,name,shortName,...,canManageContent}]}`；Web 工作台过滤可管理内容的社团 |
-| GET / POST `/api/admin/clubs/[slug]/contents` | GET 可用 `type/status`；POST 为新建合同 | `{data}`；POST 201，创建草稿 |
+| GET / POST `/api/admin/clubs/[slug]/contents` | GET 可用 `type/status`；POST 为新建合同 | GET `{data: ManagedClubContentSummary[]}` 无正文；详情单条读取；POST 201创建草稿 |
 | GET / PATCH `/api/admin/clubs/[slug]/contents/[id]` | PATCH 为变更字段与必填 `expectedRevision` | GET `{data,canEdit}`；PATCH `{data}`，返回新 revision |
 | DELETE 同上；POST 后缀 `/publish`、`/offline`、`/archive` | `{expectedRevision: 正整数}` | `{data}`；按 API allowedActions 显示动作 |
 | GET `/api/admin/clubs/contents` | `status/clubSlug` 可选，默认 published | `{data}`；治理入口只消费已发布列表，权限与内容管理不同 |
@@ -217,16 +217,16 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 
 | 方法/路径 | 输入 | 响应/使用说明 |
 | --- | --- | --- |
-| GET / POST `/api/admin/competitions` | POST 为比赛编辑器请求 | GET `{competitions}`；POST `{competition}` |
+| GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`；显式 `projection=options|schedule`；POST为比赛编辑器请求 | GET摘要 `{competitions,total,page,pageSize}`；options为完整授权id/title，schedule为id/title/timeline；POST `{competition}` |
 | GET / PATCH / DELETE `/api/admin/competitions/[id]` | PATCH 编辑请求、DELETE 无业务体 | GET/PATCH `{competition}`；删除成功后重载列表 |
-| GET `/api/admin/users` | `q/keyword/mode`，不支持公共分页 | `{users,competitions,permissions,roles}`；用户权限、可分配角色按响应显示 |
+| GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `{users,total,page,pageSize,competitions,permissions,roles}`；用户权限、可分配角色按响应显示 |
 | PATCH / DELETE `/api/admin/users/[id]` | PATCH `{status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`；删除走独立管理权限 |
-| GET / POST `/api/admin/notices` | POST `{competitionId: string|null,title,content,status}` | GET `{notices,competitions,canManageGlobal}`；POST 201 `{notice}` |
+| GET / POST `/api/admin/notices` | GET可用 `id=UUID` 取单条正文；POST `{competitionId: string|null,title,content,status}` | 列表 `{notices,competitions,canManageGlobal}` 中notice为含excerpt的摘要；单条GET `{notice}`；POST 201 `{notice}` |
 | PATCH / DELETE `/api/admin/notices/[id]` | PATCH 上述可选字段 | PATCH `{notice}`；DELETE `{success:true}` |
 | GET `/api/admin/award-certificates` | `status=pending/approved/rejected` 可选 | `{data,permissions}` |
 | POST `/api/admin/award-certificates/[id]/review` | `{action:approve/reject,comment?}` | `{success:true}`；只有待审核记录可审核 |
 | PATCH / DELETE `/api/admin/award-certificates/[id]` | PATCH `{showOnHomepage?,displayOrder?}` | `{success:true}`，展示/排序与审核分别处理 |
-| GET `/api/admin/experience-posts` | `status=draft/pending_review/published/offline` 可选 | `{data,permissions}` |
+| GET `/api/admin/experience-posts` | `status=draft/pending_review/published/offline` 可选；`id=UUID`取单条正文 | 列表 `{data,permissions}` 中data为含excerpt的摘要；单条 `{data}` |
 | POST `/api/admin/experience-posts/invite` | `{userId,competitionId,awardLevel?,title?}`，前两个为 UUID | 201 `{data}`，为用户创建受邀草稿 |
 | POST `/api/admin/experience-posts/[id]/review` | `{action:approve/reject/offline,comment?}` | `{success:true}` |
 | GET / POST `/api/admin/hall-of-fame` | POST `{userId,level,memberStatus,achievementYear,eventYear,inductionReason,tag?}` | GET `{data,permissions}`；POST 201 `{data}`，默认 invited（API 过渡期兼容旧 email） |
@@ -243,6 +243,12 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 比赛编辑器的字段与默认值由 [competition-form-model](../src/components/admin/competition-form-model.ts) 统一产生：包括标题、分类、年份、认定、摘要、单位、报名方式/团队上限、是否要求指导老师、状态、CTA/外链、报名/活动时间、地点、描述及各数组。`buildCompetitionRequest` 执行 trim、日期转换和空数组整理；不要复制另一套请求转换或从 summary 拼详情。
 
 用户 `status=active/pending_verification/disabled`。`roleAssignments` 为 `{role,competitionId?}` 数组，比赛管理员须带比赛作用域。社团授权为单独的 `{clubAssignment:{clubSlug,action:grant/revoke,expectedAssignmentId: UUID|null,expiresAt?: ISO|null}}`；不能和 status/roleAssignments 混在一次更新中。当前有效 assignment ID 从用户响应读取，不能凭 slug 构造。
+
+经验邀请的同名用户候选也显式按20条分页，消费服务器total并提供上一/下一页，不能把第一页当完整结果。修改关键词、关闭弹窗或选中用户均重置页码，换页/换词/卸载取消过期请求；错误与无匹配分开，并提供重试。赛事下拉继续使用完整授权options投影。
+
+报名批审先完整预检，再按最多25项事务、逐项savepoint执行。HTTP503 `COMMIT_UNCERTAIN` 仅报告 `confirmedUpdated`，其余提交状态需要重新读取核对；Web自动刷新、清空选择并拒绝自动重放。报名列表换页/筛选清空选择，加载或错误时禁用选择和批审，批审自身同步锁防双击；读取失败展示error/retry，不把旧页显示成当前页。
+
+分析六个标签由[同一layout](<../src/app/(dashboard)/admin/analytics/layout.tsx>)持有一份当前授权范围快照。门户身份复验期间隐藏旧内容；确认仍为同一用户/角色/比赛范围后复用，身份或范围变化取消旧请求并重取。手动刷新错误独立显示，不把失败当空统计；离开该layout后不持有跨用户的公共缓存。
 
 通用后台搜索 target 仅为 users/questions/notices/events。对应可筛选字段分别是 status；status/competition_id；status/priority/competition_id；event_type/user_id。敏感字段搜索/明文可见性仍由 API 当前权限控制，数据字段和允许筛选字段不是同一集合，不增加公共 URL 分享。
 

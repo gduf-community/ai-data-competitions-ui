@@ -516,7 +516,7 @@ export const syntheticPublicProfile: PublicProfile = {
       userName: "王现役",
       competitionTitle: "全国大学生数学建模竞赛",
       title: "数学建模团队分工与时间管理复盘",
-      content: "合成经验文章正文。",
+      excerpt: "合成经验文章正文。",
       awardLevel: "省级一等奖",
       coverImage: null,
       publishedAt: "2025-10-20",

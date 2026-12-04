@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { invalidateClientSession } from "@/lib/auth/client-session";
 import { toast } from "@/lib/i18n/toast";
 import { postAuthForm, sanitizeCallbackUrl } from "../../components/credentials";
 
@@ -23,6 +24,7 @@ export function useSignup(endpoint: "/api/auth/register" | "/api/auth/register/t
         return;
       }
       toast.success("注册成功，已自动登录");
+      invalidateClientSession();
       router.push(login.url ? sanitizeCallbackUrl(login.url) : callbackUrl);
       router.refresh();
     } catch (error) {

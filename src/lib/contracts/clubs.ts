@@ -62,6 +62,8 @@ export interface ClubContentForReviewRow extends ClubContentRow {
   clubName: string;
 }
 
+export type ManagedClubContentSummary = ClubContentSummaryRow & { reviewComment: string | null; allowedActions?: string[] };
+
 export interface ClubAdminRow {
   id: string;
   clubSlug: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import {
@@ -30,12 +30,13 @@ interface ExperiencePost {
 }
 
 interface ExperiencePostPayload {
-  data?: ExperiencePost[];
+  data?: ExperiencePostSummary[];
   permissions?: {
     canManage?: boolean;
   };
   message?: string;
 }
+type ExperiencePostSummary = Omit<ExperiencePost, "content"> & { excerpt: string };
 
 const statusLabels: Record<string, string> = {
   draft: "草稿",
@@ -77,14 +78,30 @@ function buildPreview(content: string) {
 }
 
 export default function AdminExperienceReviewsPage() {
-  const [posts, setPosts] = useState<ExperiencePost[]>([]);
+  const [posts, setPosts] = useState<ExperiencePostSummary[]>([]);
   const [canManage, setCanManage] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("pending_review");
   const [reviewTarget, setReviewTarget] = useState<ExperiencePost | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const detailRequest = useRef<AbortController | null>(null);
+  const [reviewLoadingId, setReviewLoadingId] = useState<string | null>(null);
+  useEffect(() => () => detailRequest.current?.abort(), []);
+  async function openReview(post: ExperiencePostSummary) {
+    detailRequest.current?.abort();
+    const controller = new AbortController(); detailRequest.current = controller; setReviewLoadingId(post.id);
+    try {
+      const response = await fetch(`/api/admin/experience-posts?id=${encodeURIComponent(post.id)}`, { cache: "no-store", signal: controller.signal });
+      const payload = await response.json() as {data?: ExperiencePost; message?: string};
+      if (!response.ok) throw new Error(payload.message ?? "读取文章详情失败");
+      if (controller.signal.aborted) return;
+      if (!payload.data || payload.data.id !== post.id || typeof payload.data.content !== "string") throw new Error("文章详情响应不完整");
+      setReviewTarget(payload.data);
+    } catch (error) { if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "读取文章详情失败"); }
+    finally { if (detailRequest.current === controller) setReviewLoadingId(null); }
+  }
 
-  async function fetchPostsData(status: string): Promise<ExperiencePost[]> {
+  async function fetchPostsData(status: string): Promise<ExperiencePostSummary[]> {
     const params = status !== "all" ? `?status=${status}` : "";
     const res = await fetch(`/api/admin/experience-posts${params}`);
     const payload = (await res.json()) as ExperiencePostPayload;
@@ -139,6 +156,7 @@ export default function AdminExperienceReviewsPage() {
       return;
     }
     setLoading(true);
+    detailRequest.current?.abort(); setReviewLoadingId(null); setReviewTarget(null);
     setStatusFilter(value);
   }
 
@@ -271,7 +289,7 @@ export default function AdminExperienceReviewsPage() {
                       {new Date(post.updatedAt).toLocaleDateString("zh-CN")}
                     </p>
                     <p className="line-clamp-2 text-sm text-slate-600">
-                      {buildPreview(post.content)}
+                      {buildPreview(post.excerpt)}
                     </p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Avatar className="size-6 border border-border/70">
@@ -291,7 +309,8 @@ export default function AdminExperienceReviewsPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setReviewTarget(post)}
+                      loading={reviewLoadingId === post.id}
+                      onClick={() => void openReview(post)}
                     >
                       {post.status === "pending_review" ? "审核" : "管理"}
                     </Button>

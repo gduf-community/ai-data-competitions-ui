@@ -7,17 +7,16 @@ import { ClubContentTabs } from "@/components/clubs/club-content-tabs";
 import { ClubDetailHero } from "@/components/clubs/club-detail-hero";
 import { NewFooter } from "@/components/marketing/new-footer";
 import { NewNavbar } from "@/components/marketing/new-navbar";
-import {
-  getClubContacts,
-  listPublishedClubContents,
-} from "@/lib/web-data";
+import { getClubContentPage } from "@/lib/web-data";
+import type { ClubContentType } from "@/lib/types";
 
-const CONTENT_LIST_LIMIT = 30;
+const CONTENT_LIST_LIMIT = 20;
 
 export default async function ClubDetailPage({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
 
@@ -27,16 +26,17 @@ export default async function ClubDetailPage({
     notFound();
   }
 
-  const [contacts, recruitment, activity, announcement, eventSummary] =
-    await Promise.all([
-      getClubContacts(slug),
-      listPublishedClubContents(slug, "recruitment", CONTENT_LIST_LIMIT),
-      listPublishedClubContents(slug, "activity", CONTENT_LIST_LIMIT),
-      listPublishedClubContents(slug, "announcement", CONTENT_LIST_LIMIT),
-      listPublishedClubContents(slug, "event_summary", CONTENT_LIST_LIMIT),
-    ]);
-
-
+  const query = await searchParams;
+  const rawType = query.type ?? "recruitment";
+  const rawPage = query.page ?? "1";
+  if (typeof rawType !== "string" || !["recruitment", "activity", "announcement", "event_summary"].includes(rawType) ||
+    typeof rawPage !== "string" || !/^[0-9]+$/.test(rawPage) || !Number.isSafeInteger(Number(rawPage)) ||
+    Number(rawPage) < 1 || (Number(rawPage) - 1) * CONTENT_LIST_LIMIT > 1_000_000) notFound();
+  const contentType = rawType as ClubContentType;
+  const page = Number(rawPage);
+  const { contacts, data: items, counts, pagination } = await getClubContentPage(
+    slug, contentType, CONTENT_LIST_LIMIT, (page - 1) * CONTENT_LIST_LIMIT,
+  );
 
   const locale: AppLocale = normalizeLocale(
     (await cookies()).get("locale")?.value ??
@@ -52,10 +52,10 @@ export default async function ClubDetailPage({
           <div className="mx-auto max-w-[1400px] px-4 md:px-6">
             <ClubContentTabs
               clubSlug={slug}
-              recruitment={recruitment}
-              activity={activity}
-              announcement={announcement}
-              eventSummary={eventSummary}
+              contentType={contentType}
+              items={items}
+              counts={counts}
+              pagination={pagination}
               locale={locale}
             />
           </div>

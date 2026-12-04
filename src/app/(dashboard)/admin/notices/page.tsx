@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 
 import {
@@ -41,6 +41,7 @@ interface NoticeRecord {
   status: NoticeStatus;
   updatedAt: string;
   content?: string;
+  excerpt?: string;
 }
 
 interface CompetitionOption {
@@ -103,9 +104,14 @@ export default function AdminNoticesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formValues, setFormValues] = useState<NoticeFormValues>(defaultFormValues);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const detailRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => detailRequest.current?.abort(), []);
+  function cancelDetail() { detailRequest.current?.abort(); detailRequest.current = null; setDetailLoading(false); }
 
   function openCreateForm() {
     if (saving) return;
+    cancelDetail();
     const competitionId = competitions[0]?.id ?? (canManageGlobal ? GLOBAL_NOTICE_VALUE : "");
     setEditingId(null);
     setFormValues({
@@ -115,19 +121,23 @@ export default function AdminNoticesPage() {
     setShowForm(true);
   }
 
-  function openEditForm(notice: NoticeRecord) {
+  async function openEditForm(notice: NoticeRecord) {
     if (saving) return;
-    setEditingId(notice.id);
-    setFormValues({
-      competitionId: notice.competitionId ?? GLOBAL_NOTICE_VALUE,
-      title: notice.title,
-      content: notice.content ?? "",
-      status: notice.status,
-    });
-    setShowForm(true);
+    cancelDetail(); setShowForm(false);
+    const controller = new AbortController(); detailRequest.current = controller; setDetailLoading(true);
+    try {
+      const payload = await requestJSON<{notice: NoticeRecord}>(`/api/admin/notices?id=${encodeURIComponent(notice.id)}`, { cache: "no-store", signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (payload.notice.id !== notice.id || typeof payload.notice.content !== "string") throw new Error("通知详情响应不完整");
+      setEditingId(notice.id);
+      setFormValues({ competitionId: payload.notice.competitionId ?? GLOBAL_NOTICE_VALUE, title: payload.notice.title, content: payload.notice.content, status: payload.notice.status });
+      setShowForm(true);
+    } catch (error) { if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "读取通知失败"); }
+    finally { if (detailRequest.current === controller) setDetailLoading(false); }
   }
 
   function closeForm() {
+    cancelDetail();
     setShowForm(false);
     setEditingId(null);
     setFormValues(defaultFormValues);
@@ -245,7 +255,7 @@ export default function AdminNoticesPage() {
         <div className="space-y-1">
           <div className="font-medium">{row.original.title}</div>
           <div className="text-xs text-muted-foreground">
-            {buildExcerpt(row.original.content)}
+            {buildExcerpt(row.original.excerpt)}
           </div>
         </div>
       ),
@@ -294,6 +304,7 @@ export default function AdminNoticesPage() {
   return (
     <div className="px-4 lg:px-6">
       <div className="space-y-8">
+        {detailLoading ? <p role="status">正在读取通知详情… <Button variant="ghost" onClick={cancelDetail}>取消</Button></p> : null}
         <PageHeader
           eyebrow="通知管理"
           title="通知管理"
