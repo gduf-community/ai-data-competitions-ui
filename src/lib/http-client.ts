@@ -13,7 +13,10 @@ export function isAbortError(error: unknown) {
   return error instanceof Error && error.name === "AbortError";
 }
 
-type RequestOptions = RequestInit & { json?: unknown };
+type RequestOptions = Omit<RequestInit, "body"> & (
+  | { json: unknown; body?: never }
+  | { json?: never; body?: RequestInit["body"] }
+);
 export function requestJSON<T>(input: RequestInfo | URL, options?: RequestOptions & { expect?: "json" }): Promise<T>;
 export function requestJSON(input: RequestInfo | URL, options: RequestOptions & { expect: "empty" }): Promise<void>;
 export async function requestJSON<T>(input: RequestInfo | URL, options: RequestOptions & { expect?: "json" | "empty" } = {}): Promise<T | void> {
@@ -30,6 +33,7 @@ export async function requestJSON<T>(input: RequestInfo | URL, options: RequestO
   const signal = init.signal ?? (input instanceof Request ? input.signal : undefined);
   // Safari 15 supports AbortSignal but lacks throwIfAborted (and early versions lack reason).
   if (signal?.aborted) throw signal.reason ?? new DOMException("请求已取消", "AbortError");
+  if (response.ok && expect === "empty") return;
   let payload: unknown;
   try { payload = text.trim() ? JSON.parse(text) : undefined; }
   catch {
@@ -40,7 +44,6 @@ export async function requestJSON<T>(input: RequestInfo | URL, options: RequestO
       ? payload.message : `请求失败（HTTP ${response.status}）`;
     throw new HttpRequestError(message, response.status, payload);
   }
-  if (expect === "empty") return;
   if (payload === undefined) throw new HttpRequestError("服务器返回了空响应", response.status);
   return payload as T;
 }
