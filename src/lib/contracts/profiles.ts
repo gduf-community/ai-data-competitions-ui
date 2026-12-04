@@ -453,6 +453,8 @@ export interface ExperiencePostRow {
   updatedAt: Date;
 }
 
+export type ExperiencePostSummaryRow = Omit<ExperiencePostRow, "content"> & { excerpt: string };
+
 export interface ExperiencePostForReviewRow extends ExperiencePostRow {
   userName: string;
   userImage: string | null;
@@ -465,7 +467,7 @@ export interface PublishedExperiencePostByCompetitionRow {
   competitionId: string | null;
   competitionTitle: string | null;
   title: string;
-  content: string;
+  excerpt: string;
   awardLevel: string | null;
   coverImage: string | null;
   publishedAt: string;
@@ -620,7 +622,7 @@ export const publicProfileSchema = z.object({
   major: z.string().nullable().optional(),
   image: z.string().nullable(),
   hallOfFame: publicHallOfFameDetailSchema,
-  experiencePosts: z.array(publicExperiencePostSchema),
+  experiencePosts: z.array(publicExperiencePostSchema.omit({ content: true }).extend({ excerpt: z.string() })),
 });
 export type PublicProfile = z.infer<typeof publicProfileSchema>;
 

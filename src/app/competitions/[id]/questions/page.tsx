@@ -1,17 +1,15 @@
-import { readAPI, WebApiError } from "@/lib/web-api";
+import { WebApiError } from "@/lib/web-api";
 import Link from "next/link";
-import { ChevronRight, LogIn } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import { parseSearchQuery, searchParameter, serializeSearchQuery, SearchQueryError } from "@/lib/search";
 import { SearchQueryForm } from "@/components/shared/search-query-form";
 
-import { getOptionalWebSession as auth } from "@/lib/web-session";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
 import { Section } from "@/components/marketing/section";
 import { AskQuestionForm } from "@/components/questions/ask-question-form";
 import { QuestionList } from "@/components/questions/question-list";
-import { Button } from "@/components/ui/button";
 import { getPublicCompetition as getCompetitionById, listQuestionPage } from "@/lib/web-data";
 
 export default async function QuestionsPage({
@@ -21,23 +19,12 @@ export default async function QuestionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const [competition, session] = await Promise.all([
-    getCompetitionById(id),
-    auth(),
-  ]);
+  const competition = await getCompetitionById(id);
 
   if (!competition) {
     notFound();
   }
-  const isLoggedIn = Boolean(session?.user);
-  const currentUser = session?.user
-    ? {
-        name: session.user.name ?? "未命名用户",
-        role: session.user.role,
-      }
-    : null;
-  const capability = process.env.SEARCH_REGEX_ENABLED === "true" ? await readAPI<{ searchCapabilities?: { regex: boolean } }>("/api/competitions?limit=1") : null;
-  const allowRegex = capability?.searchCapabilities?.regex === true;
+  let allowRegex = process.env.SEARCH_REGEX_ENABLED === "true";
   const urlParams = new URLSearchParams();
   for (const [key, entry] of Object.entries(await searchParams)) for (const value of Array.isArray(entry) ? entry : entry === undefined ? [] : [entry]) urlParams.append(key, value);
   let query;
@@ -55,11 +42,12 @@ export default async function QuestionsPage({
   try { result = await listQuestionPage(id, query, status); }
   catch (error) { if (!(error instanceof WebApiError)) throw error; return <main role="alert" className="p-8"><p>{error.publicMessage}</p><Link href={`/competitions/${id}/questions?${urlParams}`}>重试搜索</Link> · <Link href={`/competitions/${id}/questions`}>重置搜索</Link></main>; }
   const {questions, hasMore, total} = result;
+  allowRegex = allowRegex && result.searchCapabilities?.regex === true;
   const href = (page: number) => `/competitions/${id}/questions?` + serializeSearchQuery({ ...query, page }, urlParams);
 
   return (
     <div className="min-h-screen bg-background">
-      <PortalNavbar currentUser={currentUser} />
+      <PortalNavbar />
       <Section className="pb-10">
         <div className="mx-auto max-w-3xl space-y-6">
           <nav className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -87,22 +75,10 @@ export default async function QuestionsPage({
             {hasMore ? <Link href={href(page + 1)}>下一页</Link> : <span />}
           </nav>
 
-          {isLoggedIn ? (
             <div className="rounded-xl border border-border/70 p-5">
               <h2 className="mb-4 font-medium">我要提问</h2>
-              <AskQuestionForm competitionId={id} />
+              <AskQuestionForm competitionId={id} requireSession />
             </div>
-          ) : (
-            <div className="flex items-center justify-between rounded-xl border border-dashed border-border/70 px-5 py-4">
-              <p className="text-sm text-muted-foreground">登录后可参与讨论</p>
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/sign-in">
-                  <LogIn className="mr-1.5 size-3.5" />
-                  登录
-                </Link>
-              </Button>
-            </div>
-          )}
         </div>
       </Section>
       <PortalFooter />

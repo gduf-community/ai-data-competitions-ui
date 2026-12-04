@@ -45,7 +45,7 @@ export async function resolveUserTitles() { return (await profileRead()).titles;
 export async function listMyAwards() { return (await readAPI<{awards: unknown[]}>("/api/me/award-certificates")).awards.map((row) => myAwardRowSchema.parse(row)); }
 type Wire<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K] };
 function experience(row: Wire<ExperiencePostRow>): ExperiencePostRow { return {...row, createdAt: new Date(row.createdAt), updatedAt: new Date(row.updatedAt), publishedAt: row.publishedAt ? new Date(row.publishedAt) : null}; }
-export async function listMyExperiencePosts() { return (await readAPI<{data: Wire<ExperiencePostRow>[]}>("/api/me/experience-posts")).data.map(experience); }
+export async function listMyExperiencePosts() { return (await readAPI<{data: Wire<import("@/lib/contracts/profiles").ExperiencePostSummaryRow>[]}>("/api/me/experience-posts")).data.map(row => ({...row, createdAt: new Date(row.createdAt), updatedAt: new Date(row.updatedAt), publishedAt: row.publishedAt ? new Date(row.publishedAt) : null})); }
 export async function getMyExperiencePost(postId: string) { const payload = await readOptionalAPI<{data: Wire<ExperiencePostRow>}>("/api/me/experience-posts/" + id(postId)); return payload ? experience(payload.data) : null; }
 export async function getForUser() {
   const payload = await readAPI<{ entry: unknown | null }>("/api/me/hall-of-fame");
@@ -118,6 +118,14 @@ function clubDates<T extends ClubContentSummaryRow>(row: Wire<T>): T {
   return value;
 }
 export async function listPublishedClubContents(slug: string, type: ClubContentType, limit: number) { return (await readAPI<{data: Wire<ClubContentSummaryRow>[]}>("/api/clubs/" + id(slug) + "/contents?type=" + type + "&limit=" + limit)).data.map(clubDates); }
+export async function getClubContentPage(slug: string, type: ClubContentType, limit: number, offset: number) {
+  const result = await readAPI<{
+    data: Wire<ClubContentSummaryRow>[]; counts: Record<ClubContentType, number>;
+    contacts: Pick<ClubContactRow, "contactType" | "label" | "value">[];
+    pagination: { total: number; limit: number; offset: number };
+  }>(`/api/clubs/${id(slug)}/contents?overview=1&type=${type}&limit=${limit}&offset=${offset}`);
+  return { ...result, data: result.data.map(clubDates) };
+}
 export async function getPublishedClubContentById(contentId: string, slug: string) { const payload = await readOptionalAPI<{data: Wire<PublicClubContent>}>("/api/clubs/" + id(slug) + "/contents/" + id(contentId)); return payload ? clubDates<PublicClubContent>(payload.data) : null; }
 
 export async function listQuestionPage(competitionId: string, query: import("@/lib/search").SearchQuery, status?: "open" | "closed") {
@@ -125,16 +133,20 @@ export async function listQuestionPage(competitionId: string, query: import("@/l
   if (status) params.set("status", status);
   return readAPI<import("@/lib/contracts/questions").QuestionListResponse & import("@/lib/search").SearchResult<import("@/lib/contracts/questions").QuestionWithAuthor>>("/api/questions?" + params);
 }
-export async function getQuestionDetail(competitionId: string, questionId: string) {
-  return readOptionalAPI<import("@/lib/contracts/questions").QuestionDetailResponse>("/api/questions/" + id(questionId) + "?competitionId=" + id(competitionId));
+export async function getQuestionDetail(competitionId: string, questionId: string, options: {
+  answerPage?: number; commentPage?: number; commentAnswerId?: string; commentParentId?: string;
+} = {}) {
+  const params = new URLSearchParams({ competitionId, paged: "1" });
+  for (const [key, value] of Object.entries(options)) if (value !== undefined) params.set(key, String(value));
+  return readOptionalAPI<import("@/lib/contracts/questions").QuestionDetailResponse>("/api/questions/" + id(questionId) + "?" + params);
 }
 
 export const getManagedClubs = cache(async () => (await readAPI<{data: {slug: string; name: string; shortName: string; canManageContent: boolean}[]}>("/api/admin/clubs")).data.filter(club => club.canManageContent));
 function managedContent(row: Wire<import("@/lib/contracts/clubs").ClubContentRow>) {
   return {...clubDates(row), reviewedAt: row.reviewedAt ? new Date(row.reviewedAt) : null, archivedAt: row.archivedAt ? new Date(row.archivedAt) : null};
 }
-export async function listManagedClubContents(slug: string) { return (await readAPI<{data: Wire<import("@/lib/contracts/clubs").ClubContentRow>[]}>("/api/admin/clubs/" + id(slug) + "/contents")).data.map(managedContent); }
+export async function listManagedClubContents(slug: string) { return (await readAPI<{data: Wire<import("@/lib/contracts/clubs").ManagedClubContentSummary>[]}>("/api/admin/clubs/" + id(slug) + "/contents")).data.map(clubDates); }
 export async function getManagedClubContent(slug: string, contentId: string) { const result = await readOptionalAPI<{data: Wire<import("@/lib/contracts/clubs").ClubContentRow>; canEdit: boolean}>("/api/admin/clubs/" + id(slug) + "/contents/" + id(contentId)); return result ? {...result, data: managedContent(result.data)} : null; }
 export async function getAdminClubContacts(slug: string) { return (await readAPI<{data: ClubContactRow[]}>("/api/admin/clubs/" + id(slug) + "/contacts")).data; }
 export async function listClubAdmins(slug: string) { return (await readAPI<{data: Wire<import("@/lib/contracts/clubs").ClubAdminRow>[]}>("/api/admin/clubs/" + id(slug) + "/admins")).data.map(row => ({...row, createdAt: new Date(row.createdAt)})); }
-export async function listCompetitions() { return (await readAPI<{competitions: Competition[]}>("/api/admin/competitions")).competitions; }
+export async function listCompetitions() { return (await readAPI<{competitions: Pick<Competition, "id" | "title" | "timeline">[]}>("/api/admin/competitions?projection=schedule")).competitions; }

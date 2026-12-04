@@ -4,6 +4,8 @@ import { useState, useTransition, useRef } from "react";
 import { toast } from "@/lib/i18n/toast";
 
 import { submitQuestionCommand } from "@/lib/http-client";
+import { usePortalSession } from "@/components/notifications/notice-popup";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,18 +14,25 @@ interface AnswerFormProps {
   questionId: string;
   competitionId: string;
   onSuccess?: () => void;
+  requireSession?: boolean;
+  successHref?: string;
+  showHeading?: boolean;
 }
 
 export function AnswerForm({
   questionId,
   competitionId,
   onSuccess,
+  requireSession = false,
+  successHref,
+  showHeading = false,
 }: AnswerFormProps) {
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const inFlight = useRef(false);
+  const session = usePortalSession();
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -44,6 +53,7 @@ export function AnswerForm({
           competitionId,
           body: trimmed,
         });
+        if (successHref) router.push(successHref);
         router.refresh();
         setBody("");
         toast.success("回答已发布");
@@ -54,8 +64,11 @@ export function AnswerForm({
     });
   }
 
+  if (requireSession && !session.user) return <p className="text-sm text-muted-foreground">{session.status === "loading" ? "正在确认登录状态…" : <Link href="/sign-in">登录后可参与讨论</Link>}</p>;
+
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
+      {showHeading ? <h2 className="mb-4 font-medium">写下你的回答</h2> : null}
       <Textarea
         disabled={isPending}
         aria-label="回答内容"

@@ -138,7 +138,7 @@ export function HallOfFameMilestoneList({
   );
 }
 
-function ProfileAwardsSection({
+export function ProfileAwardsSection({
   userId,
   data,
 }: {
@@ -193,9 +193,11 @@ function ProfileAwardsSection({
 export function PublicProfileContent({
   profile,
   awardsPreview,
+  awardsContent,
 }: {
   profile: PublicProfile;
   awardsPreview?: AwardUserCertificates | null;
+  awardsContent?: React.ReactNode;
 }) {
   const legacyUnmigrated = isLegacyUnmigratedHallOfFameEntry(profile.hallOfFame);
   const displayName = legacyUnmigrated
@@ -302,7 +304,7 @@ export function PublicProfileContent({
 
       <HallOfFameMilestoneList milestones={profile.hallOfFame.milestones} />
 
-      <ProfileAwardsSection userId={profile.id} data={awardsPreview ?? null} />
+      {awardsContent ?? <ProfileAwardsSection userId={profile.id} data={awardsPreview ?? null} />}
 
       <div className="space-y-6">
         <div className="flex items-center gap-2">
