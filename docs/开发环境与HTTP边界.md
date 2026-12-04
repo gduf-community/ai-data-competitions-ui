@@ -1,5 +1,13 @@
 # 开发环境与 HTTP 边界
 
+## 安全态势性能行为（2026-12-04）
+
+[useSituationData](../src/components/security/use-situation-data.ts)继续以五路 all-or-error 读取初始化/刷新；SSE 展示按 250ms 合批，后台页改为 1000ms 并暂停 15 秒 overview 轮询，恢复可见时刷新完整快照。保留原生 EventSource 重连、200 条上限、刷新与卸载取消。API 重新检查当前会话/权限，Last-Event-ID 续读使用精确时间戳与 ID；客户端合批不改变服务端日志持久化或授权。
+
+[实时日志](../src/components/security/security-situation-dashboard.tsx)只挂载当前屏幕断点的可视行；200 条示例在 380px 视口下只构造桌面 10 行或移动 6 张卡片。完整路径和原因仍可在事件追踪详情查看。[地图](../src/components/security/security-attack-map.tsx)每挂载画布初始化一次、卸载销毁；数据更新单独 setOption，保留缩放/漫游。切地图只换配置，全屏打开时暂停背景画布更新；地图资源失败和 resize 仍保留。
+
+ECharts 通过[按需注册模块](../src/components/security/map-echarts.ts)动态加载 lines、effectScatter、geo、tooltip 与 CanvasRenderer。独立 esbuild 生产模块产物五轮交替比较，gzip 为 383,565 → 170,373 字节；这是 ECharts 模块包体，未等同于 Next 路由总包体或首屏时间。[生命周期/可视行](../tests/security-map-lifecycle.test.ts)及[流与请求生命周期](../tests/security-situation-presentation.test.ts)覆盖 50 次地图数据更新不重建、单布局可视行、300 条突发一次提交、前后台切换、过期读取和清理；实际浏览器绘制成本、网络断线和生产 p95 仍需另行验收。无新增 Web 环境变量或依赖，行为影响开发与生产。
+
 功能治理新增 `pnpm verify:feature`，复用现有 Node/pnpm 和 API 合成 HTTP harness；固定 `playwright-core` 仅为开发依赖，浏览器通过 `TEST_BROWSER_EXECUTABLE` 显式指定现有 Chrome/Chromium。需要 API checkout 的 `TEST_API_DIRECTORY`、本机合成 `TEST_DATABASE_URL`，工件保存在忽略的 `.verification`。这些变量只用于开发/CI 验收，不进入生产服务配置；步骤见[测试与验收](测试与验收.md#功能验收入口与社团操作图)。
 
 2026-10-21的ECS部署、事故恢复与配置交接见[历史记录](阿里云ECS部署.md)；当前线上版本需独立核验。
@@ -66,7 +74,7 @@ BFF 读取先核对规范 Host；写入核对 Origin，缺失时检查 Referer �
 | 搜索准备中/资源忙 | SEARCH_NOT_READY、REGEX_*、SEARCH_TIMEOUT，沿[搜索协议](./搜索协议.md)缩小条件/重试 |
 | 封面 422 / 保存 409 | 检查 field/code，保留输入；核对真实对象或服务端新 revision |
 | 图片 404 / 415 | 当前公开资格/版本、对象存在性及真实格式；不要复用已失效缓存 URL |
-| SSE 中断 | 核对代理流式传输/超时；当前客户端错误后关闭连接，无业务重连保证 |
+| SSE 中断 | 核对代理流式传输/超时；保留 EventSource 原生重连，API 会重新鉴权并按 Last-Event-ID 补读 |
 
 详细方法、DTO 和二进制/SSE 处理见[HTTP 参考](./HTTP接口参考.md)。SSR `no-store` 与请求内 cache() 不等于没有 API 内部缓存；以各侧实际合同分别判断。
 
