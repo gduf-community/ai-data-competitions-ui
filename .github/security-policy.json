@@ -87,7 +87,7 @@
     },
     {
       "entry": "src/app/api/[...path]/route.ts",
-      "sha256": "1fbb53f0bc4236f1c2416f2571421b1bfe5154f2ffa569b00edcc926f8eae3b9",
+      "sha256": "b67249e00c1139a051423ea726ab3de06e3de6946efc94e5035f6ab357da17cc",
       "handlers": {
         "GET": {
           "controls": {
@@ -226,12 +226,17 @@
         {
           "file": "tests/web-transport.test.ts",
           "name": "hall of fame BFF capabilities allow only declared methods and reject public or private-preview leaks"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "asset validation headers and bodyless file lengths survive the actual BFF"
         }
-      ]
+      ],
+      "scope": "2026-12-04 integration review: retain the declared path/method, public/trusted, service-header, Origin and private-cache boundaries. If-None-Match is forwarded once; Content-Length is preserved only for unencoded bodyless uploads/portal HEAD metadata. Business authorization remains in the paired API."
     },
     {
       "entry": "src/proxy.ts",
-      "sha256": "f7abe5479c5f867a8d65394cf3155f0575e610f3a350710306ab0eaadd7fd828",
+      "sha256": "a3fcaaf227a45bd80f9f069405865a68762d869b9848d75a3a7fa39477497e93",
       "handlers": {
         "proxy": {
           "controls": {
@@ -263,7 +268,8 @@
           "file": "tests/web-transport.test.ts",
           "name": "foreign authority cannot be promoted by browser forwarding headers"
         }
-      ]
+      ],
+      "scope": "2026-12-04 integration review: proxy source is unchanged; its transport dependency now forwards If-None-Match. Page access still uses the API gate, overwrites the internal callback header and keeps current failure/CSRF/private-cache semantics. No browser capability or persisted permission is added."
     },
     {
       "entry": "scripts/verify-feature.mjs",
