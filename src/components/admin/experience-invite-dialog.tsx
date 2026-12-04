@@ -70,6 +70,12 @@ export function ExperienceInviteDialog({
   const [candidates, setCandidates] = useState<UserCandidate[]>([]);
   const [searching, setSearching] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserCandidate | null>(null);
+  const [userPage, setUserPage] = useState(1);
+  const [userTotal, setUserTotal] = useState(0);
+  const [searchError, setSearchError] = useState<string>();
+  const [userRevision, setUserRevision] = useState(0);
+  const userPageSize = 20;
+  const userPageCount = Math.max(1, Math.ceil(userTotal / userPageSize));
 
   useEffect(() => {
     if (!open) {
@@ -77,8 +83,9 @@ export function ExperienceInviteDialog({
     }
 
     let cancelled = false;
+    const controller = new AbortController();
 
-    fetch("/api/admin/competitions")
+    fetch("/api/admin/competitions?projection=options", { signal: controller.signal, cache: "no-store" })
       .then((res) => res.json())
       .then((data: { competitions?: CompetitionOption[] }) => {
         if (!cancelled) {
@@ -98,6 +105,7 @@ export function ExperienceInviteDialog({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [open]);
 
@@ -112,19 +120,28 @@ export function ExperienceInviteDialog({
     }
 
     let cancelled = false;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setSearching(true);
-      const params = new URLSearchParams({ keyword: query });
-      fetch(`/api/admin/users?${params.toString()}`, { cache: "no-store" })
-        .then((res) => res.json())
-        .then((data: { users?: UserCandidate[] }) => {
+      const params = new URLSearchParams({ keyword: query, page: String(userPage), pageSize: String(userPageSize) });
+      fetch(`/api/admin/users?${params.toString()}`, { cache: "no-store", signal: controller.signal })
+        .then(async res => {
+          const data = await res.json() as { users?: UserCandidate[]; total?: number; message?: string };
+          if (!res.ok) throw new Error(data.message ?? "搜索用户失败，请重试");
+          if (!Array.isArray(data.users) || !Number.isSafeInteger(data.total) || data.total! < 0) throw new Error("用户列表响应不完整，请重试");
+          return data;
+        })
+        .then(data => {
           if (!cancelled) {
             setCandidates(data.users ?? []);
+            setUserTotal(data.total!);
+            setSearchError(undefined);
           }
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (!cancelled) {
             setCandidates([]);
+            setSearchError(error instanceof Error ? error.message : "搜索用户失败，请重试");
           }
         })
         .finally(() => {
@@ -136,12 +153,14 @@ export function ExperienceInviteDialog({
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [userQuery, open]);
+  }, [userQuery, userPage, userRevision, open]);
 
   function handleUserQueryChange(value: string) {
     setUserQuery(value);
+    setUserPage(1); setUserTotal(0); setSearchError(undefined);
     setCandidates([]);
     setSearching(value.trim().length >= 2);
     setSelectedUser(null);
@@ -151,12 +170,14 @@ export function ExperienceInviteDialog({
   function handleSelectUser(user: UserCandidate) {
     setSelectedUser(user);
     setUserQuery("");
+    setUserPage(1); setUserTotal(0); setSearchError(undefined);
     setCandidates([]);
     setSearching(false);
     setFormData((current) => ({ ...current, userId: user.id }));
   }
 
   function handleResetUser() {
+    setUserPage(1); setUserTotal(0); setSearchError(undefined);
     setSelectedUser(null);
     setFormData((current) => ({ ...current, userId: "" }));
   }
@@ -172,6 +193,7 @@ export function ExperienceInviteDialog({
       setFormData(emptyValues);
       setSelectedUser(null);
       setUserQuery("");
+      setUserPage(1); setUserTotal(0); setSearchError(undefined);
       setCandidates([]);
       setSearching(false);
     } finally {
@@ -185,6 +207,7 @@ export function ExperienceInviteDialog({
       setCompetitions([]);
       setLoadingCompetitions(true);
       setUserQuery("");
+      setUserPage(1); setUserTotal(0); setSearchError(undefined);
       setCandidates([]);
       setSearching(false);
       setSelectedUser(null);
@@ -230,6 +253,9 @@ export function ExperienceInviteDialog({
                 />
                 {searching ? (
                   <p className="text-xs text-muted-foreground"><LoadingStatus>搜索中...</LoadingStatus></p>
+                ) : searchError ? (
+                  <div className="text-xs text-destructive" role="alert">{searchError} <Button type="button" size="sm" variant="ghost"
+                    onClick={() => { setSearching(true); setSearchError(undefined); setUserRevision(value => value + 1); }}>重试</Button></div>
                 ) : userQuery.trim().length >= 2 && candidates.length === 0 ? (
                   <p className="text-xs text-muted-foreground">未找到匹配的学生</p>
                 ) : candidates.length > 0 ? (
@@ -252,6 +278,15 @@ export function ExperienceInviteDialog({
                         </span>
                       </button>
                     ))}
+                  </div>
+                ) : null}
+                {userQuery.trim().length >= 2 && (userTotal > 0 || userPage > 1) ? (
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <Button type="button" size="sm" variant="outline" disabled={searching || userPage === 1}
+                      onClick={() => { setCandidates([]); setSearching(true); setSearchError(undefined); setUserPage(page => page - 1); }}>上一页</Button>
+                    <span role="status">第 {userPage} 页 / 共 {userPageCount} 页 · {userTotal} 位匹配用户</span>
+                    <Button type="button" size="sm" variant="outline" disabled={searching || userPage >= userPageCount}
+                      onClick={() => { setCandidates([]); setSearching(true); setSearchError(undefined); setUserPage(page => page + 1); }}>下一页</Button>
                   </div>
                 ) : null}
               </>
