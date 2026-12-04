@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { invalidateClientSession } from "@/lib/auth/client-session";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -49,6 +50,7 @@ export function LoginForm1(props: React.ComponentProps<"div">) {
       }
 
       toast.success("登录成功");
+      invalidateClientSession();
       router.push(callbackUrl);
       router.refresh();
     } catch (error) {

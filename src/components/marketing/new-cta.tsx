@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { fetchClientSessionUser } from "@/lib/auth/client-session";
+import { usePortalSession } from "@/components/notifications/notice-popup";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
@@ -13,16 +12,8 @@ interface NewCtaProps {
 }
 
 export function NewCta({ isLoggedIn }: NewCtaProps) {
-  const [sessionLoggedIn, setSessionLoggedIn] = useState(false);
-  useEffect(() => {
-    if (isLoggedIn !== undefined) return;
-    let active = true;
-    void fetchClientSessionUser().then(user => {
-      if (active) setSessionLoggedIn(Boolean(user));
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [isLoggedIn]);
-  const resolvedLoggedIn = isLoggedIn ?? sessionLoggedIn;
+  const { user } = usePortalSession();
+  const resolvedLoggedIn = isLoggedIn ?? Boolean(user);
   return (
     <section className="relative overflow-hidden py-20 sm:py-28">
       <Glow variant="bottom" className="opacity-30 dark:opacity-50" />

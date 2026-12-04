@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { LogOut, Menu, ScrollText } from "lucide-react";
 import { signOut } from "next-auth/react";
 
-import { fetchClientSessionUser } from "@/lib/auth/client-session";
+import { usePortalSession } from "@/components/notifications/notice-popup";
 import { Logo } from "@/components/logo";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
@@ -73,36 +73,12 @@ function NavLink({
 
 export function NewNavbar({ currentUser }: NewNavbarProps) {
   const pathname = usePathname();
-  const [clientUser, setClientUser] = useState<PortalCurrentUser | null>(null);
+  const { user: clientUser } = usePortalSession();
   const [hasScrolled, setHasScrolled] = useState(false);
 
   const resolvedUser = currentUser === undefined ? clientUser : currentUser;
   const isCompact = pathname !== "/" || hasScrolled;
   const showAdminEntry = resolvedUser ? canAccessAdmin(resolvedUser.role) : false;
-
-  useEffect(() => {
-    let active = true;
-    if (currentUser !== undefined) {
-      return () => {
-        active = false;
-      };
-    }
-
-    void fetchClientSessionUser().then((sessionUser) => {
-      if (!active) return;
-      if (!sessionUser?.name || !sessionUser.role) {
-        setClientUser(null);
-        return;
-      }
-      setClientUser({ name: sessionUser.name, role: sessionUser.role });
-    }).catch((error: unknown) => {
-      if (active) console.error("[navbar] session unavailable", error);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [currentUser]);
 
   useEffect(() => {
     if (pathname !== "/") return;
