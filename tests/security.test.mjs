@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { test } from "node:test";
 import { controls, matrix, revisionFiles, sourceGraph, checkInheritance, checkAudit, checkSarif } from "../scripts/check-security.mjs";
 
@@ -212,4 +213,36 @@ test("PR security workflow has isolated credentials, immutable scanners and requ
   assert.match(workflow, /SECURITY_RESULT/);
   assert.match(workflow, /SAST_RESULT/);
   for (const [, ref] of workflow.matchAll(/uses:\s+[^\s@]+@([^\s#]+)/g)) assert.match(ref, /^[a-f0-9]{40}$/);
+});
+
+test("agent guidance opt-out preserves configured browser security headers", async t => {
+  const config = createRequire(import.meta.url)("../next.config.ts").default;
+  const previous = process.env.NODE_ENV;
+  t.after(() => { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; });
+  assert.equal(config.agentRules, false);
+  assert.equal(config.poweredByHeader, false);
+  for (const environment of ["production", "development"]) {
+    process.env.NODE_ENV = environment;
+    const rule = (await config.headers()).find(item => item.source === "/(.*)");
+    assert.ok(rule, "security headers must cover every route");
+    const headers = new Headers(rule.headers.map(({ key, value }) => [key, value]));
+    assert.equal(headers.get("x-frame-options"), "DENY");
+    assert.equal(headers.get("x-content-type-options"), "nosniff");
+    assert.equal(headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+    assert.equal(headers.get("x-permitted-cross-domain-policies"), "none");
+    assert.match(headers.get("permissions-policy"), /camera=\(\)/);
+    assert.equal(headers.get("cache-control"), null, "global config must leave business cache policies to response adapters");
+    const csp = new Map(headers.get("content-security-policy").split(";").map(directive => {
+      const [name, ...values] = directive.trim().split(/\s+/);
+      return [name, values];
+    }));
+    for (const directive of ["default-src", "base-uri", "form-action"]) assert.deepEqual(csp.get(directive), ["'self'"]);
+    for (const directive of ["object-src", "frame-src", "frame-ancestors"]) assert.deepEqual(csp.get(directive), ["'none'"]);
+    assert.equal(csp.get("script-src").includes("'unsafe-eval'"), environment !== "production");
+    if (environment === "production") {
+      const hsts = headers.get("strict-transport-security");
+      assert.ok(Number(/max-age=(\d+)/.exec(hsts)?.[1]) >= 31536000);
+      assert.match(hsts, /includeSubDomains/);
+    } else assert.equal(headers.get("strict-transport-security"), null);
+  }
 });

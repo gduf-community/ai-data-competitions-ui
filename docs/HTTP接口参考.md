@@ -54,7 +54,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 - 普通请求体用 `application/json`；表单上传用 `FormData`，不要手填 multipart 的 Content-Type/boundary。响应包裹按接口分别为 `data`、`application`、`competitions` 等，没有统一的 `{code,data}` 成功封装。
 - 浏览器不发送服务 Bearer。Web 从运行时创建 `Authorization`，不转发浏览器自带的 Authorization；仅 trusted 转发会话 Cookie 和上游 Set-Cookie。会话签名、权限、对象归属和状态转换由 API 再次校验。
 - trusted BFF 要求 Host 等于配置的 Web host；写请求要求 Origin，缺失时使用 Referer 的 origin。业务 CSRF 使用 `competition_csrf_token` Cookie 与 `x-csrf-token` 头；`fetchWithCsrf` 仅在同源写入且 Cookie 存在时补头，不负责获取缺失令牌。Auth.js 登录/退出另使用其自身 CSRF 流程。
-- `requestJSON<T>` 的 `json` 与 `body` 互斥；`expect: 'empty'` 允许无成功载荷。非 2xx 抛 `HttpRequestError`，保留 `status`/`payload` 并优先采用 `message`；不会自动重试写入。泛型是消费端声明，不是运行时响应校验。
+- `requestJSON` 的请求体类型、空载荷及错误/取消行为由[客户端](../src/lib/http-client.ts)与[编译期和运行时回归](../tests/http-client.test.ts)定义；测试类型检查已接入 `pnpm typecheck`。泛型仍是消费端声明，不是运行时响应校验。
 - `readAPI<T>` 使用 `no-store`、手动重定向和 15 秒超时；`readOptionalAPI` 只将 404 变成 null，详情页自行决定是否调用 `notFound()`。`getWebSession` 仅把 401 视为匿名，其余服务故障继续抛出。
 - BFF 保留上游状态、流式 body、下载响应头和重定向；API 同源的 Location 改写到 Web origin。SSE、multipart 和多 Set-Cookie 按传输策略转发，不能一律调用 `response.json()`。
 
