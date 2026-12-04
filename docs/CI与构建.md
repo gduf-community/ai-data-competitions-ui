@@ -50,6 +50,8 @@ API CI 响应获批准的pull_request_review或手动workflow_dispatch，核对r
 
 ## 安全继承与扫描门禁（API #162 第二阶段）
 
+2026-12-04 整合时确认实验摘要 `baseline.api` 的 40 位值是实际 Git commit，Gitleaks 将其误报为通用 API key。根 `.gitleaksignore` 仅记录原提交、报告路径、规则和行号的精确指纹；不排除目录、文件或规则，后续提交仍扫描，合成真实密钥自检继续执行。
+
 `security` 作业在完整历史的候选 PR head 上，以事件中的真实 base SHA 检查新增/受影响入口；普通构建与 CodeQL 检查 GitHub 的 PR 合并候选。无生产密钥、真实用户数据或部署权限；checkout 不保留凭据，不使用 `pull_request_target`、自托管 runner 或 PR 共享缓存。CodeQL 单独作业仅增加 `security-events:write`，本地 SARIF 门禁覆盖无上传权限的 fork。所有 Actions 固定提交；Gitleaks 固定 8.30.1 和下载 SHA256，并用临时合成 token 证明扫描器会拒绝泄露，输出始终脱敏。
 
 `scripts/check-security.mjs` 追踪 Route Handler、proxy、BFF、上传下载/导入导出及可执行脚本的源码依赖闭包；新增 Server Action 违反现有分仓边界，直接拒绝。既有入口只保留精确摘要基线，**不代表已证明全部旧代码安全**。入口或传递 helper 变化后，在 `.github/security-policy.json` 更新对应 `reviews`：当前闭包摘要、每个 HTTP method 的认证、功能/对象/字段授权、当前权限、Origin/CSRF、限流、Schema、正文/响应上界、缓存、敏感数据、审计、状态机依据，以及实际负向测试的文件和标题。不适用项须写 `not-applicable: ` 和具体理由；首次基线来自真实 base 源码，后续使用 base policy，PR 自改 baseline 不能跳过门禁。
