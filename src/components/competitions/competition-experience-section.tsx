@@ -19,7 +19,8 @@ function toPlainText(html: string) {
 export async function CompetitionExperienceSection({
   competitionId,
 }: CompetitionExperienceSectionProps) {
-  const posts = await listPublishedPostsByCompetition(competitionId, 5);
+  const posts = await listPublishedPostsByCompetition(competitionId, 5).catch(() => null);
+  if (!posts) return <p role="status">经验文章暂时无法加载，请稍后刷新。</p>;
 
   return (
     <Card className="border-border/70">
@@ -53,7 +54,7 @@ export async function CompetitionExperienceSection({
                   ) : null}
                 </div>
                 <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                  {toPlainText(post.content)}
+                  {toPlainText(post.excerpt)}
                 </p>
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <UserCircle2 className="size-3.5" />

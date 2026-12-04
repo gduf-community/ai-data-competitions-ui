@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowUpRight,
   Check,
@@ -14,7 +15,6 @@ import {
   Trash2,
 } from "lucide-react";
 
-import { HallOfFameEditDialog } from "@/components/admin/hall-of-fame-edit-dialog";
 import { AdminHallOfFameMilestoneHistory } from "@/components/admin/hall-of-fame-milestone-history";
 import {
   buildHallOfFameUpdatePayload,
@@ -30,7 +30,6 @@ import {
   type AdminHallOfFameFilters,
 } from "@/components/admin/hall-of-fame-helpers";
 import { HallOfFamePhotoRequestsTab } from "@/components/admin/hall-of-fame-photo-requests-tab";
-import { HallOfFamePromoteDialog } from "@/components/admin/hall-of-fame-promote-dialog";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +60,8 @@ import {
 } from "@/lib/hall-of-fame";
 import { isAbortError, requestJSON } from "@/lib/http-client";
 import { toast } from "@/lib/i18n/toast";
+const HallOfFameEditDialog = dynamic(() => import("@/components/admin/hall-of-fame-edit-dialog").then(module => module.HallOfFameEditDialog));
+const HallOfFamePromoteDialog = dynamic(() => import("@/components/admin/hall-of-fame-promote-dialog").then(module => module.HallOfFamePromoteDialog));
 
 const statusVariants: Record<
   HallOfFameStatus,
@@ -836,7 +837,7 @@ export default function AdminHallOfFamePage() {
           </TabsContent>
         </Tabs>
 
-        <HallOfFameEditDialog
+        {dialogOpen && <HallOfFameEditDialog
           key={`${editing?.id ?? "invite"}-${editing?.revision ?? 0}-${dialogOpen ? "open" : "closed"}`}
           open={dialogOpen}
           onOpenChange={(open) => {
@@ -853,9 +854,9 @@ export default function AdminHallOfFamePage() {
             setPromoteOpen(true);
           }}
           onPermissionRevoked={() => setCanManage(false)}
-        />
+        />}
 
-        <HallOfFamePromoteDialog
+        {promoteOpen && <HallOfFamePromoteDialog
           key={`promote-${promoting?.id ?? "none"}-${promoting?.revision ?? 0}-${promoteOpen ? "open" : "closed"}`}
           open={promoteOpen}
           onOpenChange={(open) => {
@@ -868,7 +869,7 @@ export default function AdminHallOfFamePage() {
           onPromoted={reloadEntries}
           onRefreshEntry={handleRefreshSingleEntry}
           onPermissionRevoked={() => setCanManage(false)}
-        />
+        />}
       </div>
     </div>
   );

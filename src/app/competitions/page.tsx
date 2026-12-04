@@ -15,8 +15,7 @@ import type { PublicCompetitionSummary } from "@/lib/contracts/public-portal";
 export default async function CompetitionsPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const metadata = await readAPI<{ years: Array<{ year: number; total: number }>; searchCapabilities?: { regex: boolean } }>("/api/competitions?limit=1");
-  const allowRegex = process.env.SEARCH_REGEX_ENABLED === "true" && metadata.searchCapabilities?.regex === true;
+  let allowRegex = process.env.SEARCH_REGEX_ENABLED === "true";
   const params = await searchParams;
   const urlParams = new URLSearchParams();
   for (const [key, entry] of Object.entries(params)) for (const item of Array.isArray(entry) ? entry : entry === undefined ? [] : [entry]) urlParams.append(key, item);
@@ -36,20 +35,20 @@ export default async function CompetitionsPage({ searchParams }: {
       year = Number(rawYear);
     }
   } catch (error) { return <main className="p-8" role="alert">{error instanceof SearchQueryError ? error.message : "无效搜索参数"}<Link href="/competitions">重置搜索</Link></main>; }
-  if (year === null) {
-    // Preserve the existing latest-year default using aggregates and one bounded probe.
-    year = metadata.years[0]?.year ?? null;
-  }
   const page = search.page;
   const query = new URLSearchParams({ search: "1", q: search.q, mode: search.mode, page: String(page), pageSize: String(search.pageSize) });
   if (status !== "all") query.set("status", status);
   if (year !== null) query.set("year", String(year));
+  else query.set("defaultYear", "latest");
   let result;
   try { result = await readAPI<{
     competitions: PublicCompetitionSummary[]; total: number; years: Array<{ year: number; total: number }>;
+    resolvedYear: number | null; searchCapabilities?: { regex: boolean };
   }>("/api/competitions?" + query); }
   catch (error) { if (!(error instanceof WebApiError)) throw error; return <main role="alert" className="p-8"><p>{error.publicMessage}</p><Link href={"/competitions?" + urlParams}>重试搜索</Link> · <Link href="/competitions">重置搜索</Link></main>; }
   const { competitions, total, years } = result;
+  year = result.resolvedYear;
+  allowRegex = allowRegex && result.searchCapabilities?.regex === true;
   // The API returns year buckets newest first; the filter chips read as a
   // timeline, so render them oldest first. The default selected year above
   // still comes from the latest bucket.

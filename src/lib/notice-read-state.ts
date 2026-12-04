@@ -15,9 +15,9 @@ function notifyUpdated() {
   window.dispatchEvent(new Event(NOTICE_READ_EVENT));
 }
 
-function persistReadState(noticeIds: string[]) {
+function persistReadState(noticeIds: string[], userId: string) {
   if (noticeIds.length === 0) return;
-  void requestJSON("/api/me/notices/read", { method: "POST", json: { noticeIds }, keepalive: true }).catch(() => undefined);
+  void requestJSON("/api/me/notices/read", { method: "POST", json: { noticeIds, expectedUserId: userId }, keepalive: true }).catch(() => undefined);
 }
 
 function normalizeUserId(userId?: string | null) {
@@ -69,13 +69,13 @@ export function markNoticeRead(id: string, userId?: string | null) {
 
   const readIds = getReadNoticeIds(userId);
   if (readIds.includes(id)) {
-    persistReadState([id]);
+    persistReadState([id], normalizeUserId(userId)!);
     return;
   }
   readIds.push(id);
   if (setSafeStorageItem(key, JSON.stringify(readIds))) {
     notifyUpdated();
-    persistReadState([id]);
+    persistReadState([id], normalizeUserId(userId)!);
   }
 }
 
@@ -92,12 +92,12 @@ export function markNoticesRead(ids: string[], userId?: string | null) {
     changed = true;
   }
   if (!changed) {
-    persistReadState(ids);
+    persistReadState(ids, normalizeUserId(userId)!);
     return;
   }
   if (setSafeStorageItem(key, JSON.stringify([...current]))) {
     notifyUpdated();
-    persistReadState(ids);
+    persistReadState(ids, normalizeUserId(userId)!);
   }
 }
 

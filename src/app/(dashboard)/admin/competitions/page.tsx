@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { type ColumnDef } from "@tanstack/react-table";
+import dynamic from "next/dynamic";
+import { type ColumnDef, type PaginationState } from "@tanstack/react-table";
 import { AdminDataTable } from "@/components/admin/admin-data-table";
-import { CompetitionEditor, type CompetitionFormRequest } from "@/components/admin/competition-editor";
+import type { CompetitionFormRequest } from "@/components/admin/competition-editor";
 import { CompetitionStatusBadge } from "@/components/competitions/competition-status-badge";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -12,17 +13,23 @@ import { formatRegistrationWindow } from "@/lib/competition-date";
 import { isAbortError, requestJSON } from "@/lib/http-client";
 import { useJSONResource } from "@/hooks/use-json-resource";
 import type { Competition, CompetitionCtaType, CompetitionRecognition } from "@/lib/types";
+import type { PublicCompetitionSummary } from "@/lib/contracts/public-portal";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
+const CompetitionEditor = dynamic(() => import("@/components/admin/competition-editor").then(module => module.CompetitionEditor), {
+  loading: () => <LoadingStatus>正在加载编辑表单…</LoadingStatus>,
+});
 const ctaTypeLabel: Record<CompetitionCtaType, string> = {
   internal_only: "仅校内报名", official_plus_profile: "官网 + 校内资料", official_only: "仅官网报名",
 };
-function parseCompetitions(payload: unknown): Competition[] {
-  if (!payload || typeof payload !== "object" || !("competitions" in payload) || !Array.isArray(payload.competitions)) throw new Error("比赛列表响应不完整，请重试");
-  return payload.competitions;
+function parseCompetitions(payload: unknown): { competitions: PublicCompetitionSummary[]; total: number } {
+  if (!payload || typeof payload !== "object" || !("competitions" in payload) || !Array.isArray(payload.competitions) || !("total" in payload) || typeof payload.total !== "number") throw new Error("比赛列表响应不完整，请重试");
+  return { competitions: payload.competitions, total: payload.total };
 }
 export default function AdminCompetitionsPage() {
   const { tt } = useI18nText();
-  const resource = useJSONResource("/api/admin/competitions", parseCompetitions);
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
+  const [keyword, setKeyword] = useState("");
+  const resource = useJSONResource(`/api/admin/competitions?page=${pagination.pageIndex + 1}&pageSize=${pagination.pageSize}&keyword=${encodeURIComponent(keyword)}`, parseCompetitions);
   const [editing, setEditing] = useState<Competition>();
   const [showForm, setShowForm] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
@@ -35,7 +42,7 @@ export default function AdminCompetitionsPage() {
     if (saving) return;
     cancelDetail(); setEditing(undefined); setEditorKey(key => key + 1); setShowForm(true);
   }
-  async function startEdit(item: Competition) {
+  async function startEdit(item: PublicCompetitionSummary) {
     if (saving) return;
     cancelDetail();
     setShowForm(false); setEditing(undefined);
@@ -58,7 +65,7 @@ export default function AdminCompetitionsPage() {
       toast.success(editing ? "比赛已更新" : "比赛已创建"); cancelForm(); resource.reload();
     } finally { setSaving(false); }
   }
-  async function handleDelete(item: Competition) {
+  async function handleDelete(item: PublicCompetitionSummary) {
     if (saving || !confirmI18n("确认删除比赛「" + item.title + "」吗？")) return;
     setSaving(true);
     try {
@@ -67,7 +74,7 @@ export default function AdminCompetitionsPage() {
     } catch (error) { toast.error(error instanceof Error ? error.message : "删除比赛失败"); }
     finally { setSaving(false); }
   }
-  const columns: ColumnDef<Competition>[] = [
+  const columns: ColumnDef<PublicCompetitionSummary>[] = [
     {
       accessorKey: "title",
       header: "比赛标题",
@@ -149,7 +156,9 @@ export default function AdminCompetitionsPage() {
       {saving ? <LoadingStatus>正在更新比赛…</LoadingStatus> : null}
       {detailLoading ? <div role="status"><LoadingStatus>正在加载比赛详情…</LoadingStatus> <Button variant="ghost" onClick={cancelDetail}>取消</Button></div> : null}
       {showForm ? <CompetitionEditor key={editorKey} competition={editing} submitting={saving} onSave={saveCompetition} onCancel={cancelForm} /> : null}
-      <AdminDataTable data={resource.data ?? []} columns={columns} getRowId={item => item.id}
+      <AdminDataTable data={resource.data?.competitions ?? []} columns={columns} getRowId={item => item.id}
+        pagination={pagination} rowCount={resource.data?.total ?? 0} onPaginationChange={setPagination}
+        searchValue={keyword} onSearchChange={value => { setKeyword(value); setPagination(page => ({ ...page, pageIndex: 0 })); }}
         searchPlaceholder={tt("按比赛标题、分类或院系搜索")} emptyLabel={tt("暂无比赛记录")}
         loading={resource.loading} error={resource.error} onRetry={resource.reload} />
     </div></div>

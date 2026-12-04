@@ -59,6 +59,12 @@ async function relay(request: Request) {
       ? await checkedDownloadBody(upstream.body as ReadableStream<Uint8Array> | null, target.searchParams.get("format"), request.signal) : upstream.body;
     const responseHeaders = new Headers();
     upstream.headers.forEach((value, name) => { if (!hop.has(name)) responseHeaders.set(name, value); });
+    // Fetch decodes upstream GET bodies. Only bodyless file metadata can retain
+    // the trusted representation length without risking a compressed mismatch.
+    if (request.method === "HEAD" && ["/api/uploads", "/api/portal/assets"].includes(target.pathname)) {
+      const length = upstream.headers.get("content-length");
+      if (length && /^\d+$/.test(length) && !upstream.headers.has("content-encoding")) responseHeaders.set("content-length", length);
+    }
     const forcePrivateNoStore =
       target.pathname.startsWith("/api/admin/official-awards/") ||
       target.pathname.startsWith("/api/admin/hall-of-fame/photo-requests/");

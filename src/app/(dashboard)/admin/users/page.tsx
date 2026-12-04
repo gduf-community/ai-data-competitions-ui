@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { type ColumnDef } from "@tanstack/react-table";
+import { useCallback, useEffect, useState } from "react";
+import { type ColumnDef, type PaginationState } from "@tanstack/react-table";
 
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import { PageHeader } from "@/components/shared/page-header";
@@ -121,11 +121,13 @@ export default function AdminUsersPage() {
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [formState, setFormState] = useState<EditFormState>(defaultEditFormState);
   const [keyword, setKeyword] = useState("");
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
+  const [total, setTotal] = useState(0);
 
   const roleCatalogMap = new Map(roleCatalog.map((item) => [item.role, item]));
 
-  async function fetchUsersPayload(searchKeyword: string) {
-    const params = new URLSearchParams();
+  const fetchUsersPayload = useCallback(async (searchKeyword: string, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ page: String(pagination.pageIndex + 1), pageSize: String(pagination.pageSize) });
     if (searchKeyword.trim()) {
       params.set("keyword", searchKeyword.trim());
     }
@@ -133,9 +135,11 @@ export default function AdminUsersPage() {
     const query = params.toString();
     const response = await fetch(query ? `/api/admin/users?${query}` : "/api/admin/users", {
       cache: "no-store",
+      signal,
     });
     const payload = (await response.json()) as {
       users?: AdminUserRecord[];
+      total: number;
       competitions?: CompetitionOption[];
       permissions?: PagePermissions;
       message?: string;
@@ -144,12 +148,13 @@ export default function AdminUsersPage() {
       throw new Error(payload.message ?? "加载用户数据失败");
     }
     return payload;
-  }
+  }, [pagination.pageIndex, pagination.pageSize]);
 
   async function loadUsers(searchKeyword = keyword) {
     try {
       const payload = await fetchUsersPayload(searchKeyword);
       setUsers(payload.users ?? []);
+      setTotal(payload.total);
       setCompetitions(payload.competitions ?? []);
       setPermissions(
         payload.permissions ?? {
@@ -168,15 +173,17 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const payload = await fetchUsersPayload(keyword);
+          const payload = await fetchUsersPayload(keyword, controller.signal);
           if (cancelled) {
             return;
           }
 
           setUsers(payload.users ?? []);
+          setTotal(payload.total);
           setCompetitions(payload.competitions ?? []);
           setPermissions(
             payload.permissions ?? {
@@ -201,9 +208,10 @@ export default function AdminUsersPage() {
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [keyword]);
+  }, [keyword, fetchUsersPayload]);
 
   function startEdit(user: AdminUserRecord) {
     if (!permissions.canManageRoles) {
@@ -590,6 +598,9 @@ export default function AdminUsersPage() {
         <AdminDataTable loading={loading}
           data={users}
           columns={columns}
+          pagination={pagination}
+          rowCount={total}
+          onPaginationChange={next => { setLoading(true); setPagination(next); }}
           searchPlaceholder={
             permissions.canSearchExactEmail
               ? tt("按姓名、完整邮箱、脱敏邮箱、院系、状态或权限搜索")
@@ -598,6 +609,7 @@ export default function AdminUsersPage() {
           searchValue={keyword}
           onSearchChange={(value) => {
             setLoading(true);
+            setPagination(page => ({ ...page, pageIndex: 0 }));
             setKeyword(value);
           }}
           emptyLabel={loading ? tt("用户数据加载中...") : tt("暂无用户记录")}

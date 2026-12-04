@@ -1,6 +1,6 @@
 "use client";
 import { matchSearchText, parseSearchQuery } from "@/lib/search";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Copy, ListFilter, RefreshCw } from "lucide-react";
 
@@ -25,6 +25,14 @@ import { useSituationControls, SecuritySituationControls } from "./security-situ
 import { SecuritySituationOverview } from "./security-situation-overview";
 import { EulerBridgeLoader } from "@/components/shared/euler-bridge-loader";
 
+const desktopQuery = "(min-width: 1024px)";
+function subscribeDesktop(listener: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+const getDesktop = () => window.matchMedia(desktopQuery).matches;
+
 export function SecuritySituationDashboard({
   showMapSection = true,
 }: {
@@ -37,6 +45,8 @@ export function SecuritySituationDashboard({
   const [eventKeyword, setEventKeyword] = useState("");
   const [eventRisk, setEventRisk] = useState<EventRiskFilter>("all");
   const [eventStatus, setEventStatus] = useState<EventStatusFilter>("all");
+  const desktop = useSyncExternalStore(subscribeDesktop, getDesktop, () => false);
+  const [scrollTop, setScrollTop] = useState(0);
   const controls = useSituationControls(data);
   const { fillWhitelistForm } = controls;
 
@@ -83,6 +93,12 @@ export function SecuritySituationDashboard({
       return Boolean(matchesPath || matchesIp || matchesReason || matchesRegion);
     });
   }, [events, eventSearch, eventRisk, eventStatus]);
+  const rowHeight = desktop ? 64 : 420;
+  const visibleCount = Math.ceil(380 / rowHeight) + 4;
+  const firstVisible = Math.min(Math.max(0, Math.floor(scrollTop / rowHeight) - 2), Math.max(0, filteredEvents.length - visibleCount));
+  const visibleEvents = filteredEvents.slice(firstVisible, firstVisible + visibleCount);
+  const paddingTop = firstVisible * rowHeight;
+  const paddingBottom = Math.max(0, (filteredEvents.length - firstVisible - visibleEvents.length) * rowHeight);
 
   const selectedEvent = useMemo(
     () => filteredEvents.find((item) => item.id === selectedEventId) ?? filteredEvents[0] ?? null,
@@ -269,7 +285,7 @@ export function SecuritySituationDashboard({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="rounded-xl border border-border/60">
-            <div className="hidden h-[380px] overflow-auto lg:block">
+            {desktop ? <div className="h-[380px] overflow-auto" onScroll={event => setScrollTop(event.currentTarget.scrollTop)}>
               <Table className="min-w-[1024px] table-fixed">
                 <TableHeader>
                   <TableRow>
@@ -284,9 +300,11 @@ export function SecuritySituationDashboard({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredEvents.map((item) => (
+                  {paddingTop > 0 ? <TableRow aria-hidden="true"><TableCell colSpan={8} style={{ height: paddingTop, padding: 0 }} /></TableRow> : null}
+                  {visibleEvents.map((item) => (
                     <TableRow
                       key={item.id}
+                      style={{ height: rowHeight }}
                       className={item.id === selectedEvent?.id ? "bg-muted/60" : undefined}
                       onClick={() => setSelectedEventId(item.id)}
                     >
@@ -310,6 +328,7 @@ export function SecuritySituationDashboard({
                       </TableCell>
                     </TableRow>
                   ))}
+                  {paddingBottom > 0 ? <TableRow aria-hidden="true"><TableCell colSpan={8} style={{ height: paddingBottom, padding: 0 }} /></TableRow> : null}
                   {!filteredEvents.length ? (
                     <TableRow>
                       <TableCell colSpan={8} className="h-20 text-center text-muted-foreground">
@@ -319,24 +338,25 @@ export function SecuritySituationDashboard({
                   ) : null}
                 </TableBody>
               </Table>
-            </div>
+            </div> :
 
-            <div className="grid gap-3 p-3 lg:hidden">
-              {filteredEvents.map((item) => (
+            <div className="h-[380px] overflow-auto p-3" onScroll={event => setScrollTop(event.currentTarget.scrollTop)}>
+              <div aria-hidden="true" style={{ height: paddingTop }} />
+              {visibleEvents.map((item) => (
                 <div
                   key={item.id}
                   className={[
-                    "rounded-xl border border-border/60 bg-background p-4 transition-colors",
+                    "mb-3 h-[408px] overflow-hidden rounded-xl border border-border/60 bg-background p-4 transition-colors",
                     item.id === selectedEvent?.id ? "bg-muted/40 ring-1 ring-primary/20" : "",
                   ].join(" ")}
                   onClick={() => setSelectedEventId(item.id)}
                 >
-                  <div className="flex flex-col gap-3">
+                  <div className="flex h-full flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
                         <p className="text-xs text-muted-foreground">{formatDateTime(item.createdAt)}</p>
                         <p className="font-mono text-sm">{item.maskedIp}</p>
-                        <p className="text-sm text-muted-foreground">{formatRegion(item)}</p>
+                        <p className="line-clamp-2 text-sm text-muted-foreground" title={formatRegion(item)}>{formatRegion(item)}</p>
                       </div>
                       <div className="flex flex-col items-end gap-2">
                         <Badge variant={riskVariant(item.riskLevel)}>{riskLabelMap[item.riskLevel]}</Badge>
@@ -349,25 +369,26 @@ export function SecuritySituationDashboard({
                     <div className="grid gap-2 text-sm">
                       <div>
                         <p className="text-xs text-muted-foreground">路径</p>
-                        <p className="break-all">{item.path ?? "-"}</p>
+                        <p className="truncate" title={item.path ?? undefined}>{item.path ?? "-"}</p>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">命中原因</p>
-                        <p>{getSituationReasonLabel(item.reason)}</p>
+                        <p className="line-clamp-2" title={getSituationReasonLabel(item.reason)}>{getSituationReasonLabel(item.reason)}</p>
                       </div>
                     </div>
 
-                    {renderEventActions(item, true)}
+                    <div className="mt-auto">{renderEventActions(item, true)}</div>
                   </div>
                 </div>
               ))}
+              <div aria-hidden="true" style={{ height: paddingBottom }} />
 
               {!filteredEvents.length ? (
                 <div className="flex h-32 items-center justify-center rounded-xl border border-dashed border-border/60 text-sm text-muted-foreground">
                   当前筛选条件下暂无访问事件
                 </div>
               ) : null}
-            </div>
+            </div>}
           </div>
 
           <div className="rounded-xl border border-border/60 bg-muted/30 p-4">

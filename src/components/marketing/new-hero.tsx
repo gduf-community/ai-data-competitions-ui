@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -14,7 +14,7 @@ import { CompetitionStatusBadge } from "@/components/competitions/competition-st
 import { Button } from "@/components/ui/button";
 import Glow from "@/components/ui/glow";
 import type { UserRole } from "@/lib/types";
-import { fetchClientSessionUser } from "@/lib/auth/client-session";
+import { usePortalSession } from "@/components/notifications/notice-popup";
 import type { PublicCompetitionSummary as Competition } from "@/lib/contracts/public-portal";
 import { formatRegistrationWindow } from "@/lib/competition-date";
 
@@ -42,16 +42,8 @@ const heroVars = {
 
 export function NewHero({ featuredCompetitions, currentUser }: NewHeroProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
-  const [clientUser, setClientUser] = useState<{ name: string; role: UserRole } | null>(null);
+  const { user: clientUser } = usePortalSession();
   const resolvedUser = currentUser === undefined ? clientUser : currentUser;
-  useEffect(() => {
-    if (currentUser !== undefined) return;
-    let active = true;
-    void fetchClientSessionUser().then(user => {
-      if (active) setClientUser(user ? { name: user.name, role: user.role } : null);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [currentUser]);
   const [primaryCompetition, ...rest] = featuredCompetitions;
   const secondaryCards = rest.slice(0, 2);
   const secondaryActionHref = resolvedUser ? "/me/applications" : "/notifications";
@@ -62,31 +54,48 @@ export function NewHero({ featuredCompetitions, currentUser }: NewHeroProps) {
     if (!section) return;
 
     let rafId = 0;
+    let pointer: { x: number; y: number } | null = null;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)");
+    const pauseEffects = () => {
+      const paused = document.visibilityState === "hidden" || reducedMotion.matches;
+      section.dataset.effectsPaused = String(paused);
+      if (paused) { cancelAnimationFrame(rafId); rafId = 0; }
+    };
+    pauseEffects();
     const updatePointer = (xPercent: number, yPercent: number) => {
       section.style.setProperty("--hero-mx", `${xPercent}%`);
       section.style.setProperty("--hero-my", `${yPercent}%`);
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      const rect = section.getBoundingClientRect();
-      const x = ((event.clientX - rect.left) / rect.width) * 100;
-      const y = ((event.clientY - rect.top) / rect.height) * 100;
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => updatePointer(x, y));
+      if (section.dataset.effectsPaused === "true") return;
+      pointer = { x: event.clientX, y: event.clientY };
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (!pointer) { updatePointer(50, 36); return; }
+        const rect = section.getBoundingClientRect();
+        updatePointer(((pointer.x - rect.left) / rect.width) * 100, ((pointer.y - rect.top) / rect.height) * 100);
+      });
     };
 
     const handlePointerLeave = () => {
       cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => updatePointer(50, 36));
+      pointer = null;
+      rafId = requestAnimationFrame(() => { rafId = 0; updatePointer(50, 36); });
     };
 
     section.addEventListener("pointermove", handlePointerMove);
     section.addEventListener("pointerleave", handlePointerLeave);
+    document.addEventListener("visibilitychange", pauseEffects);
+    reducedMotion.addEventListener("change", pauseEffects);
 
     return () => {
       cancelAnimationFrame(rafId);
       section.removeEventListener("pointermove", handlePointerMove);
       section.removeEventListener("pointerleave", handlePointerLeave);
+      document.removeEventListener("visibilitychange", pauseEffects);
+      reducedMotion.removeEventListener("change", pauseEffects);
     };
   }, []);
 

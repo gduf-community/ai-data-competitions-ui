@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "@/lib/i18n/toast";
 
 import { submitQuestionCommand } from "@/lib/http-client";
+import { usePortalSession } from "@/components/notifications/notice-popup";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,11 +16,13 @@ import { Textarea } from "@/components/ui/textarea";
 interface AskQuestionFormProps {
   competitionId: string;
   onSuccess?: () => void;
+  requireSession?: boolean;
 }
 
 export function AskQuestionForm({
   competitionId,
   onSuccess,
+  requireSession = false,
 }: AskQuestionFormProps) {
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -26,6 +30,7 @@ export function AskQuestionForm({
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const inFlight = useRef(false);
+  const session = usePortalSession();
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -46,6 +51,8 @@ export function AskQuestionForm({
       } finally { inFlight.current = false; }
     });
   }
+
+  if (requireSession && !session.user) return <p className="text-sm text-muted-foreground">{session.status === "loading" ? "正在确认登录状态…" : <Link href="/sign-in">登录后可参与讨论</Link>}</p>;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">

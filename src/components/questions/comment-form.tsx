@@ -6,6 +6,7 @@ import { toast } from "@/lib/i18n/toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { submitQuestionCommand } from "@/lib/http-client";
+import { usePortalSession } from "@/components/notifications/notice-popup";
 import { useRouter } from "next/navigation";
 
 interface CommentFormProps {
@@ -15,6 +16,8 @@ interface CommentFormProps {
   parentId?: string | null;
   onSuccess?: () => void;
   compact?: boolean;
+  requireSession?: boolean;
+  successHref?: string;
 }
 
 export function CommentForm({
@@ -24,11 +27,14 @@ export function CommentForm({
   parentId,
   onSuccess,
   compact,
+  requireSession = false,
+  successHref,
 }: CommentFormProps) {
   const [body, setBody] = useState("");
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const inFlight = useRef(false);
+  const session = usePortalSession();
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -45,6 +51,7 @@ export function CommentForm({
           parentId: parentId ?? null,
           body: body.trim(),
         });
+        if (successHref) router.push(successHref);
         router.refresh();
         setBody("");
         onSuccess?.();
@@ -53,6 +60,8 @@ export function CommentForm({
       } finally { inFlight.current = false; }
     });
   }
+
+  if (requireSession && !session.user) return null;
 
   return (
     <form onSubmit={handleSubmit} className="flex gap-2">
