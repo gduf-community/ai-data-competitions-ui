@@ -37,6 +37,18 @@ test("JSON writes inject same-origin CSRF, preserve request options and execute 
   assert.equal(fetchMock.mock.callCount(), 1);
 });
 
+test("JSON and raw request bodies cannot be combined", async t => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  const mixed = { method: "POST", json: { title: "input" }, body: "title=input" };
+  const rejected = { name: "TypeError", message: "json 与 body 不能同时使用" };
+
+  // @ts-expect-error A variable cannot combine a JSON body with a raw body.
+  await assert.rejects(requestJSON("/api/items", mixed), rejected);
+  // @ts-expect-error The empty response overload has the same request body constraint.
+  await assert.rejects(requestJSON("/api/items", { ...mixed, expect: "empty" }), rejected);
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
 test("notice links report only explicit clicks with CSRF and keepalive without blocking navigation", async t => {
   for (const [name, value] of Object.entries({ window: { location: { href: "https://campus.test/notifications" } }, document: { cookie: "competition_csrf_token=local-token" } })) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -64,10 +76,13 @@ test("notice links report only explicit clicks with CSRF and keepalive without b
   assert.equal(link.props.href, "/api/notices/notice-test/open");
 });
 
-test("HTTP errors preserve status/message without converting failures into empty data", async t => {
-  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json({ message: "状态已经改变", details: "conflict" }, { status: 409 }));
-  await assert.rejects(requestJSON("/api/items", { method: "PATCH" }), error => error instanceof HttpRequestError && error.status === 409 && error.message === "状态已经改变");
-  assert.equal(fetchMock.mock.callCount(), 1);
+test("HTTP errors preserve status, message and payload in both response modes", async t => {
+  const payload = { message: "状态已经改变", details: "conflict" };
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json(payload, { status: 409 }));
+  const expected = { name: "HttpRequestError", status: 409, message: payload.message, payload };
+  await assert.rejects(requestJSON("/api/items", { method: "PATCH" }), expected);
+  await assert.rejects(requestJSON("/api/items", { method: "PATCH", expect: "empty" }), expected);
+  assert.equal(fetchMock.mock.callCount(), 2);
 });
 
 test("invalid and empty JSON are explicit errors; empty responses require explicit opt-in", async t => {
@@ -77,6 +92,16 @@ test("invalid and empty JSON are explicit errors; empty responses require explic
   await assert.rejects(requestJSON("/api/items"), /无效 JSON/);
   await assert.rejects(requestJSON("/api/items"), /空响应/);
   assert.equal(await requestJSON("/api/items", { method: "DELETE", expect: "empty" }), undefined);
+});
+
+test("empty mode discards a successful non-JSON body and passes through raw request bodies", async t => {
+  const body = new URLSearchParams({ title: "input" });
+  const fetchMock = t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    assert.equal(init?.body, body);
+    return new Response("accepted", { status: 202 });
+  });
+  assert.equal(await requestJSON("/api/items", { method: "POST", body, expect: "empty" }), undefined);
+  assert.equal(fetchMock.mock.callCount(), 1);
 });
 
 test("late aborted responses are not delivered and write failures are never retried", async t => {

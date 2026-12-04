@@ -21,7 +21,9 @@ Web 对所有分支 push 和所有 PR 自动检查，也支持无发布参数的
 
 ## 质量、边界与构建
 
-`lint` = ESLint + `node scripts/check-web-boundaries.mjs`；`typecheck` = `next typegen` + `tsc --noEmit --incremental false`；`test` 执行 tests 下现有 ts/mjs 文件；`build` 为 Next standalone。前端、表单、搜索、HTTP/CSRF、BFF 与 runtime 测试的适用范围见[测试与验收](./测试与验收.md)。
+`pnpm check:docs` 纳入 lint：本地链接、文档索引可达性与包命令由[检查器](../scripts/check-docs.mjs)和[回归](../tests/web-boundaries.test.ts)验证。
+
+`lint` 包含 ESLint、Web 边界与文档检查；`typecheck` 包含路由类型、源码与 [HTTP 类型回归](../tsconfig.test.json)；`test` 执行 tests 下现有 ts/mjs 文件；`build` 为 Next standalone。适用范围见[测试与验收](./测试与验收.md)。
 
 边界脚本检查源码/SSR、别名、模块依赖和根配置/脚本，拒绝后端目录/管理依赖、SQL 查询台恢复与服务传输/凭据进入 client graph；产物再检查浏览器 JS。它不代替 API 的授权/数据库/HTTP 或浏览器验收。Node/Next 的固定版本见[环境说明](./开发环境与HTTP边界.md)。
 

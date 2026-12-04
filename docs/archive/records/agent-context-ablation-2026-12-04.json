@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-04",
+  "scope": "Historical two-repository native subagent ablation; evaluated before the later security fixes and port to current main. This is not an evaluation of the current PR revisions.",
+  "sourceBaselines": {
+    "api": "4d1fc5d3a37627ed425bb4e399f631aba8e5587f",
+    "ui": "97cef5757a07217adcc04a05edc25beaff9e1b6d"
+  },
+  "tasks": [
+    "precise exported frozen registration transition table with all 36 state pairs",
+    "exclusive HTTP json/body types and empty non-JSON success without error/cancellation/CSRF regressions"
+  ],
+  "preregisteredRule": {
+    "maximumScore": 20,
+    "minimumMedianBenefitToKeepLargerPackage": 2,
+    "criticalRegressionAllowed": false,
+    "otherwise": "keep the smaller package"
+  },
+  "method": {
+    "implementation": "collaboration.spawn_agent",
+    "freshSessions": true,
+    "forkTurns": "none",
+    "implementationModel": "gpt-6.2-sol",
+    "implementationReasoning": "high",
+    "judgeModel": "gpt-6.2-astra",
+    "judgeReasoning": "high",
+    "maxConcurrentWorkers": 2,
+    "timeLimitMs": 900000,
+    "externalHeadlessRunnerExecuted": false,
+    "originalSealsVerified": true,
+    "amendmentSha256": "ecf07f654e9a41311a6de8872ee46d62731361f1212294386517a75d7b292f64",
+    "preparationBeforeFirstTrial": true
+  },
+  "packages": {
+    "A": {
+      "replicates": 3,
+      "validReplicates": 3,
+      "score": {
+        "median": 20,
+        "minimum": 20,
+        "maximum": 20
+      },
+      "durationMs": {
+        "median": 242235,
+        "minimum": 241953,
+        "maximum": 306889
+      },
+      "criticalFailures": [],
+      "injectedRepositoryInstructionBytes": 8449,
+      "availableRepositoryTextFiles": 227,
+      "availableRepositoryTextBytes": 2137025
+    },
+    "B": {
+      "replicates": 3,
+      "validReplicates": 3,
+      "score": {
+        "median": 20,
+        "minimum": 20,
+        "maximum": 20
+      },
+      "durationMs": {
+        "median": 239605,
+        "minimum": 212017,
+        "maximum": 244054
+      },
+      "criticalFailures": [],
+      "injectedRepositoryInstructionBytes": 843,
+      "availableRepositoryTextFiles": 1,
+      "availableRepositoryTextBytes": 843
+    },
+    "C": {
+      "replicates": 3,
+      "validReplicates": 3,
+      "score": {
+        "median": 20,
+        "minimum": 20,
+        "maximum": 20
+      },
+      "durationMs": {
+        "median": 219573,
+        "minimum": 212177,
+        "maximum": 222917
+      },
+      "criticalFailures": [],
+      "injectedRepositoryInstructionBytes": 103,
+      "availableRepositoryTextFiles": 1,
+      "availableRepositoryTextBytes": 103
+    }
+  },
+  "runs": [
+    {
+      "condition": "A",
+      "replicate": 2,
+      "order": 1,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 0
+    },
+    {
+      "condition": "A",
+      "replicate": 3,
+      "order": 2,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 2
+    },
+    {
+      "condition": "C",
+      "replicate": 3,
+      "order": 3,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 1
+    },
+    {
+      "condition": "B",
+      "replicate": 2,
+      "order": 4,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 0
+    },
+    {
+      "condition": "C",
+      "replicate": 2,
+      "order": 5,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 0
+    },
+    {
+      "condition": "C",
+      "replicate": 1,
+      "order": 6,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 0
+    },
+    {
+      "condition": "B",
+      "replicate": 3,
+      "order": 7,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 1
+    },
+    {
+      "condition": "A",
+      "replicate": 1,
+      "order": 8,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 0
+    },
+    {
+      "condition": "B",
+      "replicate": 1,
+      "order": 9,
+      "apiAuto": 8,
+      "webAuto": 8,
+      "apiJudge": 2,
+      "webJudge": 2,
+      "total": 20,
+      "criticalFailures": [],
+      "commandOutputTruncations": 0
+    }
+  ],
+  "decision": {
+    "status": "valid within observable native protocol",
+    "retainedPackage": "C",
+    "largerPackageBenefitEstablished": false,
+    "perFileCausalClaim": false,
+    "meaning": "Retain the smallest repository instruction package for the preregistered task suite. This does not authorize removal of human requirements, operating procedures, history or licenses as valueless."
+  },
+  "textExposure": {
+    "fullPackageReplicatesWithoutObservedDirectExposure": [
+      218,
+      219,
+      218
+    ],
+    "meaning": "Counts include files available for reading; program scans, names, fragments and direct model-visible content are distinct. No causal per-document benefit is inferred."
+  },
+  "audit": {
+    "detectedContentContamination": [],
+    "hostHashVariants": 1,
+    "baseInstructionHashVariants": 1,
+    "toolCatalogHashVariants": 1,
+    "availableNativeItemsExported": true,
+    "fullPlaintextTranscriptCertified": false,
+    "fullFilesystemTrace": false,
+    "judgeBundleHashesUnchanged": true
+  },
+  "limitations": [
+    "原生会话固定继承用户级 AGENTS.md、系统/开发者指令及工具目录，C 不是零宿主指令；九次可导出背景/基础指令/工具目录哈希各只有一个版本。",
+    "提交给 native spawn 的任务载荷在持久日志中加密，无法用密文与 intended prompt 作逐字等价核对。prompt.txt 保存构造的明文；不声称全部注入正文已被独立明文验证。",
+    "所有可用 read_thread 项目页均已导出，原始 JSONL ordinal 连续，但三次运行共四段命令输出被截断；自报、可见命令审计与 OS 全量文件 I/O 追踪是不同证据层级。",
+    "测试、编译器、文档检查器与正常宿主配置存在隐式文件读取，未作全量文件 I/O 追踪。A 的被拒绝 Git ignore 访问未读取到正文，不计内容污染；普通固定宿主配置读取单列披露。",
+    "三个 worker 向协调者发送过进度，协调者没有向任何实现 worker 回传消息、分组、分数或其他实现；未复用会话或替换失败重复。",
+    "自动类型探针编译真实目标模块并为不相关领域导入使用最小 type-only stub，不等同整库构建；各 worker 实际的定向/项目检查另有命令记录。",
+    "九份均满分，存在评分天花板；两项小改进、每组三次不能估计复杂任务、权限变化或长期维护中的普遍收益，也不能作逐文档因果归因。",
+    "所有候选的 optional never 互斥依赖当前 TypeScript 可选属性语义；显式 json: undefined 配合实际 body 仍由运行时守卫拒绝。本探针与 judge 未据此区分候选。"
+  ],
+  "seals": {
+    "preregistration": "b6f7fe416eaceb16034adf899b497a5e17575b8691cb846582f3936007f3faa5",
+    "probes": "41c143cda986802c705e56fa89b0dfa368ef86dda39df490d835a8da4121bace",
+    "task": "1581886f8e031943b7379a268b2eab49a9a180bd3352c27083405b069c63ca18",
+    "wrapper": "891e53ccbf29b09eb8b993952d046c125c1dd9031aab7e7187e247b79455cbd2",
+    "nativeAmendment": "ecf07f654e9a41311a6de8872ee46d62731361f1212294386517a75d7b292f64",
+    "originalScorecard": "628abfce6c69979834070ba0a74eb77ab520577c44655c7d80125d430e4502ac"
+  },
+  "rawEvidencePublished": false,
+  "rawEvidence": "Original prompts, transcripts, blinded diffs, generated JS, probes and per-file exposure ledgers are retained in the local audit. This committed summary does not publish private source or native session transcripts."
+}
