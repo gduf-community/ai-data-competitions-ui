@@ -24,13 +24,13 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="space-y-2">
+      <div className="min-w-0 space-y-2">
         {eyebrow ? (
           <p className="text-xs font-semibold tracking-[0.24em] text-muted-foreground uppercase">
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
+        <h1 className="break-words text-3xl font-semibold tracking-tight md:text-4xl">
           {title}
         </h1>
         {description ? (

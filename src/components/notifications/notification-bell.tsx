@@ -54,7 +54,7 @@ export function NotificationBell() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative"
+          className="relative size-10"
           aria-label="通知"
         >
           <Bell className="size-5" />
@@ -65,7 +65,7 @@ export function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-[calc(100vw-2rem)] max-w-80 p-0">
         <div className="border-b px-4 py-3">
           <h3 className="text-sm font-semibold">通知公告</h3>
         </div>

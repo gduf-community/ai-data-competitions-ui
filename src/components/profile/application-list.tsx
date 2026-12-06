@@ -19,6 +19,7 @@ export function ApplicationList({ applications }: ApplicationListProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function handleDelete(id: string) {
+    if (!window.confirm("确定删除这条报名记录吗？删除后无法恢复。")) return;
     setDeletingId(id);
     try {
       const res = await fetchWithCsrf(`/api/me/applications/${id}`, {
@@ -45,10 +46,13 @@ export function ApplicationList({ applications }: ApplicationListProps) {
         <div key={application.id} className="relative group">
           <ApplicationStatusTimeline application={application} />
           {!application.readOnly ? (
-            <Button loading={deletingId === application.id}
+            <Button
+              loading={deletingId === application.id}
               variant="ghost"
               size="icon"
-              className="absolute top-3 right-3 size-8 opacity-0 group-hover:opacity-100 transition-opacity"
+              aria-label={`删除报名：${application.competitionTitle}`}
+              title="删除报名"
+              className="absolute top-3 right-3 size-11 opacity-100 transition-opacity md:size-8 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
               disabled={deletingId === application.id}
               onClick={() => void handleDelete(application.id)}
             >
