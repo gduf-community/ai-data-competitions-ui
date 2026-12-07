@@ -50,6 +50,8 @@ test("application form exposes mobile keyboard hints without changing validation
   assert.match(form, /submittingRef/);
   assert.match(form, /15_000/);
   assert.match(form, /提交结果未确认/);
+  assert.match(form, /removeTeamMember/);
+  assert.match(form, /teamAddButtonRef/);
   assert.ok(form.includes("[&_input]:h-11"));
   assert.ok(form.includes("md:[&_input]:h-9"));
   assert.match(form, /aria-label=\{`删除队员 \$\{index \+ 1\}`\}/);
@@ -63,11 +65,15 @@ test("application page exposes a visible return path", () => {
   assert.match(page, /min-h-11/);
 });
 
-test("my-applications actions wrap and the delete control stays visible on touch", () => {
+test("my-applications actions wrap and the delete control stays clear of the status badge", () => {
   const page = source("src/app/me/applications/[id]/page.tsx");
   assert.match(page, /flex flex-wrap items-center gap-2/);
   const list = source("src/components/profile/application-list.tsx");
-  assert.match(list, /opacity-100 .*md:opacity-0/);
+  assert.match(list, /ml-auto flex size-11/);
+  assert.match(list, /md:opacity-0/);
+  assert.match(list, /deleteButtonRefs/);
+  assert.match(list, /requestAnimationFrame/);
+  assert.match(list, /我的报名列表/);
   assert.match(list, /aria-label=\{`删除报名：/);
   assert.match(list, /window\.confirm/);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/i18n/toast";
 
@@ -17,9 +17,17 @@ interface ApplicationListProps {
 export function ApplicationList({ applications }: ApplicationListProps) {
   const router = useRouter();
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const deleteButtonRefs = useRef(new Map<string, HTMLButtonElement>());
 
   async function handleDelete(id: string) {
     if (!window.confirm("确定删除这条报名记录吗？删除后无法恢复。")) return;
+    const currentIndex = applications.findIndex((item) => item.id === id);
+    const next =
+      applications.slice(currentIndex + 1).find((item) => !item.readOnly) ??
+      applications.slice(0, currentIndex).reverse().find((item) => !item.readOnly) ??
+      applications.find((item) => item.id !== id && !item.readOnly) ??
+      null;
     setDeletingId(id);
     try {
       const res = await fetchWithCsrf(`/api/me/applications/${id}`, {
@@ -33,6 +41,10 @@ export function ApplicationList({ applications }: ApplicationListProps) {
 
       toast.success("报名记录已删除");
       router.refresh();
+      requestAnimationFrame(() => {
+        const target = next ? deleteButtonRefs.current.get(next.id) : null;
+        (target ?? listRef.current)?.focus();
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除失败");
     } finally {
@@ -41,24 +53,33 @@ export function ApplicationList({ applications }: ApplicationListProps) {
   }
 
   return (
-    <div className="space-y-4">
+    <div
+      ref={listRef}
+      tabIndex={-1}
+      aria-label="我的报名列表"
+      className="space-y-4 outline-none"
+    >
       {applications.map((application) => (
-        <div key={application.id} className="relative group">
-          <ApplicationStatusTimeline application={application} />
+        <div key={application.id} className="group space-y-1.5">
           {!application.readOnly ? (
             <Button
+              ref={(node) => {
+                if (node) deleteButtonRefs.current.set(application.id, node);
+                else deleteButtonRefs.current.delete(application.id);
+              }}
               loading={deletingId === application.id}
               variant="ghost"
               size="icon"
               aria-label={`删除报名：${application.competitionTitle}`}
               title="删除报名"
-              className="absolute top-3 right-3 size-11 opacity-100 transition-opacity md:size-8 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+              className="ml-auto flex size-11 transition-opacity md:size-8 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
               disabled={deletingId === application.id}
               onClick={() => void handleDelete(application.id)}
             >
               <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
             </Button>
           ) : null}
+          <ApplicationStatusTimeline application={application} />
         </div>
       ))}
     </div>

@@ -163,6 +163,10 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
   const { tt } = useI18nText();
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const teamAddButtonRef = useRef<HTMLButtonElement>(null);
+  const advisorAddButtonRef = useRef<HTMLButtonElement>(null);
+  const teamDeleteButtonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const advisorDeleteButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const router = useRouter();
   const isEditMode = !!registrationId;
   const draftStorageKey = isEditMode
@@ -213,6 +217,28 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
     control: form.control,
     name: "advisors",
   });
+
+  const removeTeamMember = (index: number) => {
+    const nextId =
+      teamMembersFieldArray.fields[index + 1]?.id ??
+      teamMembersFieldArray.fields[index - 1]?.id;
+    teamMembersFieldArray.remove(index);
+    requestAnimationFrame(() => {
+      const nextButton = nextId ? teamDeleteButtonRefs.current.get(nextId) : null;
+      (nextButton ?? teamAddButtonRef.current)?.focus();
+    });
+  };
+
+  const removeAdvisor = (index: number) => {
+    const nextId =
+      advisorsFieldArray.fields[index + 1]?.id ??
+      advisorsFieldArray.fields[index - 1]?.id;
+    advisorsFieldArray.remove(index);
+    requestAnimationFrame(() => {
+      const nextButton = nextId ? advisorDeleteButtonRefs.current.get(nextId) : null;
+      (nextButton ?? advisorAddButtonRef.current)?.focus();
+    });
+  };
 
   useEffect(() => {
     form.reset(defaultValues);
@@ -551,6 +577,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                       </p>
                     </div>
                     <Button
+                      ref={teamAddButtonRef}
                       type="button"
                       variant="outline"
                       size="sm"
@@ -574,11 +601,15 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-medium">队员 {index + 1}</p>
                         <Button
+                          ref={(node) => {
+                            if (node) teamDeleteButtonRefs.current.set(member.id, node);
+                            else teamDeleteButtonRefs.current.delete(member.id);
+                          }}
                           type="button"
                           variant="ghost"
                           size="sm"
                           aria-label={`删除队员 ${index + 1}`}
-                          onClick={() => teamMembersFieldArray.remove(index)}
+                          onClick={() => removeTeamMember(index)}
                         >
                           <Trash2 className="mr-1 size-4" />
                           删除
@@ -702,6 +733,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                   </p>
                 </div>
                 <Button
+                  ref={advisorAddButtonRef}
                   type="button"
                   variant="outline"
                   size="sm"
@@ -733,11 +765,15 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium">{`指导老师 ${advisorIndex + 1}`}</p>
                     <Button
+                      ref={(node) => {
+                        if (node) advisorDeleteButtonRefs.current.set(advisorItem.id, node);
+                        else advisorDeleteButtonRefs.current.delete(advisorItem.id);
+                      }}
                       type="button"
                       variant="ghost"
                       size="sm"
                       aria-label={`删除指导老师 ${advisorIndex + 1}`}
-                      onClick={() => advisorsFieldArray.remove(advisorIndex)}
+                      onClick={() => removeAdvisor(advisorIndex)}
                     >
                       <Trash2 className="mr-1 size-4" />
                       删除
