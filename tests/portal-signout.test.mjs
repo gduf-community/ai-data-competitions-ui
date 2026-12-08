@@ -51,5 +51,6 @@ test("portal logout does not navigate when sign-out rejects and supports retry",
 });
 
 test("desktop and mobile portal logout controls share the tested handler", () => {
-  assert.equal((source.match(/onClick=\{\(\) => void handleSignOut\(\)\}/g) || []).length, 2);
+  assert.equal((source.match(/void handleSignOut\(\)/g) || []).length, 2);
+  assert.match(source, /setMobileMenuOpen\(false\)/);
 });

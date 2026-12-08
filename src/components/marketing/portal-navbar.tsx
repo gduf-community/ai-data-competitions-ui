@@ -15,7 +15,7 @@ export function PortalNavbar({ currentUser }: PortalNavbarProps) {
   return (
     <>
       <NewNavbar currentUser={currentUser} />
-      <div aria-hidden="true" className="h-24" />
+      <div aria-hidden="true" className="safe-nav-spacer" />
     </>
   );
 }

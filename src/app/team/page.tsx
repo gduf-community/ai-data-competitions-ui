@@ -113,7 +113,7 @@ export default async function TeamPage() {
   return (
     <div className="relative min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#f3f8fd_42%,#edf4fb_100%)]">
       <NewNavbar />
-      <main className="pt-24">
+      <main className="safe-nav-pt">
         <Section className="pb-16 pt-6 sm:pt-10">
           <div className="mx-auto max-w-4xl space-y-10">
             <div className="space-y-3 text-center">

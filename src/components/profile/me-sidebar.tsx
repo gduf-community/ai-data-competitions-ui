@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { User, FileSpreadsheet, Trophy, Award, BookOpen } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -20,18 +21,38 @@ interface MeSidebarProps {
 
 export function MeSidebar({ variant = "sidebar" }: MeSidebarProps) {
   const pathname = usePathname();
+  const tabNavRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const nav = tabNavRef.current;
+    if (!nav) return;
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active) return;
+    const navRect = nav.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    if (activeRect.left < navRect.left) {
+      nav.scrollLeft -= navRect.left - activeRect.left + 8;
+    } else if (activeRect.right > navRect.right) {
+      nav.scrollLeft += activeRect.right - navRect.right + 8;
+    }
+  }, [pathname]);
 
   if (variant === "tabs") {
     return (
-      <nav className="flex gap-1 rounded-lg bg-muted p-1">
+      <nav
+        ref={tabNavRef}
+        aria-label="个人中心导航"
+        className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1"
+      >
         {menuItems.map((item) => {
           const isActive = pathname.startsWith(item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-medium transition-colors",
+                "flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium transition-colors",
                 isActive
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -54,6 +75,7 @@ export function MeSidebar({ variant = "sidebar" }: MeSidebarProps) {
           <Link
             key={item.href}
             href={item.href}
+            aria-current={isActive ? "page" : undefined}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
               isActive

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { type ColumnDef, type PaginationState } from "@tanstack/react-table";
+import { type PaginationState } from "@tanstack/react-table";
+import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import type { CompetitionFormRequest } from "@/components/admin/competition-editor";
 import { CompetitionStatusBadge } from "@/components/competitions/competition-status-badge";
