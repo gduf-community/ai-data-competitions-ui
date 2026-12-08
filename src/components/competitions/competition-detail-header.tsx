@@ -131,6 +131,12 @@ export function CompetitionDetailHeader({
                 问答讨论
               </Link>
             </Button>
+            <a
+              href={`/read/competitions/${encodeURIComponent(competition.id)}`}
+              className="self-center text-sm text-muted-foreground underline underline-offset-4"
+            >
+              简洁阅读
+            </a>
           </div>
         </div>
         <Card className="border-border/70 bg-background/85">

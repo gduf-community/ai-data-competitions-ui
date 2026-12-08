@@ -39,6 +39,7 @@ const HOF_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolean }> = [
   { path: /^\/api\/notices\/published$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/portal\/assets$/, methods: ["GET", "HEAD"], public: true },
+  { path: /^\/api\/portal\/competitions\/[A-Za-z0-9_-]+\/attachments\/[A-Za-z0-9_-]+$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/uploads$/, methods: ["GET", "HEAD", "POST"], public: true },
   { path: /^\/api\/competitions\/[A-Za-z0-9_-]+\/official-link$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/notices\/[A-Za-z0-9_-]+\/open$/, methods: ["GET", "HEAD"], public: true },

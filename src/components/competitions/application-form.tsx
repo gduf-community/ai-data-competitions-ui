@@ -15,6 +15,7 @@ import { toast } from "@/lib/i18n/toast";
 import { HttpRequestError, isAbortError, requestJSON } from "@/lib/http-client";
 import {
   getSafeStorageItem,
+  isSafeStorageAvailable,
   removeSafeStorageItem,
   setSafeStorageItem,
 } from "@/lib/safe-storage";
@@ -248,7 +249,14 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
     try {
       form.reset(draftValues(JSON.parse(raw) as SafeApplicationDraft, isTeamMode, competition.subTracks), { keepDefaultValues: true });
       toast.success("已恢复本地草稿");
-    } catch { removeSafeStorageItem(draftStorageKey); }
+    } catch {
+      const removed = removeSafeStorageItem(draftStorageKey);
+      toast.error(
+        removed
+          ? "草稿数据异常，已清除"
+          : "草稿数据异常，无法确认是否清除",
+      );
+    }
   }, [draftStorageKey, defaultValues, form, isEditMode, isTeamMode, competition.subTracks]);
 
   const saveDraft = () => {
@@ -276,7 +284,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
       JSON.stringify(draft),
     );
     if (!ok) {
-      toast.error("当前浏览器不支持本地草稿暂存");
+      toast.error("当前浏览器不支持本地草稿暂存，本次不会保存到本机");
       return;
     }
     toast.success("草稿已暂存");
@@ -292,8 +300,12 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
 
   const restoreDraft = () => {
     const raw = getSafeStorageItem(draftStorageKey);
-    if (!raw) {
-      toast.error("没有可恢复的本地草稿");
+    if (raw === null) {
+      toast.error(
+        isSafeStorageAvailable()
+          ? "没有可恢复的本地草稿"
+          : "当前浏览器无法读取本地存储，不能恢复草稿",
+      );
       return;
     }
 

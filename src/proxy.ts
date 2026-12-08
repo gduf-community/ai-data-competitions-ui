@@ -16,6 +16,8 @@ export async function proxy(request: NextRequest) {
     try {
       const gate = await fetch(new URL("/api/web/access?path=" + encodeURIComponent(path), config.api), {headers: forwardedHeaders(request.headers, config), cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000)});
       if (gate.status === 403) { const denied = NextResponse.redirect(new URL("/errors/forbidden?mode=regional-policy", request.url)); denied.headers.set("Cache-Control", privateNoStoreHeaders()["Cache-Control"]); return denied; }
+      // Read pages have the same access-policy boundary as standard public
+      // pages: an unavailable gate fails closed instead of being bypassed.
       if (!gate.ok) return new NextResponse("服务暂不可用，请稍后重试。",{status:503, headers:privateNoStoreHeaders()});
     } catch { return new NextResponse("服务暂不可用，请稍后重试。",{status:503, headers:privateNoStoreHeaders()}); }
   }
@@ -25,4 +27,4 @@ export async function proxy(request: NextRequest) {
   if (config.business && !path.startsWith("/api/") && !request.cookies.has(CSRF_COOKIE_NAME)) response.cookies.set(CSRF_COOKIE_NAME, randomBytes(32).toString("base64url"), {httpOnly: false, secure: config.web.protocol === "https:", sameSite: "strict", path: "/"});
   return response;
 }
-export const config = {matcher: ["/((?!_next/static|_next/image|favicon.ico|api/uploads/?$|.*\\.[^/]+$).*)"]};
+export const config = {matcher: ["/((?!_next/static|_next/image|favicon.ico|api/uploads/?$|(?!read/).*\\.[^/]+$).*)"]};

@@ -614,6 +614,13 @@ export const publicHallOfFameDetailSchema = z.object({
 });
 export type PublicHallOfFameEntry = z.infer<typeof publicHallOfFameDetailSchema>;
 
+export const publicProfileExperienceSchema = publicExperiencePostSchema
+  .omit({ content: true })
+  .extend({
+    content: z.string().optional(),
+    excerpt: z.string().optional(),
+  });
+
 export const publicProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -622,7 +629,7 @@ export const publicProfileSchema = z.object({
   major: z.string().nullable().optional(),
   image: z.string().nullable(),
   hallOfFame: publicHallOfFameDetailSchema,
-  experiencePosts: z.array(publicExperiencePostSchema.omit({ content: true }).extend({ excerpt: z.string() })),
+  experiencePosts: z.array(publicProfileExperienceSchema),
 });
 export type PublicProfile = z.infer<typeof publicProfileSchema>;
 
