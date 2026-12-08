@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
@@ -52,20 +53,34 @@ function NavLink({
   href,
   label,
   className,
+  active = false,
+  onClick,
 }: {
   href: string;
   label: string;
   className: string;
+  active?: boolean;
+  onClick?: () => void;
 }) {
   if (href.includes("#")) {
     return (
-      <a href={href} className={className}>
+      <a
+        href={href}
+        className={className}
+        aria-current={active ? "page" : undefined}
+        onClick={onClick}
+      >
         {label}
       </a>
     );
   }
   return (
-    <Link href={href} className={className}>
+    <Link
+      href={href}
+      className={className}
+      aria-current={active ? "page" : undefined}
+      onClick={onClick}
+    >
       {label}
     </Link>
   );
@@ -75,6 +90,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
   const pathname = usePathname();
   const { user: clientUser } = usePortalSession();
   const [hasScrolled, setHasScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const resolvedUser = currentUser === undefined ? clientUser : currentUser;
   const isCompact = pathname !== "/" || hasScrolled;
@@ -93,6 +109,13 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
     };
   }, [pathname]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const closeOnHistoryNavigation = () => setMobileMenuOpen(false);
+    window.addEventListener("popstate", closeOnHistoryNavigation);
+    return () => window.removeEventListener("popstate", closeOnHistoryNavigation);
+  }, [mobileMenuOpen]);
+
   async function handleSignOut() {
     // Auth.js may return the private API origin through the BFF.
     // Finish cookie invalidation before navigating within the current Web origin.
@@ -104,7 +127,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
     <header
       className={cn(
         "fixed left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-[1400px] -translate-x-1/2 transition-all duration-300 md:w-[calc(100%-3rem)]",
-        isCompact ? "top-3" : "top-5",
+        isCompact ? "safe-nav-top" : "safe-nav-top-loose",
       )}
     >
       <nav
@@ -124,7 +147,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
           )}
         >
           <Logo size={32} className={cn("transition-all", isCompact ? "size-7" : "size-8")} />
-          <span className={cn("hidden font-semibold sm:inline", isCompact ? "text-xs" : "text-sm")}>
+          <span className={cn("hidden font-semibold lg:inline", isCompact ? "text-xs" : "text-sm")}>
             学院竞赛中心
           </span>
         </Link>
@@ -136,21 +159,25 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
               href={link.href}
               label={link.label}
               className={cn(
-                "rounded-full font-medium transition-colors",
+                "whitespace-nowrap rounded-full font-medium transition-colors",
                 isCompact
                   ? "text-muted-foreground hover:bg-accent hover:text-foreground"
                   : "text-slate-700 hover:bg-white/55 hover:text-slate-900",
                 isCompact ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm",
               )}
+              active={
+                pathname === link.href || pathname.startsWith(`${link.href}/`)
+              }
             />
           ))}
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 md:gap-2">
           <NotificationBell />
-          {resolvedUser ? (
-            <>
-              <div
+          <div className="hidden items-center gap-1.5 md:flex md:gap-2">
+            {resolvedUser ? (
+              <>
+                <div
                 className={cn(
                   "hidden items-center gap-2 rounded-full lg:flex",
                   isCompact
@@ -190,6 +217,8 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label="退出登录"
+                title="退出登录"
                 className={cn("rounded-full text-muted-foreground", isCompact ? "text-[11px]" : "text-xs")}
                 onClick={() => void handleSignOut()}
               >
@@ -215,16 +244,26 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
               </Button>
             </>
           )}
+          </div>
         </div>
 
-        <Sheet>
+        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-8 rounded-full md:hidden">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="打开导航菜单"
+              className="size-10 rounded-full md:hidden"
+            >
               <Menu className="size-4" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-[300px]">
+          <SheetContent
+            side="right"
+            className="w-[300px] overflow-y-auto overscroll-contain px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+          >
             <SheetTitle>学院竞赛中心</SheetTitle>
+            <SheetDescription className="sr-only">站点导航菜单</SheetDescription>
             <div className="mt-8 flex flex-col gap-4">
               {navLinks.map((link) => (
                 <NavLink
@@ -232,31 +271,61 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                   href={link.href}
                   label={link.label}
                   className="text-base font-medium text-foreground"
+                  active={
+                    pathname === link.href || pathname.startsWith(`${link.href}/`)
+                  }
+                  onClick={() => setMobileMenuOpen(false)}
                 />
               ))}
               <Link
                 href={resolvedUser ? "/me" : "/sign-in"}
                 className="text-base font-medium text-foreground"
+                aria-current={
+                  pathname === "/me" || pathname.startsWith("/me/")
+                    ? "page"
+                    : undefined
+                }
+                onClick={() => setMobileMenuOpen(false)}
               >
                 {resolvedUser ? "个人中心" : "登录"}
               </Link>
               {showAdminEntry && (
-                <Link href="/admin" className="text-base font-medium text-foreground">
+                <Link
+                  href="/admin"
+                  className="text-base font-medium text-foreground"
+                  aria-current={
+                    pathname === "/admin" || pathname.startsWith("/admin/")
+                      ? "page"
+                      : undefined
+                  }
+                  onClick={() => setMobileMenuOpen(false)}
+                >
                   管理台
                 </Link>
               )}
               <div className="mt-4 flex flex-col gap-3">
                 {resolvedUser ? (
-                  <Button variant="outline" className="w-full" onClick={() => void handleSignOut()}>
+                  <Button
+                    variant="outline"
+                    className="min-h-11 w-full"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      void handleSignOut();
+                    }}
+                  >
                     退出登录
                   </Button>
                 ) : (
                   <>
-                    <Button variant="outline" asChild className="w-full">
-                      <Link href="/sign-in">登录</Link>
+                    <Button variant="outline" asChild className="min-h-11 w-full">
+                      <Link href="/sign-in" onClick={() => setMobileMenuOpen(false)}>
+                        登录
+                      </Link>
                     </Button>
-                    <Button asChild className="w-full">
-                      <Link href="/competitions">查看全部比赛</Link>
+                    <Button asChild className="min-h-11 w-full">
+                      <Link href="/competitions" onClick={() => setMobileMenuOpen(false)}>
+                        查看全部比赛
+                      </Link>
                     </Button>
                   </>
                 )}

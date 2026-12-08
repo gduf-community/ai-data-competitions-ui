@@ -10,7 +10,7 @@ interface ClubsHeroProps {
 
 export function ClubsHero({ totalClubs }: ClubsHeroProps) {
   return (
-    <section className="relative overflow-hidden pt-28 pb-14 sm:pt-34 sm:pb-18">
+    <section className="safe-nav-hero relative overflow-hidden pb-14 sm:pb-18">
       <Glow variant="top" className="opacity-35 dark:opacity-60" />
       <div className="relative mx-auto max-w-[1400px] px-4 md:px-6">
         <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">

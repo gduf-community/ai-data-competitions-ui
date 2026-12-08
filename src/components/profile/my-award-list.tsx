@@ -454,7 +454,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       )}
 
       <Dialog open={showUpload} onOpenChange={setShowUpload}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent scrollable className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>上传奖状</DialogTitle>
           </DialogHeader>
@@ -610,7 +610,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
           }
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent scrollable className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>管理奖状</DialogTitle>
           </DialogHeader>

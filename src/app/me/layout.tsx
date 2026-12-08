@@ -26,7 +26,7 @@ export default async function MeLayout({
       <NewNavbar
         currentUser={{ name: sessionUser.name, role: sessionUser.role }}
       />
-      <div className="mx-auto max-w-7xl px-4 pb-10 pt-28 md:px-6 md:pt-32">
+      <div className="safe-nav-pt-lg mx-auto max-w-7xl px-4 pb-10 md:px-6">
         <div className="flex flex-col gap-6 md:flex-row">
           <aside className="hidden w-60 shrink-0 md:block">
             <MeSidebar />

@@ -86,7 +86,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" asChild>
           <Link href="/me/applications">
             <ArrowLeft className="mr-1 size-4" />
@@ -104,12 +104,12 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
         {canCancel ? (
           <ApplicationCancelButton applicationId={id} label={cancelLabel} />
         ) : null}
-        <PageHeader
-          eyebrow="报名详情"
-          title={application.competitionTitle}
-          description={`${application.submittedAt} · ${modeLabel}`}
-        />
       </div>
+      <PageHeader
+        eyebrow="报名详情"
+        title={application.competitionTitle}
+        description={`${application.submittedAt} · ${modeLabel}`}
+      />
 
       {application.readOnly ? (
         <Card className="border-border/70 bg-muted/30">

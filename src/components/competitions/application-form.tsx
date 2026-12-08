@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -12,7 +12,7 @@ import { applicationFieldsSchema, applicationTeamMemberSchema, MAX_APPLICATION_A
 import type { Competition } from "@/lib/types";
 import { useI18nText } from "@/lib/i18n/client";
 import { toast } from "@/lib/i18n/toast";
-import { requestJSON } from "@/lib/http-client";
+import { HttpRequestError, isAbortError, requestJSON } from "@/lib/http-client";
 import {
   getSafeStorageItem,
   removeSafeStorageItem,
@@ -162,6 +162,11 @@ function createEmptyTeamMember(): TeamMemberValues {
 export function ApplicationForm({ competition, registrationId, initialData }: ApplicationFormProps) {
   const { tt } = useI18nText();
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const teamAddButtonRef = useRef<HTMLButtonElement>(null);
+  const advisorAddButtonRef = useRef<HTMLButtonElement>(null);
+  const teamDeleteButtonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const advisorDeleteButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const router = useRouter();
   const isEditMode = !!registrationId;
   const draftStorageKey = isEditMode
@@ -212,6 +217,28 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
     control: form.control,
     name: "advisors",
   });
+
+  const removeTeamMember = (index: number) => {
+    const nextId =
+      teamMembersFieldArray.fields[index + 1]?.id ??
+      teamMembersFieldArray.fields[index - 1]?.id;
+    teamMembersFieldArray.remove(index);
+    requestAnimationFrame(() => {
+      const nextButton = nextId ? teamDeleteButtonRefs.current.get(nextId) : null;
+      (nextButton ?? teamAddButtonRef.current)?.focus();
+    });
+  };
+
+  const removeAdvisor = (index: number) => {
+    const nextId =
+      advisorsFieldArray.fields[index + 1]?.id ??
+      advisorsFieldArray.fields[index - 1]?.id;
+    advisorsFieldArray.remove(index);
+    requestAnimationFrame(() => {
+      const nextButton = nextId ? advisorDeleteButtonRefs.current.get(nextId) : null;
+      (nextButton ?? advisorAddButtonRef.current)?.focus();
+    });
+  };
 
   useEffect(() => {
     form.reset(defaultValues);
@@ -287,6 +314,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
   }, [competition.subTracks, form]);
 
   const onSubmit = async (values: ApplicationValues) => {
+    if (submittingRef.current) return;
     if (isTeamMode && values.teamMembers.length > maxAdditionalMembers) {
       form.setError("teamMembers", {
         message: `队伍总人数不能超过 ${maxTeamSize} 人`,
@@ -308,10 +336,14 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
         : "/api/applications";
     const method = shouldCreateNewRegistration ? "POST" : isEditMode ? "PUT" : "POST";
 
+    submittingRef.current = true;
     setSubmitting(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
     try {
       const payload = await requestJSON<{ application?: { id: string } }>(url, {
         method,
+        signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
         },
@@ -347,7 +379,9 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
           description: `报名编号：${payload.application?.id ?? "已创建"}`,
         });
       }
-      removeSafeStorageItem(draftStorageKey);
+      if (removeSafeStorageItem(draftStorageKey) === false) {
+        toast.error("报名已提交，但本地草稿未能删除，请手动清除");
+      }
       if (isEditMode) {
         router.push(`/me/applications/${payload.application?.id ?? registrationId}`);
         router.refresh();
@@ -355,9 +389,21 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
       }
       form.reset(defaultValues);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "操作失败";
+      const unconfirmed =
+        isAbortError(error) ||
+        (error instanceof HttpRequestError && error.status >= 500) ||
+        error instanceof TypeError;
+      const message = unconfirmed
+        ? "提交结果未确认，请先到“我的报名”核对后再重试"
+        : error instanceof HttpRequestError && error.status === 401
+          ? "登录状态已失效，请重新登录后重试"
+          : error instanceof Error
+            ? error.message
+            : "操作失败";
       toast.error(message);
     } finally {
+      window.clearTimeout(timeoutId);
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -369,7 +415,15 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
       </CardHeader>
       <CardContent>
         <Form {...form}>
-          <form className="space-y-6" onSubmit={form.handleSubmit(onSubmit)}>
+          <form
+            className="space-y-6 [&_button]:min-h-11 [&_input]:h-11 md:[&_button]:min-h-0 md:[&_input]:h-9"
+            onSubmit={
+              // The ref guard is read only inside the async event handler; the
+              // compiler rule cannot prove that when the handler is passed here.
+              // eslint-disable-next-line react-hooks/refs
+              form.handleSubmit(onSubmit)
+            }
+          >
             <div className="grid gap-4 md:grid-cols-2">
               <FormField
                 control={form.control}
@@ -378,7 +432,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                   <FormItem>
                     <RequiredFormLabel>队长姓名</RequiredFormLabel>
                     <FormControl>
-                      <Input placeholder={tt("请输入队长姓名")} {...field} />
+                      <Input placeholder={tt("请输入队长姓名")} autoComplete="name" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -391,7 +445,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                   <FormItem>
                     <RequiredFormLabel>队长学号</RequiredFormLabel>
                     <FormControl>
-                      <Input placeholder="2023123456" {...field} />
+                      <Input placeholder="202312345" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -443,7 +497,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                   <FormItem>
                     <RequiredFormLabel>手机号</RequiredFormLabel>
                     <FormControl>
-                      <Input placeholder="13800000000" {...field} />
+                      <Input placeholder="13800000000" type="tel" inputMode="tel" autoComplete="tel" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -456,7 +510,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                   <FormItem className="md:col-span-2">
                     <RequiredFormLabel>邮箱</RequiredFormLabel>
                     <FormControl>
-                      <Input placeholder="name@stu.example.edu" {...field} />
+                      <Input placeholder="name@stu.example.edu" inputMode="email" autoComplete="email" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -505,7 +559,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                     <FormItem>
                       <RequiredFormLabel>团队名称</RequiredFormLabel>
                       <FormControl>
-                        <Input placeholder={tt("请输入团队名称")} {...field} />
+                        <Input placeholder={tt("请输入团队名称")} autoComplete="organization" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -523,6 +577,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                       </p>
                     </div>
                     <Button
+                      ref={teamAddButtonRef}
                       type="button"
                       variant="outline"
                       size="sm"
@@ -546,10 +601,15 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-medium">队员 {index + 1}</p>
                         <Button
+                          ref={(node) => {
+                            if (node) teamDeleteButtonRefs.current.set(member.id, node);
+                            else teamDeleteButtonRefs.current.delete(member.id);
+                          }}
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => teamMembersFieldArray.remove(index)}
+                          aria-label={`删除队员 ${index + 1}`}
+                          onClick={() => removeTeamMember(index)}
                         >
                           <Trash2 className="mr-1 size-4" />
                           删除
@@ -563,7 +623,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                             <FormItem>
                               <RequiredFormLabel>姓名</RequiredFormLabel>
                               <FormControl>
-                                <Input placeholder="队员姓名" {...field} />
+                                <Input placeholder="队员姓名" autoComplete="off" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -628,7 +688,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                             <FormItem>
                               <RequiredFormLabel>手机号</RequiredFormLabel>
                               <FormControl>
-                                <Input placeholder="队员手机号" {...field} />
+                                <Input placeholder="队员手机号" type="tel" inputMode="tel" autoComplete="off" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -641,7 +701,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                             <FormItem className="md:col-span-2">
                               <RequiredFormLabel>邮箱</RequiredFormLabel>
                               <FormControl>
-                                <Input placeholder="队员邮箱" {...field} />
+                                <Input placeholder="队员邮箱" inputMode="email" autoComplete="off" {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -651,7 +711,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                     </div>
                   ))}
                   {form.formState.errors.teamMembers?.message ? (
-                    <p className="text-sm text-destructive">
+                    <p className="text-sm text-destructive" role="alert">
                       {form.formState.errors.teamMembers.message as string}
                     </p>
                   ) : null}
@@ -673,6 +733,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                   </p>
                 </div>
                 <Button
+                  ref={advisorAddButtonRef}
                   type="button"
                   variant="outline"
                   size="sm"
@@ -693,15 +754,26 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                 </Button>
               </div>
 
+              {form.formState.errors.advisors?.message ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {form.formState.errors.advisors.message as string}
+                </p>
+              ) : null}
+
               {advisorsFieldArray.fields.map((advisorItem, advisorIndex) => (
                 <div key={advisorItem.id} className="space-y-3 rounded-lg border border-border/50 p-3">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium">{`指导老师 ${advisorIndex + 1}`}</p>
                     <Button
+                      ref={(node) => {
+                        if (node) advisorDeleteButtonRefs.current.set(advisorItem.id, node);
+                        else advisorDeleteButtonRefs.current.delete(advisorItem.id);
+                      }}
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => advisorsFieldArray.remove(advisorIndex)}
+                      aria-label={`删除指导老师 ${advisorIndex + 1}`}
+                      onClick={() => removeAdvisor(advisorIndex)}
                     >
                       <Trash2 className="mr-1 size-4" />
                       删除
@@ -715,7 +787,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                         <FormItem>
                           <RequiredFormLabel>指导老师姓名</RequiredFormLabel>
                           <FormControl>
-                            <Input placeholder="请输入指导老师姓名" {...field} />
+                            <Input placeholder="请输入指导老师姓名" autoComplete="off" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -754,7 +826,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                         <FormItem>
                           <RequiredFormLabel>手机号</RequiredFormLabel>
                           <FormControl>
-                            <Input placeholder="请输入指导老师手机号" {...field} />
+                            <Input placeholder="请输入指导老师手机号" type="tel" inputMode="tel" autoComplete="off" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -767,7 +839,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                         <FormItem className="md:col-span-2">
                           <RequiredFormLabel>邮箱</RequiredFormLabel>
                           <FormControl>
-                            <Input placeholder="teacher@example.edu" {...field} />
+                            <Input placeholder="teacher@example.edu" inputMode="email" autoComplete="off" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
