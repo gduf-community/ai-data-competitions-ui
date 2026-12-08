@@ -5,16 +5,19 @@ import { buildPageWindow } from "@/lib/page-window";
 import { matchSearchText, parseSearchQuery } from "@/lib/search";
 import {
   flexRender,
+  type SortingState,
+  type PaginationState,
+  type OnChangeFn,
+  type RowData,
+} from "@tanstack/react-table";
+import {
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
-  useReactTable,
-  type ColumnDef,
-  type SortingState,
-  type PaginationState,
-  type OnChangeFn,
-} from "@tanstack/react-table";
+  useLegacyTable as useReactTable,
+  type LegacyColumnDef as ColumnDef,
+} from "@tanstack/react-table/legacy";
 
 import { Button } from "@/components/ui/button";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
@@ -28,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type AdminDataTableProps<TData> = {
+type AdminDataTableProps<TData extends RowData> = {
   data: TData[];
   columns: ColumnDef<TData>[];
   searchPlaceholder: string;
@@ -57,7 +60,7 @@ type AdminDataTableProps<TData> = {
 } & ({ pagination?: never; rowCount?: never; onPaginationChange?: never }
   | { pagination: PaginationState; rowCount: number; onPaginationChange: OnChangeFn<PaginationState> });
 
-export function AdminDataTable<TData>({
+export function AdminDataTable<TData extends RowData>({
   data,
   columns,
   searchPlaceholder,
@@ -92,7 +95,6 @@ export function AdminDataTable<TData>({
   catch (error) { searchError = error instanceof Error ? error.message : "无效搜索内容"; }
 
   // TanStack Table 当前返回的对象包含不适合 memoize 的内部函数，这里显式保留现状。
-  // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data,
     columns,
@@ -103,6 +105,7 @@ export function AdminDataTable<TData>({
     },
     initialState: {
       pagination: {
+        pageIndex: 0,
         pageSize,
       },
     },

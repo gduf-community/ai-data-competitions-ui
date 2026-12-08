@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Ban, ChevronDown, ChevronRight, PencilLine, Users } from "lucide-react";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import { Badge } from "@/components/ui/badge";

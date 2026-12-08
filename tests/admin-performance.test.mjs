@@ -6,10 +6,32 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import vm from "node:vm";
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { useLegacyTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel, getPaginationRowModel } from "@tanstack/react-table/legacy";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 const turn = () => new Promise(resolve => setImmediate(resolve));
+
+test("installed table compatibility API preserves local filtering and paging and server-owned pages", () => {
+  let snapshot;
+  function Table({ manual }) {
+    const table = useLegacyTable({
+      data: manual ? [{ name: "Zulu" }, { name: "Alpha" }] : [{ name: "Bravo" }, { name: "Alpha" }, { name: "Almond" }, { name: "Zulu" }],
+      columns: [{ accessorKey: "name", header: "Name" }],
+      state: { sorting: [{ id: "name", desc: false }], globalFilter: "Al", pagination: { pageIndex: 1, pageSize: 1 } },
+      ...(manual ? { manualPagination: true, manualFiltering: true, manualSorting: true, rowCount: 50 } : {}),
+      getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(),
+      getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(),
+    });
+    snapshot = { rows: table.getRowModel().rows.map(row => row.original.name), total: table.getFilteredRowModel().rows.length, pages: table.getPageCount() };
+    return null;
+  }
+  renderToStaticMarkup(React.createElement(Table, { manual: false }));
+  assert.deepEqual(snapshot, { rows: ["Alpha"], total: 2, pages: 2 });
+  renderToStaticMarkup(React.createElement(Table, { manual: true }));
+  assert.deepEqual(snapshot, { rows: ["Zulu", "Alpha"], total: 2, pages: 50 });
+});
 
 function analytics() {
   let session = { status: "ready", user: { id: "user-a", roles: ["competition_admin"], scopedCompetitionIds: ["competition-a"] } };
