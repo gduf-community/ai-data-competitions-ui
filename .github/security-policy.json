@@ -87,7 +87,7 @@
     },
     {
       "entry": "src/app/api/[...path]/route.ts",
-      "sha256": "b67249e00c1139a051423ea726ab3de06e3de6946efc94e5035f6ab357da17cc",
+      "sha256": "a8ba48125da55ff53adb098cc0d18159d0f7eb5034d90f263d1b33184d369ec5",
       "handlers": {
         "GET": {
           "controls": {
@@ -232,11 +232,11 @@
           "name": "asset validation headers and bodyless file lengths survive the actual BFF"
         }
       ],
-      "scope": "2026-12-04 integration review: retain the declared path/method, public/trusted, service-header, Origin and private-cache boundaries. If-None-Match is forwarded once; Content-Length is preserved only for unencoded bodyless uploads/portal HEAD metadata. Business authorization remains in the paired API."
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/api/[...path]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate."
     },
     {
       "entry": "src/proxy.ts",
-      "sha256": "a3fcaaf227a45bd80f9f069405865a68762d869b9848d75a3a7fa39477497e93",
+      "sha256": "d112432007c9ae351dadb6c8e565d21d6d4dcb628a6e77f3d7968c89f4f3b377",
       "handlers": {
         "proxy": {
           "controls": {
@@ -269,7 +269,7 @@
           "name": "foreign authority cannot be promoted by browser forwarding headers"
         }
       ],
-      "scope": "2026-12-04 integration review: proxy source is unchanged; its transport dependency now forwards If-None-Match. Page access still uses the API gate, overwrites the internal callback header and keeps current failure/CSRF/private-cache semantics. No browser capability or persisted permission is added."
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/proxy.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate."
     },
     {
       "entry": "scripts/verify-feature.mjs",
@@ -467,6 +467,238 @@
         }
       ],
       "scope": "undefined; 2026-12-04 latest-main PR integration: source-fact/document budget enforcement and agentRules metadata only; retain main package versions and runtime header policy Actual combined validation is reported separately."
+    },
+    {
+      "entry": "src/app/read/clubs/[slug]/[contentId]/route.ts",
+      "sha256": "cd689d16fa52131f37eead9ba86aff278b8dc1e491a6cc63215f2fcd0d243593",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/clubs/[slug]/[contentId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
+      "handlers": {
+        "GET": {
+          "controls": {
+            "authentication": "not-applicable: This public read-only entry does not authenticate a user; the API validates any session-dependent access before data enters the projection.",
+            "authorization": "not-applicable: The API public DTO/filter is authoritative and the read handler rejects missing or non-public objects before rendering.",
+            "currentPermissions": "not-applicable: No persisted business grant or per-object permission is cached by this read-only entry.",
+            "origin": "not-applicable: This is a public GET/read-only or static script entry with no business mutation or cookie-authenticated command.",
+            "rateLimit": "not-applicable: This entry adds no command or external per-object request loop; API/ingress request quota remains authoritative.",
+            "schema": "not-applicable: This entry consumes no request body Schema; public contract fields are filtered by the API DTO.",
+            "bodyLimit": "not-applicable: This entry consumes no HTTP request body or multipart input.",
+            "responseLimit": "not-applicable: The response is bounded to the public readable projection; no caller-selected export or binary payload is added.",
+            "cache": "not-applicable: The read response uses private no-store headers or is served as a static same-site enhancement; no shared data cache is introduced.",
+            "sensitiveData": "not-applicable: The public projection excludes private fields, storage keys, admin-only rows and unpublished content.",
+            "audit": "not-applicable: This read-only entry does not mutate business state and does not require a new audit record.",
+            "stateMachine": "not-applicable: This entry performs no business publication or state transition; it only reads the current public API state."
+          }
+        }
+      },
+      "negativeTests": [
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable club route returns real 200, 404 and 503"
+        }
+      ]
+    },
+    {
+      "entry": "src/app/read/competitions/[id]/route.ts",
+      "sha256": "ce5a06154ec9d5831a38e867931f7d189d070d44ddb9050520999e5fdc13c856",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/[id]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
+      "handlers": {
+        "GET": {
+          "controls": {
+            "authentication": "not-applicable: This public read-only entry does not authenticate a user; the API validates any session-dependent access before data enters the projection.",
+            "authorization": "not-applicable: The API public DTO/filter is authoritative and the read handler rejects missing or non-public objects before rendering.",
+            "currentPermissions": "not-applicable: No persisted business grant or per-object permission is cached by this read-only entry.",
+            "origin": "not-applicable: This is a public GET/read-only or static script entry with no business mutation or cookie-authenticated command.",
+            "rateLimit": "not-applicable: This entry adds no command or external per-object request loop; API/ingress request quota remains authoritative.",
+            "schema": "not-applicable: This entry consumes no request body Schema; public contract fields are filtered by the API DTO.",
+            "bodyLimit": "not-applicable: This entry consumes no HTTP request body or multipart input.",
+            "responseLimit": "not-applicable: The response is bounded to the public readable projection; no caller-selected export or binary payload is added.",
+            "cache": "not-applicable: The read response uses private no-store headers or is served as a static same-site enhancement; no shared data cache is introduced.",
+            "sensitiveData": "not-applicable: The public projection excludes private fields, storage keys, admin-only rows and unpublished content.",
+            "audit": "not-applicable: This read-only entry does not mutate business state and does not require a new audit record.",
+            "stateMachine": "not-applicable: This entry performs no business publication or state transition; it only reads the current public API state."
+          }
+        }
+      },
+      "negativeTests": [
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable competition route returns real 200, 404 and 503"
+        }
+      ]
+    },
+    {
+      "entry": "src/app/read/competitions/route.ts",
+      "sha256": "fd84e8ef971516cb75adf5a696fc20b22bf7712a0acbf414f8e15b4710427a07",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
+      "handlers": {
+        "GET": {
+          "controls": {
+            "authentication": "not-applicable: This public read-only entry does not authenticate a user; the API validates any session-dependent access before data enters the projection.",
+            "authorization": "not-applicable: The API public DTO/filter is authoritative and the read handler rejects missing or non-public objects before rendering.",
+            "currentPermissions": "not-applicable: No persisted business grant or per-object permission is cached by this read-only entry.",
+            "origin": "not-applicable: This is a public GET/read-only or static script entry with no business mutation or cookie-authenticated command.",
+            "rateLimit": "not-applicable: This entry adds no command or external per-object request loop; API/ingress request quota remains authoritative.",
+            "schema": "not-applicable: This entry consumes no request body Schema; public contract fields are filtered by the API DTO.",
+            "bodyLimit": "not-applicable: This entry consumes no HTTP request body or multipart input.",
+            "responseLimit": "not-applicable: The response is bounded to the public readable projection; no caller-selected export or binary payload is added.",
+            "cache": "not-applicable: The read response uses private no-store headers or is served as a static same-site enhancement; no shared data cache is introduced.",
+            "sensitiveData": "not-applicable: The public projection excludes private fields, storage keys, admin-only rows and unpublished content.",
+            "audit": "not-applicable: This read-only entry does not mutate business state and does not require a new audit record.",
+            "stateMachine": "not-applicable: This entry performs no business publication or state transition; it only reads the current public API state."
+          }
+        }
+      },
+      "negativeTests": [
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable list route returns real 200 HTML and filters non-public rows"
+        },
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable list route returns real 404 for invalid and out-of-range pages"
+        }
+      ]
+    },
+    {
+      "entry": "src/app/read/notifications/route.ts",
+      "sha256": "0d53d256c75b71e3012bc54970a40fbd5b29677a80cb15cf4128b28728ff5364",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
+      "handlers": {
+        "GET": {
+          "controls": {
+            "authentication": "not-applicable: This public read-only entry does not authenticate a user; the API validates any session-dependent access before data enters the projection.",
+            "authorization": "not-applicable: The API public DTO/filter is authoritative and the read handler rejects missing or non-public objects before rendering.",
+            "currentPermissions": "not-applicable: No persisted business grant or per-object permission is cached by this read-only entry.",
+            "origin": "not-applicable: This is a public GET/read-only or static script entry with no business mutation or cookie-authenticated command.",
+            "rateLimit": "not-applicable: This entry adds no command or external per-object request loop; API/ingress request quota remains authoritative.",
+            "schema": "not-applicable: This entry consumes no request body Schema; public contract fields are filtered by the API DTO.",
+            "bodyLimit": "not-applicable: This entry consumes no HTTP request body or multipart input.",
+            "responseLimit": "not-applicable: The response is bounded to the public readable projection; no caller-selected export or binary payload is added.",
+            "cache": "not-applicable: The read response uses private no-store headers or is served as a static same-site enhancement; no shared data cache is introduced.",
+            "sensitiveData": "not-applicable: The public projection excludes private fields, storage keys, admin-only rows and unpublished content.",
+            "audit": "not-applicable: This read-only entry does not mutate business state and does not require a new audit record.",
+            "stateMachine": "not-applicable: This entry performs no business publication or state transition; it only reads the current public API state."
+          }
+        }
+      },
+      "negativeTests": [
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable notice route returns real 200 and 503"
+        },
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable notice route paginates and clamps an out-of-range page"
+        }
+      ]
+    },
+    {
+      "entry": "src/app/read/profiles/[userId]/experiences/[postId]/route.ts",
+      "sha256": "473d860675499c91a32736cb473bc28bf34246c15050cdc6f969a3ee339d4157",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/[postId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
+      "handlers": {
+        "GET": {
+          "controls": {
+            "authentication": "not-applicable: This public read-only entry does not authenticate a user; the API validates any session-dependent access before data enters the projection.",
+            "authorization": "not-applicable: The API public DTO/filter is authoritative and the read handler rejects missing or non-public objects before rendering.",
+            "currentPermissions": "not-applicable: No persisted business grant or per-object permission is cached by this read-only entry.",
+            "origin": "not-applicable: This is a public GET/read-only or static script entry with no business mutation or cookie-authenticated command.",
+            "rateLimit": "not-applicable: This entry adds no command or external per-object request loop; API/ingress request quota remains authoritative.",
+            "schema": "not-applicable: This entry consumes no request body Schema; public contract fields are filtered by the API DTO.",
+            "bodyLimit": "not-applicable: This entry consumes no HTTP request body or multipart input.",
+            "responseLimit": "not-applicable: The response is bounded to the public readable projection; no caller-selected export or binary payload is added.",
+            "cache": "not-applicable: The read response uses private no-store headers or is served as a static same-site enhancement; no shared data cache is introduced.",
+            "sensitiveData": "not-applicable: The public projection excludes private fields, storage keys, admin-only rows and unpublished content.",
+            "audit": "not-applicable: This read-only entry does not mutate business state and does not require a new audit record.",
+            "stateMachine": "not-applicable: This entry performs no business publication or state transition; it only reads the current public API state."
+          }
+        }
+      },
+      "negativeTests": [
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable experience route returns real 200, 404 and 503"
+        }
+      ]
+    },
+    {
+      "entry": "src/app/read/profiles/[userId]/experiences/route.ts",
+      "sha256": "8dc5887682b39b5d7cda722620db26270c4543f13d5c41f151e86947f3940413",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
+      "handlers": {
+        "GET": {
+          "controls": {
+            "authentication": "not-applicable: This public read-only entry does not authenticate a user; the API validates any session-dependent access before data enters the projection.",
+            "authorization": "not-applicable: The API public DTO/filter is authoritative and the read handler rejects missing or non-public objects before rendering.",
+            "currentPermissions": "not-applicable: No persisted business grant or per-object permission is cached by this read-only entry.",
+            "origin": "not-applicable: This is a public GET/read-only or static script entry with no business mutation or cookie-authenticated command.",
+            "rateLimit": "not-applicable: This entry adds no command or external per-object request loop; API/ingress request quota remains authoritative.",
+            "schema": "not-applicable: This entry consumes no request body Schema; public contract fields are filtered by the API DTO.",
+            "bodyLimit": "not-applicable: This entry consumes no HTTP request body or multipart input.",
+            "responseLimit": "not-applicable: The response is bounded to the public readable projection; no caller-selected export or binary payload is added.",
+            "cache": "not-applicable: The read response uses private no-store headers or is served as a static same-site enhancement; no shared data cache is introduced.",
+            "sensitiveData": "not-applicable: The public projection excludes private fields, storage keys, admin-only rows and unpublished content.",
+            "audit": "not-applicable: This read-only entry does not mutate business state and does not require a new audit record.",
+            "stateMachine": "not-applicable: This entry performs no business publication or state transition; it only reads the current public API state."
+          }
+        }
+      },
+      "negativeTests": [
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable experience list returns real 200, 404 and 503"
+        }
+      ]
+    },
+    {
+      "entry": "public/read-copy.js",
+      "sha256": "0278d9ac7a1cae230059da0899656531b8e2524eb4e716935b79696017ed675e",
+      "scope": "2026-12-08 #19 public read/attachment integration review: public/read-copy.js. Public-only projection and failure boundaries reviewed; no private fields or admin-only attachments are exposed.",
+      "controls": {
+        "authentication": "not-applicable: This public read-only entry does not authenticate a user; the API validates any session-dependent access before data enters the projection.",
+        "authorization": "not-applicable: The API public DTO/filter is authoritative and the read handler rejects missing or non-public objects before rendering.",
+        "currentPermissions": "not-applicable: No persisted business grant or per-object permission is cached by this read-only entry.",
+        "origin": "not-applicable: This is a public GET/read-only or static script entry with no business mutation or cookie-authenticated command.",
+        "rateLimit": "not-applicable: This entry adds no command or external per-object request loop; API/ingress request quota remains authoritative.",
+        "schema": "not-applicable: This entry consumes no request body Schema; public contract fields are filtered by the API DTO.",
+        "bodyLimit": "not-applicable: This entry consumes no HTTP request body or multipart input.",
+        "responseLimit": "not-applicable: The response is bounded to the public readable projection; no caller-selected export or binary payload is added.",
+        "cache": "not-applicable: The read response uses private no-store headers or is served as a static same-site enhancement; no shared data cache is introduced.",
+        "sensitiveData": "not-applicable: The public projection excludes private fields, storage keys, admin-only rows and unpublished content.",
+        "audit": "not-applicable: This read-only entry does not mutate business state and does not require a new audit record.",
+        "stateMachine": "not-applicable: This entry performs no business publication or state transition; it only reads the current public API state."
+      },
+      "negativeTests": [
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable competition route returns real 200, 404 and 503"
+        }
+      ]
+    },
+    {
+      "entry": "public/read-download.js",
+      "sha256": "b9022cc5654cde5374f448f1d6f454176a6f3a5955000ac8ee1037e5cc3bbda8",
+      "scope": "2026-12-08 #19 public read/attachment integration review: public/read-download.js. Public-only projection and failure boundaries reviewed; no private fields or admin-only attachments are exposed.",
+      "controls": {
+        "authentication": "not-applicable: This public read-only entry does not authenticate a user; the API validates any session-dependent access before data enters the projection.",
+        "authorization": "not-applicable: The API public DTO/filter is authoritative and the read handler rejects missing or non-public objects before rendering.",
+        "currentPermissions": "not-applicable: No persisted business grant or per-object permission is cached by this read-only entry.",
+        "origin": "not-applicable: This is a public GET/read-only or static script entry with no business mutation or cookie-authenticated command.",
+        "rateLimit": "not-applicable: This entry adds no command or external per-object request loop; API/ingress request quota remains authoritative.",
+        "schema": "not-applicable: This entry consumes no request body Schema; public contract fields are filtered by the API DTO.",
+        "bodyLimit": "not-applicable: This entry consumes no HTTP request body or multipart input.",
+        "responseLimit": "not-applicable: The response is bounded to the public readable projection; no caller-selected export or binary payload is added.",
+        "cache": "not-applicable: The read response uses private no-store headers or is served as a static same-site enhancement; no shared data cache is introduced.",
+        "sensitiveData": "not-applicable: The public projection excludes private fields, storage keys, admin-only rows and unpublished content.",
+        "audit": "not-applicable: This read-only entry does not mutate business state and does not require a new audit record.",
+        "stateMachine": "not-applicable: This entry performs no business publication or state transition; it only reads the current public API state."
+      },
+      "negativeTests": [
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable competition route returns real 200, 404 and 503"
+        }
+      ]
     }
   ],
   "auditExceptions": [
