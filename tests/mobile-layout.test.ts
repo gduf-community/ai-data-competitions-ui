@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
+import { cn } from "../src/lib/utils";
 
 const source = (path: string) => readFileSync(path, "utf8");
 
@@ -36,6 +37,11 @@ test("dialog content keeps short dialogs unchanged and opts long ones into scrol
   assert.match(dialog, /max-h-\[calc\(100dvh-2rem\)\]/);
   assert.match(dialog, /overflow-y-auto/);
   assert.match(dialog, /safe-area-inset-bottom/);
+  const scrolling = dialog.match(/scrollable &&\s*"([^"]+)"/)?.[1];
+  assert.ok(scrolling);
+  const merged = cn(scrolling);
+  assert.ok(merged.split(" ").includes("max-h-[calc(100vh-2rem)]"));
+  assert.ok(merged.split(" ").includes("supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]"));
   const award = source("src/components/profile/my-award-list.tsx");
   assert.match(award, /<DialogContent scrollable/);
 });
