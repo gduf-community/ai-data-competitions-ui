@@ -44,6 +44,18 @@ test("reduced motion preserves the SSR child structure during hydration", () => 
   }
 });
 
+test("homepage Hero keeps separate background effects guards for pause and motion preferences", () => {
+  const css = fs.readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  const layers = [".hero-band-drift", ".hero-dot-matrix", ".hero-orb-float", ".hero-orb-float-delayed"];
+  const selectors = (rule) => rule?.[1].split(",").map((selector) => selector.trim()).sort();
+
+  const paused = css.match(/\.hero-gradient-surface\[data-effects-paused="true"\]\s+:is\(([^)]+)\)\s*\{\s*animation-play-state:\s*paused\s*;/);
+  assert.deepEqual(selectors(paused), layers, "the paused dataset must stop all four effects");
+
+  const restricted = css.match(/@media\s+\(prefers-reduced-motion:\s*reduce\)\s*,\s*\(pointer:\s*coarse\)\s*\{\s*\.hero-gradient-surface\s+:is\(([^)]+)\)\s*\{\s*animation:\s*none\s*;\s*\}\s*\.hero-pointer-glow\s*\{\s*display:\s*none\s*;/);
+  assert.deepEqual(selectors(restricted), layers, "both media queries must disable the animation and hide the pointer glow");
+});
+
 function notifications(session, list = async () => [notice]) {
   return evaluate("src/app/notifications/page.tsx", {
     "lucide-react": { Bell: empty, Megaphone: empty },

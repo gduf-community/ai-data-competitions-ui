@@ -326,6 +326,15 @@ html {
   animation: hero-orb-float 12s ease-in-out infinite reverse;
 }
 
+.hero-gradient-surface[data-effects-paused="true"] :is(.hero-dot-matrix, .hero-band-drift, .hero-orb-float, .hero-orb-float-delayed) {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  .hero-gradient-surface :is(.hero-dot-matrix, .hero-band-drift, .hero-orb-float, .hero-orb-float-delayed) { animation: none; }
+  .hero-pointer-glow { display: none; }
+}
+
 @keyframes hero-grid-pan {
   0% {
     transform: translate3d(0, 0, 0);
