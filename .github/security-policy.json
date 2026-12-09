@@ -470,7 +470,7 @@
     },
     {
       "entry": "src/app/read/clubs/[slug]/[contentId]/route.ts",
-      "sha256": "cd689d16fa52131f37eead9ba86aff278b8dc1e491a6cc63215f2fcd0d243593",
+      "sha256": "7d7ed9061f3be6056494b0944b5326c0a9df56d1ef59c64d8a34b04282df5975",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/clubs/[slug]/[contentId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
       "handlers": {
         "GET": {
@@ -499,7 +499,7 @@
     },
     {
       "entry": "src/app/read/competitions/[id]/route.ts",
-      "sha256": "ce5a06154ec9d5831a38e867931f7d189d070d44ddb9050520999e5fdc13c856",
+      "sha256": "571623141fb96ced06f2f9ff6856ab607ff455de696bf676f9ef6fb27139017b",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/[id]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
       "handlers": {
         "GET": {
@@ -528,7 +528,7 @@
     },
     {
       "entry": "src/app/read/competitions/route.ts",
-      "sha256": "fd84e8ef971516cb75adf5a696fc20b22bf7712a0acbf414f8e15b4710427a07",
+      "sha256": "63f4c90fb5f54297dd06ceb17023bab9f0fc23890a3d115274ba4bc9d3025ab2",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
       "handlers": {
         "GET": {
@@ -561,7 +561,7 @@
     },
     {
       "entry": "src/app/read/notifications/route.ts",
-      "sha256": "0d53d256c75b71e3012bc54970a40fbd5b29677a80cb15cf4128b28728ff5364",
+      "sha256": "9678b3c3cf60c41e9e5654e22b7a8e57958e518a333e4469d4d93130be902634",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
       "handlers": {
         "GET": {
@@ -594,7 +594,7 @@
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/[postId]/route.ts",
-      "sha256": "473d860675499c91a32736cb473bc28bf34246c15050cdc6f969a3ee339d4157",
+      "sha256": "d830a07639aef5200ed200aeff03bc329aba2b5eb76ef0e15e4b7777d65bb877",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/[postId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
       "handlers": {
         "GET": {
@@ -623,7 +623,7 @@
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/route.ts",
-      "sha256": "8dc5887682b39b5d7cda722620db26270c4543f13d5c41f151e86947f3940413",
+      "sha256": "b17852e5cd5b3d766e97563f01d6f062b751ac6d263d4e7b711b15c6ccb1018e",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.",
       "handlers": {
         "GET": {

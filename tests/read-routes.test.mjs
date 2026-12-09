@@ -180,6 +180,15 @@ test("readable list route returns real 503 when the public API fails", async () 
   assert.doesNotMatch(body, /synthetic list failure|stack|node_modules/);
 });
 
+test("malformed competition list contracts fail closed as 503", async () => {
+  const GET = listRoute(async () => ({ competitions: null, total: 1 }));
+  const response = await GET(
+    new Request("http://localhost/read/competitions"),
+  );
+  assert.equal(response.status, 503);
+  assert.match(await response.text(), /内容暂时无法读取/);
+});
+
 test("readable competition route returns real 200, 404 and 503", async () => {
   const success = detailRoute(async () => ({
     id: "comp-1",

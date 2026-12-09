@@ -50,7 +50,7 @@ ECharts 通过[按需注册模块](../src/components/security/map-echarts.ts)动
 | 登录、注册、本人、后台、报名页 | proxy 返回 503 提示公开预览不接入身份 | 进入页面后检查会话/能力/对象 |
 | 访问 API | 仍需服务凭据和可用源站 | 同时需规范 Host/Origin 与生产 IP 入口 |
 
-`/login` 和 `/register` 保留别名跳转到 `/sign-in` 和 `/sign-up`。非 API、非错误页面先经 `/api/web/access?path=...` 做服务访问检查：403 跳地域拒绝页，其他失败/10 秒超时返回 503。`/read/**` 例外：403 仍跳拒绝页，其他门禁失败放行只读路由处理器，由它直接返回 200/404/503；只读页数据失败不伪装成空结果。proxy 覆写 `x-web-current-path` 为内部 path+query，用于登录后返回。
+`/login` 和 `/register` 保留别名跳转到 `/sign-in` 和 `/sign-up`。非 API、非错误页面先经 `/api/web/access?path=...` 做服务访问检查：403 跳地域拒绝页；其他失败/10 秒超时返回 503，`/read/**` 与普通入口一致 fail-closed，不再单独放行。只读页数据失败不伪装成空结果。proxy 覆写 `x-web-current-path` 为内部 path+query，用于登录后返回。
 
 ## Cookie、CSRF 与客户端 IP
 

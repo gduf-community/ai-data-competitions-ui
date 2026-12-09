@@ -35,9 +35,10 @@ export async function GET(request: Request) {
       PAGE_SIZE,
       (page - 1) * PAGE_SIZE,
     );
-    const competitions = Array.isArray(result.competitions)
-      ? result.competitions
-      : [];
+    if (!Array.isArray(result.competitions)) {
+      throw new Error("Competition list response is malformed");
+    }
+    const competitions = result.competitions;
     const items = competitions
       .filter((item) => isPublicCompetitionStatus(item.status))
       .map(toReadableCompetitionSummary);

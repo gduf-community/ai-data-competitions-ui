@@ -285,6 +285,13 @@ test("readable sanitizer rejects private or malformed portal assets", () => {
   );
   assert.match(valid, /<img/);
   assert.match(valid, /alt="说明"/);
+
+  const customPrefix = sanitizeRichTextHtml(
+    `<img src="/api/portal/assets?key=${encodeURIComponent("media/public/competition/x/y.png")}&version=${"a".repeat(64)}" alt="非默认前缀">`,
+    options,
+  );
+  assert.match(customPrefix, /<img/);
+  assert.match(customPrefix, /media%2Fpublic%2Fcompetition%2Fx%2Fy\.png/);
 });
 
 test("read status page shows only a safe trace id", () => {

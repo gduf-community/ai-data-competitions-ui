@@ -48,7 +48,7 @@ const TABLE_TAGS = [
   "th",
   "td",
 ];
-const PUBLIC_PORTAL_ASSET_KEY_PATTERN = /^uploads\/public\/[A-Za-z0-9._/-]+$/;
+const PUBLIC_PORTAL_ASSET_KEY_PATTERN = /^[A-Za-z0-9._-]+\/public\/[A-Za-z0-9._/-]+$/;
 const PUBLIC_PORTAL_ASSET_VERSION_PATTERN = /^[a-f0-9]{64}$/i;
 
 export interface RichTextSanitizeOptions {
