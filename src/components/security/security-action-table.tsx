@@ -74,29 +74,28 @@ interface ActionDetailPayload {
 }
 
 const actionTypeOptions = [
-  { value: "rate_limit_ip", label: "临时限制访问", defaultTtl: "1800" },
-  { value: "block_ip", label: "立即封禁来源", defaultTtl: "86400" },
+  { value: "rate_limit_ip", label: "临时限制访问（尚未生效）", defaultTtl: "1800" },
+  { value: "block_ip", label: "封禁来源（尚未生效）", defaultTtl: "86400" },
   { value: "allow_ip", label: "加入白名单", defaultTtl: "86400" },
-  { value: "review_user", label: "转人工复核", defaultTtl: "" },
-  { value: "observe_ip", label: "加入观察名单", defaultTtl: "7200" },
+  { value: "review_user", label: "人工复核记录（尚未生效）", defaultTtl: "" },
+  { value: "observe_ip", label: "观察记录（尚未生效）", defaultTtl: "7200" },
 ] as const;
 
 const targetTypeOptions = [
   { value: "ip", label: "IP 地址" },
   { value: "user", label: "用户账号" },
-  { value: "path", label: "访问路径" },
 ] as const;
 
 const actionTemplates = [
   {
-    label: "异常 IP 限制 30 分钟",
+    label: "限制建议（尚未生效）",
     actionType: "rate_limit_ip",
     targetType: "ip",
     ttlSeconds: "1800",
     reason: "命中访问策略或高频异常请求，先限制 30 分钟观察。",
   },
   {
-    label: "高危来源封禁 24 小时",
+    label: "封禁建议（尚未生效）",
     actionType: "block_ip",
     targetType: "ip",
     ttlSeconds: "86400",
@@ -113,7 +112,7 @@ const actionTemplates = [
 
 const initialCreateForm = {
   sourceAlertId: "",
-  actionType: "rate_limit_ip",
+  actionType: "allow_ip",
   targetType: "ip",
   targetValue: "",
   ttlSeconds: "1800",
@@ -356,7 +355,7 @@ export function SecurityActionTable() {
           <div className="space-y-1">
             <CardTitle>处置动作配置</CardTitle>
             <p className="text-sm text-muted-foreground">
-              先选模板，再填写目标与原因。动作执行结果会自动写回事件列表和回执记录。
+              IP 放行须设置有效期，并由另一位安全管理员复核执行。封禁、限速、观察和复核目前仅保存建议，尚未生效。
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -383,7 +382,7 @@ export function SecurityActionTable() {
         <CardContent className="space-y-4">
           {debugDetected ? (
             <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-              检测到调试环境：敏感动作必须二次确认，创建或执行前请按要求输入 BLOCK。
+              检测到调试环境：创建或执行前请按要求输入“确认执行”。
             </div>
           ) : null}
           {debugDetected ? (
@@ -509,7 +508,7 @@ export function SecurityActionTable() {
           <div className="space-y-1">
             <CardTitle>处置执行台（最近 100 条）</CardTitle>
             <p className="text-sm text-muted-foreground">
-              每条动作都可以查看回执、立即执行或撤销回滚。
+              只有 IP 放行支持执行和回滚。客户端调试信号仅供人工参考，不触发自动处置。
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void fetchActions()} disabled={loading}>
@@ -545,6 +544,7 @@ export function SecurityActionTable() {
                     </TableCell>
                     <TableCell>
                       <div className="font-medium">{getSecurityActionTypeLabel(item.actionType)}</div>
+                      {item.actionType !== "allow_ip" || item.targetType !== "ip" ? <div className="text-xs text-muted-foreground">尚未生效：仅保存建议</div> : null}
                       <div className="text-xs text-muted-foreground">{item.reason}</div>
                     </TableCell>
                     <TableCell className="text-xs">
@@ -567,21 +567,20 @@ export function SecurityActionTable() {
                           size="sm"
                           disabled={
                             acting !== null ||
-                            item.status === "success" ||
-                            item.status === "rolled_back" ||
-                            item.status === "expired"
+                            item.actionType !== "allow_ip" || item.targetType !== "ip" ||
+                            item.status !== "pending"
                           }
                           onClick={() => void executeAction(item)}
                         >
-                          立即执行
+                          复核并执行
                         </Button>
                         <Button loading={acting === `rollback:${item.id}`}
                           variant="ghost"
                           size="sm"
                           disabled={
                             acting !== null ||
-                            item.status === "rolled_back" ||
-                            item.status === "pending"
+                            item.actionType !== "allow_ip" || item.targetType !== "ip" ||
+                            item.status !== "success"
                           }
                           onClick={() => void rollbackAction(item)}
                         >
