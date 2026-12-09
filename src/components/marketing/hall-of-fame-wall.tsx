@@ -35,7 +35,7 @@ export function HallOfFamePersonCard({
       <Link
         href={`/hall-of-fame/people/${encodeURIComponent(member.userId)}`}
         aria-label={`查看${member.displayName}的名人堂人物档案`}
-        className="flex h-full min-w-0 items-start gap-3 p-3.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-900 sm:gap-4 sm:p-4"
+        className="grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start items-start gap-x-2.5 gap-y-2.5 p-3.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-900 sm:flex sm:gap-4 sm:p-4"
       >
         <Avatar className="size-14 shrink-0 border border-slate-200/80 bg-[#dfe5e7] sm:size-16">
           {portrait ? (
@@ -44,7 +44,7 @@ export function HallOfFamePersonCard({
               alt={`${member.displayName} 名人堂头像`}
               loading="lazy"
               decoding="async"
-              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.03]"
             />
           ) : null}
           <AvatarFallback className="bg-[#dfe5e7] text-lg font-semibold text-[#53666b]">
@@ -52,28 +52,28 @@ export function HallOfFamePersonCard({
           </AvatarFallback>
         </Avatar>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="break-words text-base font-semibold text-slate-950">
+        <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-col">
+          <h3 className="min-w-0 self-center break-words text-base font-semibold text-slate-950 sm:self-auto">
             {member.displayName}
           </h3>
           {title ? (
-            <p className="mt-1 break-words text-sm font-medium leading-5 text-primary">
+            <p className="col-span-2 min-w-0 break-words text-sm font-medium leading-5 text-primary sm:mt-1">
               {title}
             </p>
           ) : null}
           {project ? (
-            <p className="mt-1.5 line-clamp-2 break-words text-[13px] leading-5 text-slate-600">
+            <p className="col-span-2 line-clamp-2 min-w-0 break-words text-[13px] sm:mt-1.5 leading-5 text-slate-600">
               {project}
             </p>
           ) : null}
 
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-3">
+          <div className="col-span-2 mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t pt-2 sm:border-0 sm:pt-3">
             <span className="text-[13px] text-slate-500">
               {HALL_OF_FAME_MEMBER_STATUS_LABELS[member.memberStatus]}
             </span>
             <span className="inline-flex min-h-8 items-center gap-1.5 text-[13px] font-medium text-slate-700">
               查看档案
-              <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="size-3.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
             </span>
           </div>
         </div>
