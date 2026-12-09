@@ -144,9 +144,10 @@ export function AwardCompetition({
               )}
             </>
           )}
-          <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm underline focus-visible:outline-2 focus-visible:outline-primary" href={galleryHref(selection)}>
-            赛事首页
+          <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm underline focus-visible:outline-2 focus-visible:outline-primary" href={galleryHref({ year: data.year, competition: data.competitionId })}>
+            {filterActive ? "清除筛选，返回赛事首页" : "赛事首页"}
           </Link>
+          <GalleryAction href={`/competitions/${data.competitionId}`}>查看相关比赛</GalleryAction>
         </nav>
       </div>
     </GalleryFrame>
