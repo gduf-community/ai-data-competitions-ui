@@ -184,8 +184,11 @@ test("new hall wall renders compact certificate-style cards with title, project 
   assert.doesNotMatch(wallHtml, /算法竞赛一等奖/);
   assert.equal((wallHtml.match(/该等级暂未公布公开成员/g) ?? []).length, 2);
   assert.match(wallHtml, /data-level="2"/);
+  assert.match(wallHtml, /href="#diying"/);
+  assert.doesNotMatch(wallHtml, /名人堂第二等级|收录经正式核验/);
   const emptyWall = renderToStaticMarkup(React.createElement(HallOfFameWall, { levels: [] }));
   assert.match(emptyWall, /名人堂暂未公布公开成员/);
+  assert.doesNotMatch(emptyWall, /该等级暂未公布公开成员/);
 });
 
 test("new hall person page shows full profile, testimonial and safe return link", () => {
@@ -214,7 +217,7 @@ test("new hall person page shows full profile, testimonial and safe return link"
   assert.match(wallSource, /grid-cols-2/);
   assert.match(wallSource, /xl:grid-cols-4/);
   assert.match(wallSource, /AvatarImage/);
-  assert.match(wallSource, /size-14/);
+  assert.match(wallSource, /size-12 shrink-0 sm:size-14/);
   assert.match(wallSource, /break-words/);
 });
 

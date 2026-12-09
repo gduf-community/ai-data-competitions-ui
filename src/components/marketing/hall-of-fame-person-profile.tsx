@@ -31,101 +31,93 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
     ?? null;
 
   return (
-    <main className="min-h-svh bg-[#f3f5f5] text-slate-950">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-10 lg:px-8">
-        <Link
-          href={getHallOfFameLevelHref(entry.level)}
-          className="hall-of-fame-enter inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-        >
-          <ArrowLeft className="size-4" />
-          返回{levelMeta.name}光荣榜
-        </Link>
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-14 sm:px-6 sm:pt-9">
+      <Link
+        href={getHallOfFameLevelHref(entry.level)}
+        className="hall-of-fame-enter inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-secondary-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        返回{levelMeta.name}光荣榜
+      </Link>
 
-        <Card className="mt-5 gap-0 overflow-hidden rounded-xl border-0 bg-background p-0">
-          <article className="grid gap-5 p-5 sm:p-6 md:grid-cols-[10rem_minmax(0,1fr)] md:items-center">
-            <div className="hall-of-fame-enter hall-of-fame-delay-1 flex justify-center md:justify-start">
-              <Avatar className="size-24 border border-slate-200/80 bg-[#dfe5e7] sm:size-28 md:size-36">
-                {portrait ? (
-                  <AvatarImage
-                    src={portrait}
-                    alt={`${displayName} 名人堂头像`}
-                    className="object-cover"
-                  />
-                ) : null}
-                <AvatarFallback className="bg-[#dfe5e7] text-4xl font-semibold text-[#53666b]">
-                  {displayName.charAt(0)}
-                </AvatarFallback>
-              </Avatar>
-            </div>
-
-            <div className="hall-of-fame-enter hall-of-fame-delay-2 min-w-0">
-              <h1 className="break-words text-4xl font-semibold tracking-[-0.04em] sm:text-7xl lg:text-[7rem]">
-                {displayName}
-              </h1>
-              <p className="mt-3 text-base font-medium text-slate-700">
-                {[levelMeta.name, memberStatusLabel].filter(Boolean).join(" · ")}
+      <Card className="hall-of-fame-enter hall-of-fame-delay-1 mt-4 rounded-3xl border-[#e7dfd3] bg-[#fffdf9] p-5 sm:p-8 dark:border-border dark:bg-card">
+        <div className="flex flex-wrap items-start gap-4 sm:items-center sm:gap-7">
+          <Avatar className="size-20 shrink-0 sm:size-28">
+            {portrait && <AvatarImage src={portrait} alt="" className="object-cover" />}
+            <AvatarFallback aria-hidden="true" className="bg-[#f0ebe1] text-3xl font-semibold text-[#6a5142] dark:bg-secondary dark:text-secondary-foreground">
+              {displayName.charAt(0) || "誉"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-[1_1_12rem]">
+            <h1 className="break-words text-3xl leading-tight font-semibold tracking-tight sm:text-5xl">
+              {displayName}
+            </h1>
+            <p className="mt-2 text-sm font-medium text-muted-foreground">
+              {[levelMeta.name, memberStatusLabel].filter(Boolean).join(" · ")}
+            </p>
+            {entry.honorTitle && (
+              <p className="mt-3 break-words text-lg font-medium text-primary dark:text-secondary-foreground">
+                {entry.honorTitle}
               </p>
-              {entry.honorTitle ? (
-                <p className="mt-4 break-words text-xl font-medium leading-8 text-primary">
-                  {entry.honorTitle}
-                </p>
-              ) : null}
-              {identity ? <p className="mt-5 text-sm leading-6 text-slate-500">{identity}</p> : null}
-              {inductionYear ? <p className="mt-1 text-sm text-slate-500">{inductionYear} 年入选名人堂</p> : null}
-            </div>
-          </article>
+            )}
+            {identity && <p className="mt-3 break-words text-sm leading-6 text-muted-foreground">{identity}</p>}
+          </div>
+          {inductionYear && (
+            <dl className="flex min-w-0 flex-col-reverse gap-1 rounded-2xl bg-[#f6f1e8] px-4 py-3 dark:bg-secondary">
+              <dt className="text-sm text-muted-foreground">入选年份</dt>
+              <dd className="text-2xl font-semibold text-primary tabular-nums dark:text-secondary-foreground">{inductionYear}</dd>
+            </dl>
+          )}
+        </div>
+      </Card>
+
+      {entry.awardProject && (
+        <Card className="hall-of-fame-enter hall-of-fame-delay-2 mt-4 gap-0 rounded-3xl bg-card p-0">
+          <CardContent className="px-5 py-6 sm:px-8">
+            <h2 className="text-lg font-semibold tracking-tight">代表获奖项目</h2>
+            <p className="mt-2 break-words text-base leading-7">{entry.awardProject}</p>
+          </CardContent>
         </Card>
+      )}
 
-        {entry.awardProject ? (
-          <Card data-ui className="hall-of-fame-enter hall-of-fame-delay-2 mt-4 gap-0 rounded-xl bg-background p-0">
-            <CardContent className="px-5 py-6 sm:px-8">
-              <h2 className="text-lg font-semibold">代表获奖项目</h2>
-              <p className="mt-3 break-words text-base leading-7 text-slate-700">
-                {entry.awardProject}
-              </p>
-            </CardContent>
-          </Card>
-        ) : null}
+      {entry.bio && (
+        <Card className="hall-of-fame-enter hall-of-fame-delay-2 mt-4 gap-0 rounded-3xl border-[#e7dfd3] bg-[#fffdf9] p-0 dark:border-border dark:bg-card">
+          <CardContent className="px-5 py-6 sm:px-8">
+            <h2 className="text-lg font-semibold tracking-tight">获奖感言</h2>
+            <blockquote className="mt-3 max-w-[60ch] whitespace-pre-wrap break-words text-lg leading-8 sm:text-xl">
+              {entry.bio}
+            </blockquote>
+          </CardContent>
+        </Card>
+      )}
 
-        {entry.bio ? (
-          <Card data-ui className="hall-of-fame-enter hall-of-fame-delay-2 mt-4 gap-0 rounded-xl bg-muted/30 p-0">
-            <CardContent className="px-5 py-7 sm:px-8">
-              <h2 className="text-lg font-semibold">获奖感言</h2>
-              <blockquote className="mt-3 max-w-[62ch] whitespace-pre-wrap text-xl leading-8 text-slate-700 sm:text-2xl sm:leading-9">
-                {entry.bio}
-              </blockquote>
-            </CardContent>
-          </Card>
-        ) : null}
-
-        {entry.milestones?.length ? (
-          <section className="mt-8">
-            <h2 className="hall-of-fame-enter hall-of-fame-delay-1 text-2xl font-semibold">名人堂履历</h2>
-            <ol className="hall-of-fame-enter hall-of-fame-delay-2 mt-4 grid gap-3 md:grid-cols-2">
-              {entry.milestones.map((milestone) => (
-                <li key={milestone.id}>
-                  <Card data-ui className="h-full gap-0 rounded-xl bg-background p-0">
-                    <CardContent className="px-5 py-5">
-                      <p className="text-sm font-semibold text-slate-800">
-                        {HALL_OF_FAME_MILESTONE_TYPE_LABELS[milestone.eventType]}
-                        {milestone.eventType === "promoted"
-                          ? `：${getHallOfFameLevelMeta(milestone.fromLevel!).name} → ${getHallOfFameLevelMeta(milestone.toLevel).name}`
-                          : `：${getHallOfFameLevelMeta(milestone.toLevel).name}`}
-                      </p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        成绩 {milestone.achievementYear} 年 · 事件 {milestone.eventYear} 年
-                      </p>
-                      <p className="mt-3 whitespace-pre-wrap text-base leading-7 text-slate-700">
-                        {milestone.reason}
-                      </p>
-                    </CardContent>
-                  </Card>
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : null}
-      </div>
+      {entry.milestones?.length ? (
+        <section className="mt-8">
+          <h2 className="hall-of-fame-enter text-2xl font-semibold tracking-tight">名人堂履历</h2>
+          <ol className="hall-of-fame-enter hall-of-fame-delay-2 mt-4 grid gap-3 md:grid-cols-2">
+            {entry.milestones.map((milestone) => (
+              <li key={milestone.id} className="min-w-0">
+                <Card className="h-full gap-0 rounded-2xl bg-card p-0">
+                  <CardContent className="px-5 py-5">
+                    <p className="text-sm font-semibold">
+                      {HALL_OF_FAME_MILESTONE_TYPE_LABELS[milestone.eventType]}
+                      {milestone.eventType === "promoted"
+                        ? `：${getHallOfFameLevelMeta(milestone.fromLevel!).name} → ${getHallOfFameLevelMeta(milestone.toLevel).name}`
+                        : `：${getHallOfFameLevelMeta(milestone.toLevel).name}`}
+                    </p>
+                    <p className="mt-1 text-sm tabular-nums text-muted-foreground">
+                      成绩 {milestone.achievementYear} 年 · 事件 {milestone.eventYear} 年
+                    </p>
+                    <p className="mt-3 whitespace-pre-wrap break-words text-base leading-7">
+                      {milestone.reason}
+                    </p>
+                  </CardContent>
+                </Card>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
     </main>
   );
 }
