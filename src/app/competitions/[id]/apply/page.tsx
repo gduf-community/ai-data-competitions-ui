@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 
 import { ApplicationForm } from "@/components/competitions/application-form";
 import { PortalFooter } from "@/components/marketing/portal-footer";
@@ -48,6 +49,12 @@ export default async function CompetitionApplyPage({
       <PortalNavbar currentUser={currentUser} />
       <Section>
         <div className="mx-auto max-w-7xl space-y-8">
+          <Button variant="ghost" size="sm" asChild className="min-h-11 w-fit">
+            <Link href={`/competitions/${competition.id}`}>
+              <ArrowLeft className="mr-1 size-4" />
+              返回比赛详情
+            </Link>
+          </Button>
           <PageHeader
             eyebrow="比赛报名"
             title={`报名：${competition.title}`}

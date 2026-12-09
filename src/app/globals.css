@@ -387,4 +387,40 @@ html {
     font-variant-numeric: tabular-nums;
     font-family: var(--font-mono, ui-monospace, monospace);
   }
+
+  .safe-nav-top {
+    top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  }
+
+  .safe-nav-top-loose {
+    top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
+  }
+
+  .safe-nav-spacer {
+    height: calc(6rem + env(safe-area-inset-top, 0px));
+  }
+
+  .safe-nav-pt {
+    padding-top: calc(6rem + env(safe-area-inset-top, 0px));
+  }
+
+  .safe-nav-pt-lg {
+    padding-top: calc(7rem + env(safe-area-inset-top, 0px));
+  }
+
+  .safe-nav-hero {
+    padding-top: calc(7rem + env(safe-area-inset-top, 0px));
+  }
+
+  @media (min-width: 640px) {
+    .safe-nav-hero {
+      padding-top: calc(9rem + env(safe-area-inset-top, 0px));
+    }
+  }
+
+  @media (min-width: 768px) {
+    .safe-nav-pt-lg {
+      padding-top: calc(8rem + env(safe-area-inset-top, 0px));
+    }
+  }
 }

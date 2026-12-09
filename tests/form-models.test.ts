@@ -41,6 +41,9 @@ async function submit(competition: Competition, values: ReturnType<typeof create
     competition, registrationId, initialSelectedSubTrack, isTeamMode: competition.registrationMode === "team", isEditMode: !!registrationId,
     maxAdditionalMembers: 10, maxTeamSize: 11, draftStorageKey: "synthetic", defaultValues: createDefaultApplicationValues(),
     setSubmitting: () => {}, form: { reset() {}, setError() {} }, router: { push() {}, refresh() {} },
+    submittingRef: { current: false }, window: { setTimeout: () => 0, clearTimeout: () => {} },
+    AbortController: class { signal = {}; abort() {} }, isAbortError: () => false,
+    HttpRequestError: class extends Error { status = 0 },
     toast: { success() {}, error(message: string) { throw new Error(message); } }, removeSafeStorageItem() {},
     requestJSON: async (url: string, options: { method: string; body: string }) => { result = { url, method: options.method, body: JSON.parse(options.body) }; return { application: { id: "synthetic" } }; },
   });

@@ -66,7 +66,7 @@ export default async function CompetitionsPage({ searchParams }: {
   return (
     <div className="relative min-h-screen bg-background">
       <NewNavbar />
-      <main className="pt-24">
+      <main className="safe-nav-pt">
         <Section className="pb-10 pt-6 sm:pt-10">
           <div className="mx-auto max-w-7xl space-y-8">
             <PageHeader eyebrow="Competitions" title="比赛列表" description="按年份、报名状态和关键词浏览比赛，支持模糊与完整匹配，按年份和状态筛选。" />

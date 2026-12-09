@@ -103,7 +103,7 @@ export function NewHero({ featuredCompetitions, currentUser }: NewHeroProps) {
     <section
       ref={sectionRef}
       style={heroVars}
-      className="hero-gradient-surface relative overflow-hidden pt-28 pb-16 text-white sm:pt-36 sm:pb-24"
+      className="hero-gradient-surface safe-nav-hero relative overflow-hidden pb-16 text-white sm:pb-24"
     >
       <div className="hero-dot-matrix pointer-events-none absolute inset-0 opacity-60" />
       <div className="hero-scanline pointer-events-none absolute inset-0 opacity-35" />

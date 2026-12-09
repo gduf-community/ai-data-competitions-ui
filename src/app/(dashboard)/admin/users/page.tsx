@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { type ColumnDef, type PaginationState } from "@tanstack/react-table";
+import { type PaginationState } from "@tanstack/react-table";
+import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import { PageHeader } from "@/components/shared/page-header";
