@@ -198,8 +198,8 @@ test("W3 update payload requires expectedRevision and forbids direct level edits
 
   // 等级纠错目标严格查配置表，不根据数字大小推断方向。
   assert.deepEqual(getAllowedPromotionTargets(1), [2, 3]);
-  assert.deepEqual(getAllowedPromotionTargets(2), [1, 3]);
-  assert.deepEqual(getAllowedPromotionTargets(3), [1, 2]);
+  assert.deepEqual(getAllowedPromotionTargets(2), [3]);
+  assert.deepEqual(getAllowedPromotionTargets(3), []);
   assert.deepEqual(getAllowedPromotionTargets(null), [1, 2, 3]);
   assert.deepEqual(getAllowedPromotionTargets(3, { 3: [1] }), [1]);
 

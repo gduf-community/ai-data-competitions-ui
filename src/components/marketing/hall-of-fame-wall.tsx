@@ -35,7 +35,7 @@ export function HallOfFamePersonCard({
       <Link
         href={`/hall-of-fame/people/${encodeURIComponent(member.userId)}`}
         aria-label={`查看${member.displayName}的名人堂人物档案`}
-        className="flex h-full min-w-0 items-start gap-3 p-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:gap-4 sm:p-4"
+        className="flex h-full min-w-0 items-start gap-3 p-3.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-900 sm:gap-4 sm:p-4"
       >
         <Avatar className="size-14 shrink-0 border border-slate-200/80 bg-[#dfe5e7] sm:size-16">
           {portrait ? (
@@ -130,23 +130,28 @@ export function HallOfFameWall({ levels }: { levels: PublicHallOfFameLevelDetail
       </header>
 
       <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+        {total === 0 && (
+          <p className="py-8 text-base text-slate-600">名人堂暂未公布公开成员。</p>
+        )}
         {HALL_OF_FAME_LEVEL_ORDER.map((level) => {
           const detail = byLevel.get(level);
+          const meta = HALL_OF_FAME_LEVEL_CONFIG[level];
           return (
             <section
               key={level}
               id={getHallOfFameLevelSlug(level)}
+              data-level={level}
               className="scroll-mt-24 py-10 sm:py-12"
             >
               <header className="hall-of-fame-enter mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-2 bg-[#e8ecef] px-4 py-4 sm:px-5">
                 <h2 className="text-3xl font-semibold tracking-[-0.03em]">
-                  {detail?.name || HALL_OF_FAME_LEVEL_CONFIG[level].name}
+                  {meta.name}
                 </h2>
                 <p className="text-sm text-slate-600">
                   共 {detail?.counts.total ?? 0} 人 · 现役 {detail?.counts.serving ?? 0} · 荣誉 {detail?.counts.honorary ?? 0}
                 </p>
                 <p className="w-full max-w-[52ch] text-sm leading-6 text-slate-600 md:ml-auto md:w-auto">
-                  {detail?.description || HALL_OF_FAME_LEVEL_CONFIG[level].description}
+                  {meta.description}
                 </p>
               </header>
 

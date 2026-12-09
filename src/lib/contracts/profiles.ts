@@ -578,7 +578,7 @@ export const publicHallOfFameLevelMemberSchema = z.object({
   displayMajor: z.string().nullable().optional(),
   honorTitle: z.string().nullable().optional(),
   awardProject: z.string().nullable().optional(),
-  bio: z.string(),
+  bio: z.string().optional(),
   inductionYear: z.number().int().nullable().optional(),
   portraitUrl: z.string().nullable().optional(),
   portraitThumbUrl: z.string().nullable().optional(),

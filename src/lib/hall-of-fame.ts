@@ -33,7 +33,7 @@ export const HALL_OF_FAME_LEVEL_CONFIG: Record<
     name: "地英",
     shortName: "地英",
     description: "名人堂第二等级，收录经正式核验取得优秀竞赛成绩的成员。",
-    allowedPromotionTargets: [1, 3],
+    allowedPromotionTargets: [3],
     policyConfirmed: true,
   },
   3: {
@@ -41,7 +41,7 @@ export const HALL_OF_FAME_LEVEL_CONFIG: Record<
     name: "人杰",
     shortName: "人杰",
     description: "名人堂第三等级，收录经正式核验入选的竞赛优秀成员。",
-    allowedPromotionTargets: [1, 2],
+    allowedPromotionTargets: [],
     policyConfirmed: true,
   },
 };
