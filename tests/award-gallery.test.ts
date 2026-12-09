@@ -22,10 +22,10 @@ const summary = { competitionId, competitionTitle: "合成比赛完整名称", c
 const page: AwardCompetitionCertificates = { ...summary, year: 2030, levels: [{ level: "一等奖", certificateCount: 200 }],
   awards: [{ id: competitionId, userName: "合成上传者", memberNames: ["合成成员甲", "合成成员乙"], competitionTitle: "历史名称", awardLevel: "一等奖", level: "一等奖", imageUrl: "/api/portal/assets?fixture=1" }],
   page: { limit: 24, nextCursor: "next", previousCursor: "previous" } };
-function evaluate(file: string, dependencies: Record<string, unknown>) {
+function evaluate(file: string, dependencies: Record<string, unknown>, globals: Record<string, unknown> = {}) {
   const sandboxModule = { exports: {} };
   const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  vm.runInNewContext(code, { module: sandboxModule, exports: sandboxModule.exports, URLSearchParams, Map, Set, Number, Error,
+  vm.runInNewContext(code, { ...globals, module: sandboxModule, exports: sandboxModule.exports, URLSearchParams, Map, Set, Number, Error,
     require: (name: string) => name in dependencies ? dependencies[name] : require(name) });
   return sandboxModule.exports;
 }
@@ -321,4 +321,48 @@ test("data error retry refreshes server data before resetting its boundary", () 
   }
   assert.equal(clickRetry(tree), true);
   assert.deepEqual(actions, ["refresh", "reset"]);
+});
+
+test("overview keeps zero counts visible and does not sum repeated competitions across years", () => {
+  const empty = renderToStaticMarkup(React.createElement(AwardOverview, { data: {
+    totals: { yearCount: 0, competitionCount: 0, certificateCount: 0 }, years: [],
+  } }));
+  assert.match(empty, /aria-label="累计成果速览"/);
+  for (const unit of ["份", "项", "年"]) assert.ok(empty.includes(`aria-label="0${unit}"`));
+  assert.match(empty, /暂无已通过审核的获奖证书/);
+  assert.doesNotMatch(empty, /获奖年份目录|<img\b/);
+  const otherId = "22222222-2222-4222-8222-222222222222";
+  const entry = { competitionId, competitionTitle: "同名合成赛事", certificateCount: 2 };
+  const html = renderToStaticMarkup(React.createElement(AwardOverview, { data: {
+    totals: { yearCount: 2, competitionCount: 2, certificateCount: 30 },
+    years: [
+      { year: 2030, competitionCount: 2, certificateCount: 28, competitions: [{ ...entry, certificateCount: 3 }, { ...entry, competitionId: otherId, certificateCount: 25 }] },
+      { year: 2029, competitionCount: 1, certificateCount: 2, competitions: [entry] },
+    ],
+  } }));
+  assert.match(html, /aria-label="30份"/); assert.match(html, /aria-label="2项"/);
+  assert.doesNotMatch(html, /aria-label="3项"|<img\b/);
+  for (const [year, id] of [[2029, competitionId], [2030, competitionId], [2030, otherId]]) assert.ok(html.includes(`href="/awards/year/${year}/${id}"`));
+});
+
+test("overview year buttons still scroll when IntersectionObserver is unavailable", () => {
+  const effects: Array<() => unknown> = [];
+  const scrolled: unknown[] = [];
+  const active: unknown[] = [];
+  const element = { scrollIntoView: (options: unknown) => scrolled.push(options) };
+  const { AwardYearToc } = evaluate("src/components/marketing/award-gallery/year-toc.tsx", {
+    react: { useState: (value: unknown) => [value, (next: unknown) => active.push(next)], useEffect: (effect: () => unknown) => effects.push(effect) },
+  }, { IntersectionObserver: undefined, document: { getElementById: () => element }, window: { matchMedia: () => ({ matches: true }) } }) as {
+    AwardYearToc: (props: { years: Array<{ year: number; competitionCount: number }> }) => React.ReactElement;
+  };
+  const tree = AwardYearToc({ years: [{ year: 2030, competitionCount: 2 }] });
+  assert.doesNotThrow(() => effects.forEach(effect => effect()));
+  function clickYear(node: React.ReactNode): boolean {
+    if (!React.isValidElement<{ children?: React.ReactNode; onClick?: () => void }>(node)) return false;
+    if (node.type === "button") { node.props.onClick!(); return true; }
+    return React.Children.toArray(node.props.children).some(clickYear);
+  }
+  assert.equal(clickYear(tree), true);
+  assert.deepEqual(active, [2030]);
+  assert.deepEqual(JSON.parse(JSON.stringify(scrolled)), [{ behavior: "auto", block: "start" }]);
 });
