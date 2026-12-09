@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import type { Control, FieldPathByValue, FieldValues, SubmitHandler, UseFormReturn } from "react-hook-form";
 
@@ -24,6 +24,9 @@ export function AuthForm<T extends FieldValues>({
   footer: ReactNode;
   fieldsClassName?: string;
 }) {
+  // Keep fields disabled until React can intercept credential submission.
+  const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+
   return (
     <div className={cn("flex flex-col gap-6", className)} {...containerProps}>
       <Card>
@@ -33,9 +36,14 @@ export function AuthForm<T extends FieldValues>({
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
+            <form method="post" onSubmit={form.handleSubmit(onSubmit)}>
               <div className="grid gap-6">
-                <div className={fieldsClassName}>{children}</div>
+                <fieldset disabled={!hydrated} className={cn("min-w-0", fieldsClassName)}>{children}</fieldset>
+                {!hydrated && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    正在加载安全表单，请稍候。如长时间没有响应，请刷新页面并确认已启用 JavaScript。
+                  </p>
+                )}
                 {footer}
               </div>
             </form>
