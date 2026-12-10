@@ -209,6 +209,10 @@
         },
         {
           "file": "tests/web-transport.test.ts",
+          "name": "public read BFF diagnostics finish before a stalled body and retain only numeric timings and an API response id"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
           "name": "actual BFF keeps private failures and upstream public asset cache semantics"
         },
         {
@@ -267,6 +271,10 @@
         {
           "file": "tests/web-transport.test.ts",
           "name": "actual proxy preserves public denial, access failures, CSRF cookies and successful page handoff"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "gate diagnostics retain API response ids and failures without logging caller data"
         },
         {
           "file": "tests/web-transport.test.ts",

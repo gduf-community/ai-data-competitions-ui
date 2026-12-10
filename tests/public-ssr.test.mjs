@@ -24,6 +24,49 @@ const block = ({ children }) => React.createElement("section", null, children);
 const empty = () => null;
 const notice = { id: "notice-1", title: "公开通知", content: "<p>公开正文</p>", priority: "normal", deliveryScope: "global", competitionId: "competition-1" };
 
+test("SSR read diagnostics finish after JSON and preserve empty, failure and optional-404 semantics", async () => {
+  const logs = [], apiId = "00000000-0000-4000-8000-000000000148";
+  const transport = evaluate("src/lib/web-transport.ts", {}, { URL, Headers, performance,
+    console: { info: (...args) => logs.push(args.join(" ")) },
+    process: { env: { API_ORIGIN: "http://127.0.0.1:3001", WEB_TRUSTED_ORIGIN: "https://business.example.invalid", WEB_RELEASE_MODE: "trusted", API_SERVICE_TOKEN: "a".repeat(64) } },
+  });
+  let upstream, failure, controller;
+  const { readAPI, readOptionalAPI } = evaluate("src/lib/web-api.ts", {
+    "server-only": {}, "next/headers": { headers: async () => new Headers({ cookie: "session=synthetic-private-cookie", "x-request-id": "synthetic-caller-id" }) },
+    "@/lib/web-transport": transport, "@/lib/award-gallery": { permittedAwardGalleryServerRead: () => false },
+  }, { URL, AbortSignal, performance, fetch: async (_url, init) => {
+    assert.equal(new Headers(init.headers).has("x-request-id"), false);
+    assert.equal(init.cache, "no-store"); assert.equal(init.redirect, "manual"); assert.ok(init.signal);
+    if (failure) throw failure;
+    return upstream;
+  } });
+  upstream = new Response(new ReadableStream({ start(value) { controller = value; } }), { headers: { "x-request-id": apiId } });
+  const pending = readAPI("/api/awards?synthetic-private-query");
+  await turn();
+  assert.equal(logs.length, 0, "SSR timing must wait for its JSON read without claiming page completion");
+  controller.enqueue(new TextEncoder().encode("[]")); controller.close();
+  assert.deepEqual(await pending, []);
+  let record = JSON.parse(logs.at(-1).slice("[web:public-read] ".length));
+  assert.equal(record.phase, "ssr"); assert.equal(record.apiRequestId, apiId); assert.equal(record.failed, false);
+  assert.ok(record.totalMs >= record.headersMs && Number.isFinite(record.totalMs));
+  for (const status of [404, 500, 503]) {
+    upstream = new Response("synthetic-private-error", { status, headers: { "x-request-id": apiId } });
+    if (status === 404) assert.equal(await readOptionalAPI("/api/awards/missing"), null);
+    else await assert.rejects(readOptionalAPI("/api/awards/missing"), error => error.status === status);
+    record = JSON.parse(logs.at(-1).slice("[web:public-read] ".length));
+    assert.equal(record.upstreamStatus, status); assert.equal(record.failed, true);
+  }
+  upstream = new Response("malformed-json", { headers: { "x-request-id": "synthetic-private-invalid-id" } });
+  await assert.rejects(readAPI("/api/awards"));
+  record = JSON.parse(logs.at(-1).slice("[web:public-read] ".length));
+  assert.equal(record.upstreamStatus, 200); assert.equal(record.failed, true); assert.equal(record.apiRequestId, null);
+  failure = new DOMException("synthetic-private-timeout", "TimeoutError");
+  await assert.rejects(readAPI("/api/awards"));
+  record = JSON.parse(logs.at(-1).slice("[web:public-read] ".length));
+  assert.equal(record.upstreamStatus, null); assert.equal(record.headersMs, null); assert.equal(record.failed, true);
+  assert.doesNotMatch(logs.join("\n"), /synthetic-(private|caller)|Bearer|127\.0\.0\.1/);
+});
+
 test("reduced motion preserves the SSR child structure during hydration", () => {
   const children = [React.createElement("p", { key: "one" }, "公开正文"), React.createElement("p", { key: "two" }, "第二段")];
   for (const [file, name] of [
