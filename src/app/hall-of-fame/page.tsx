@@ -44,7 +44,7 @@ export default async function HallOfFamePage() {
                 >
                   <Avatar className="size-12 shrink-0 sm:size-14">
                     {portrait && <AvatarImage src={portrait} alt="" loading="lazy" className="object-cover" />}
-                    <AvatarFallback aria-hidden="true" className="bg-[#f0ebe1] font-semibold text-[#6a5142] dark:bg-secondary dark:text-secondary-foreground">
+                    <AvatarFallback aria-hidden="true" className="bg-secondary font-semibold text-secondary-foreground">
                       {entry.userName.trim().charAt(0) || "誉"}
                     </AvatarFallback>
                   </Avatar>

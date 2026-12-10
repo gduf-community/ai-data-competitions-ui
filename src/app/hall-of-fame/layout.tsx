@@ -5,7 +5,7 @@ import { PortalNavbar } from "@/components/marketing/portal-navbar";
 
 export default function HallOfFameLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col bg-[#f8f5ef] text-foreground dark:bg-background">
+    <div className="flex min-h-svh flex-col bg-background text-foreground">
       <PortalNavbar />
       {children}
       <PortalFooter />

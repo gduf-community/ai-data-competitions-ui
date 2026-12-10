@@ -35,7 +35,7 @@ export function HallOfFamePersonCard({ member }: { member: PublicHallOfFameLevel
             {portrait && (
               <AvatarImage src={portrait} alt="" loading="lazy" decoding="async" className="object-cover" />
             )}
-            <AvatarFallback aria-hidden="true" className="bg-[#f0ebe1] text-base font-semibold text-[#6a5142] dark:bg-secondary dark:text-secondary-foreground">
+            <AvatarFallback aria-hidden="true" className="bg-secondary text-base font-semibold text-secondary-foreground">
               {member.displayName.trim().charAt(0) || "誉"}
             </AvatarFallback>
           </Avatar>
@@ -88,7 +88,7 @@ export function HallOfFameWall({ levels }: { levels: PublicHallOfFameLevelDetail
             查看竞赛优秀成员的代表获奖项目与感言。
           </p>
         </div>
-        <Card className="hall-of-fame-enter hall-of-fame-delay-1 rounded-3xl border-[#e7dfd3] bg-[#fffdf9] px-4 py-5 sm:px-6 sm:py-6 dark:border-border dark:bg-card">
+        <Card className="hall-of-fame-enter hall-of-fame-delay-1 rounded-3xl border-border bg-card px-4 py-5 sm:px-6 sm:py-6">
           <dl className="grid grid-cols-[1.15fr_1fr_1fr] items-end gap-2 sm:gap-4">
             {metrics.map(({ label, value }, index) => (
               <div key={label} className="flex min-w-0 flex-col-reverse gap-2">
@@ -111,7 +111,7 @@ export function HallOfFameWall({ levels }: { levels: PublicHallOfFameLevelDetail
         </p>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[10.75rem_minmax(0,1fr)] lg:gap-6">
-          <nav aria-label="名人堂等级" className="hall-of-fame-enter hall-of-fame-delay-1 rounded-2xl border border-[#e7dfd3] bg-[#fffdf9] p-2 lg:sticky lg:top-28 lg:p-2.5 dark:border-border dark:bg-card">
+          <nav aria-label="名人堂等级" className="hall-of-fame-enter hall-of-fame-delay-1 rounded-2xl border border-border bg-card p-2 lg:sticky lg:top-28 lg:p-2.5">
             <ul className="grid grid-cols-3 gap-1 lg:grid-cols-1">
               {HALL_OF_FAME_LEVEL_ORDER.map((level) => (
                 <li key={level} className="min-w-0">
@@ -137,7 +137,7 @@ export function HallOfFameWall({ levels }: { levels: PublicHallOfFameLevelDetail
                   id={slug}
                   data-level={level}
                   aria-labelledby={`${slug}-title`}
-                  className="scroll-mt-28 rounded-3xl border border-[#e7dfd3] bg-[#fffdf9] p-3.5 target:border-primary/50 sm:p-5 dark:border-border dark:bg-background"
+                  className="scroll-mt-28 rounded-3xl border border-border bg-card p-3.5 target:border-primary/50 sm:p-5"
                 >
                   <header className="hall-of-fame-enter mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 sm:mb-5">
                     <h2 id={`${slug}-title`} className="text-2xl font-semibold tracking-tight sm:text-3xl">

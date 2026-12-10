@@ -40,11 +40,11 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
         返回{levelMeta.name}光荣榜
       </Link>
 
-      <Card className="hall-of-fame-enter hall-of-fame-delay-1 mt-4 rounded-3xl border-[#e7dfd3] bg-[#fffdf9] p-5 sm:p-8 dark:border-border dark:bg-card">
+      <Card className="hall-of-fame-enter hall-of-fame-delay-1 mt-4 rounded-3xl border-border bg-card p-5 sm:p-8">
         <div className="flex flex-wrap items-start gap-4 sm:items-center sm:gap-7">
           <Avatar className="size-20 shrink-0 sm:size-28">
             {portrait && <AvatarImage src={portrait} alt="" className="object-cover" />}
-            <AvatarFallback aria-hidden="true" className="bg-[#f0ebe1] text-3xl font-semibold text-[#6a5142] dark:bg-secondary dark:text-secondary-foreground">
+            <AvatarFallback aria-hidden="true" className="bg-secondary text-3xl font-semibold text-secondary-foreground">
               {displayName.charAt(0) || "誉"}
             </AvatarFallback>
           </Avatar>
@@ -63,7 +63,7 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
             {identity && <p className="mt-3 break-words text-sm leading-6 text-muted-foreground">{identity}</p>}
           </div>
           {inductionYear && (
-            <dl className="flex min-w-0 flex-col-reverse gap-1 rounded-2xl bg-[#f6f1e8] px-4 py-3 dark:bg-secondary">
+            <dl className="flex min-w-0 flex-col-reverse gap-1 rounded-2xl bg-secondary px-4 py-3 dark:bg-secondary">
               <dt className="text-sm text-muted-foreground">入选年份</dt>
               <dd className="text-2xl font-semibold text-primary tabular-nums dark:text-secondary-foreground">{inductionYear}</dd>
             </dl>
@@ -81,7 +81,7 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
       )}
 
       {entry.bio && (
-        <Card className="hall-of-fame-enter hall-of-fame-delay-2 mt-4 gap-0 rounded-3xl border-[#e7dfd3] bg-[#fffdf9] p-0 dark:border-border dark:bg-card">
+        <Card className="hall-of-fame-enter hall-of-fame-delay-2 mt-4 gap-0 rounded-3xl border-border bg-card p-0">
           <CardContent className="px-5 py-6 sm:px-8">
             <h2 className="text-lg font-semibold tracking-tight">获奖感言</h2>
             <blockquote className="mt-3 max-w-[60ch] whitespace-pre-wrap break-words text-lg leading-8 sm:text-xl">
