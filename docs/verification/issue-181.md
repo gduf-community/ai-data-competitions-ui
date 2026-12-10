@@ -2,7 +2,7 @@
 
 C 原来的前四张原生图片不能覆盖真实首屏：禁用页面 JavaScript 后，390×844 可见 2 张且有 2 个 img；1440×900 可见 8 张却仅有 4 个 img；1440×1800 可见 20 张却仅有 4 个 img。修复将 C 当前最多 24 条全部交给原生 lazy，在首 HTML 提供候选，避免首屏等待 hydration/普通 observer。没有增加 priority、preload、调度器或其他页查询。
 
-另一个真实故障是首页在缺少 IntersectionObserver 时，Framer useInView 抛出构造异常，整页落入错误边界。现有 FadeInOnScroll 内的兼容 hook 让 Framer 观察空 ref，能力缺失时显示最终状态；AwardWall 和 StaggerChildren 复用同一个回退。普通浏览器继续原有观察与动画。首页证书仍在已测得远离首屏的位置使用 LazyFillImage 的近视口 gate；动态授权素材仍 unoptimized。
+另一个真实故障是首页在缺少 IntersectionObserver 时，Framer useInView 抛出构造异常，整页落入错误边界。现有 FadeInOnScroll 内的兼容 hook 让 Framer 观察空 ref，能力缺失时显示最终状态；StaggerChildren 复用同一个回退；AwardWall的逐卡透明门控在下述可见性回归后移除。普通浏览器继续原有观察与动画。首页证书仍在已测得远离首屏的位置使用 LazyFillImage 的近视口 gate；动态授权素材仍 unoptimized。
 
 ## 固定环境与原始证据
 
@@ -38,6 +38,12 @@ C 原来的前四张原生图片不能覆盖真实首屏：禁用页面 JavaScri
 
 修复后的三个无 JS 几何样例均为当前 24 个 img，所有 2/8/20 个可见项均从 HTML 可发现。首页移除 IO 后证书图、标题、详情入口可用且无构造异常。更新既有 `tests/verify-awards-gallery.mjs`，加入高视口无 JS 和可选首页无 IO 场景。fixture 可提供 `homepageAwardId`；合成 ingress 可设置 `TEST_BROWSER_CLIENT_IP_PREFIX=127.0.0.`，为各独立场景分配测试客户端，生产限流不变。
 
-组件回归 26/26、目标 lint、完整 lint（2 个既有 warning）、typecheck、生产 build 通过。详情链接、动态素材校验、坏图回退未改。截图见[高视口](../screenshots/issue-181-high-viewport.png)、[无 IO 首页](../screenshots/issue-181-home-no-observer.png)，均为合成资料。当前含fixture的14项入库浏览器检查通过。
+组件回归 26/26、目标 lint、完整 lint（2 个既有 warning）、typecheck、生产 build 通过。详情链接、动态素材校验、坏图回退未改。截图见[高视口](../screenshots/issue-181-high-viewport.png)、[无 IO 首页](../screenshots/issue-181-home-no-observer.png)，均为合成资料。当前含fixture的16项入库浏览器检查通过，包含普通、减少动态效果和无IO三模式的实际可见性。
 
 回滚本 PR 的 C 策略与兼容 hook 即恢复原行为；不需要数据库、存储或部署配置变更。真实 OSS、Safari/手机/微信、历史裁剪缩略图与生产性能不在已验证范围。
+
+## 内容可见性补充（2026-12-10）
+
+真实配对浏览器中，首页图片已解码、observer已命中视口，但逐卡包装器的inline opacity仍为0，持续30秒未显示。以下载完成截图不足以签收。移除AwardCard逐卡透明/位移/缩放包装，让证书卡片默认可见；保留网格滚动变换，减少动态效果用CSS直接禁用该变换。没有引入新的调度或状态。该修复针对已复现的显示阻断，不据此归因到具体库内部或声称主线程/CWV收益。
+
+在本PR自身的新构建与API #179实现上，已有探针16项检查通过：普通、reduced-motion和无IO三种模式都在滚动后核验图片解码及所有祖先opacity非0，另有高视口无JS、A/B/C导航和分页检查。早期80份C性能样本保留其原构建和源摘要，未冒充此后首页修复的性能样本；最终配对指标由#64复核。

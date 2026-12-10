@@ -100,26 +100,28 @@ try {
   }
   if (fixture?.homepageAwardId) {
     assert.match(fixture.homepageAwardId, /^[0-9a-f-]{36}$/i);
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: testHeaders() });
-    await context.addInitScript(() => { window.IntersectionObserver = undefined; });
-    try {
-      const page = await context.newPage();
-      const errors = [];
-      page.on("pageerror", error => errors.push(error.message));
-      await page.goto(new URL("/", origin).href);
-      const card = page.locator(`a[href="/awards/${fixture.homepageAwardId}"]`);
-      await card.scrollIntoViewIfNeeded();
-      await page.waitForFunction(id => {
-        const card = document.querySelector(`a[href="/awards/${id}"]`);
-        const image = card?.querySelector("img");
-        if (!image?.complete || !image.naturalWidth) return false;
-        for (let node = card; node; node = node.parentElement) if (getComputedStyle(node).opacity === "0") return false;
-        return true;
-      }, fixture.homepageAwardId);
-      assert.deepEqual(errors, []);
-      assert.equal(await page.getByRole("heading", { name: "加载失败", exact: true }).count(), 0);
-      checks.push({ intersectionObserver: false, homepageCardVisible: true });
-    } finally { await context.close(); }
+    for (const mode of ["normal", "reduced", "no-observer"]) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: mode === "reduced" ? "reduce" : "no-preference", extraHTTPHeaders: testHeaders() });
+      if (mode === "no-observer") await context.addInitScript(() => { window.IntersectionObserver = undefined; });
+      try {
+        const page = await context.newPage();
+        const errors = [];
+        page.on("pageerror", error => errors.push(error.message));
+        await page.goto(new URL("/", origin).href);
+        const card = page.locator(`a[href="/awards/${fixture.homepageAwardId}"]`);
+        await card.scrollIntoViewIfNeeded();
+        await page.waitForFunction(id => {
+          const card = document.querySelector(`a[href="/awards/${id}"]`);
+          const image = card?.querySelector("img");
+          if (!image?.complete || !image.naturalWidth) return false;
+          for (let node = card; node; node = node.parentElement) if (getComputedStyle(node).opacity === "0") return false;
+          return true;
+        }, fixture.homepageAwardId);
+        assert.deepEqual(errors, []);
+        assert.equal(await page.getByRole("heading", { name: "加载失败", exact: true }).count(), 0);
+        checks.push({ mode, intersectionObserver: mode !== "no-observer", homepageCardVisible: true });
+      } finally { await context.close(); }
+    }
   }
   await writeFile(join(output, "report.json"), JSON.stringify({ browser: browser.version(), checks }, null, 2));
   console.log(JSON.stringify({ browser: browser.version(), checks: checks.length, output }));
