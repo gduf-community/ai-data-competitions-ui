@@ -55,7 +55,7 @@ export function CertificateCard({ award, variant = "gallery", level, nearViewpor
     )}>
       <Link
         href={`/awards/${encodeURIComponent(award.id)}`}
-        prefetch={featured ? undefined : false}
+        prefetch={false}
         className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         aria-label={featured ? `查看 ${award.competitionTitle} 奖状详情` : undefined}
       >
