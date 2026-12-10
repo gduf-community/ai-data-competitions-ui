@@ -159,8 +159,8 @@ export function LazyFillImage({
       onError={event => {
         // One alternative only; both addresses came from the qualified DTO.
         const failedSrc = event.currentTarget.currentSrc;
-        const retrySrc = failedSrc === event.currentTarget.src ? fallbackSrc : src;
-        const failed = !pictureSources.length || !retrySrc || new URL(retrySrc, event.currentTarget.baseURI).href === failedSrc;
+        const retrySrc = pictureSources.length ? [fallbackSrc, src].find(candidate => candidate && new URL(candidate, event.currentTarget.baseURI).href !== failedSrc) : undefined;
+        const failed = !retrySrc;
         setLoadState({key: sourceKey, failed, sourcesFailed: true, retrySrc});
       }}
     />
