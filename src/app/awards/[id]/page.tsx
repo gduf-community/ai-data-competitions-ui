@@ -33,9 +33,9 @@ export default async function AwardDetailPage({
             <Link href="/awards" className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary">返回荣誉展示</Link>
           </nav>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_360px]">
-            <Card className="overflow-hidden border-slate-200/70 bg-white/92 shadow-sm">
+            <Card className="overflow-hidden border-border bg-card shadow-sm">
               <CardContent className="p-0">
-                <div className="relative aspect-[4/3] w-full bg-slate-100">
+                <div className="relative aspect-[4/3] w-full bg-muted">
                   <LazyFillImage
                     src={award.imageUrl}
                     sourceSets={buildAwardPictureSources(award.imageSources, "detail")}
@@ -49,18 +49,18 @@ export default async function AwardDetailPage({
               </CardContent>
             </Card>
 
-            <Card className="border-slate-200/70 bg-white/96 shadow-sm">
+            <Card className="border-border bg-card shadow-sm">
               <CardContent className="flex h-full flex-col gap-5 p-6">
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-amber-700">
+                  <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
                     <Trophy className="size-5" />
                     <span className="text-sm font-medium">奖状详情</span>
                   </div>
                   <div className="space-y-2">
-                    <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
+                    <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                       {award.competitionTitle}
                     </h1>
-                    <p className="text-sm leading-6 text-slate-600">
+                    <p className="text-sm leading-6 text-muted-foreground">
                       荣誉展示中的获奖证书，可查看证书大图与基础获奖信息。
                     </p>
                   </div>
@@ -70,7 +70,7 @@ export default async function AwardDetailPage({
                   {displayAwardLevel(award) ? (
                     <Badge
                       variant="secondary"
-                      className="rounded-full bg-amber-50 text-amber-800 hover:bg-amber-50"
+                      className="rounded-full bg-amber-50 text-amber-800 hover:bg-amber-50 dark:bg-amber-400/10 dark:text-amber-300"
                     >
                       <Award className="size-3" />
                       {displayAwardLevel(award)}
@@ -79,7 +79,7 @@ export default async function AwardDetailPage({
                   {award.awardYear != null ? (
                     <Badge
                       variant="outline"
-                      className="rounded-full border-slate-200 bg-slate-50 text-slate-700"
+                      className="rounded-full border-border bg-muted/50 text-muted-foreground"
                     >
                       <Calendar className="size-3" />
                       年份：{award.awardYear}
@@ -94,7 +94,7 @@ export default async function AwardDetailPage({
                       <Badge
                         key={name}
                         variant="outline"
-                        className="rounded-full border-slate-200 bg-slate-50 text-slate-700"
+                        className="rounded-full border-border bg-muted/50 text-muted-foreground"
                       >
                         获奖人：{name}
                       </Badge>
@@ -102,21 +102,21 @@ export default async function AwardDetailPage({
                   {award.memberNames.length > 6 ? (
                     <Badge
                       variant="outline"
-                      className="rounded-full border-slate-200 bg-slate-50 text-slate-700"
+                      className="rounded-full border-border bg-muted/50 text-muted-foreground"
                     >
                       +{award.memberNames.length - 6} 人
                     </Badge>
                   ) : null}
                   <Badge
                     variant="outline"
-                    className="rounded-full border-slate-200 bg-slate-50 text-slate-700"
+                    className="rounded-full border-border bg-muted/50 text-muted-foreground"
                   >
                     <Calendar className="size-3" />
                     上传日期：{new Date(award.createdAt).toLocaleDateString("zh-CN")}
                   </Badge>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 text-sm text-slate-600">
+                <div className="rounded-2xl border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
                   该奖状已通过审核，并展示在荣誉展示中。
                 </div>
 
