@@ -61,7 +61,7 @@ export function CertificateCard({ award, variant = "gallery", level, nearViewpor
       >
         <div className="relative aspect-[4/3] overflow-hidden">
           <LazyFillImage
-            src={award.imageUrl}
+            src={award.imageUrl || award.imageSources?.find(source => source.imageUrl)?.imageUrl}
             sourceSets={buildAwardPictureSources(award.imageSources, variant)}
             fallbackSrc={award.imageSources?.find(source => source.maxDimension === 960)?.imageUrl}
             alt={featured ? award.competitionTitle : `${award.competitionTitle} ${level ?? ""} ${members}获奖证书`}

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const PAGE_SIZE = 20;
-const MAX_PAGE = 500;
+const MAX_PAGE = 10_000 / PAGE_SIZE + 1;
 
 function parsePage(raw: string | null) {
   if (!raw) return 1;
@@ -28,8 +28,8 @@ export async function GET(request: Request) {
       Number.isFinite(result.total) && result.total >= 0
         ? result.total
         : result.notices.length;
-    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-    if (page > pages && total > 0) {
+    const pages = Math.min(MAX_PAGE, Math.max(1, Math.ceil(total / PAGE_SIZE)));
+    if (page > pages) {
       page = pages;
       result = await listPublishedNoticePage(PAGE_SIZE, (page - 1) * PAGE_SIZE);
     }

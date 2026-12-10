@@ -37,7 +37,7 @@ export default async function AwardDetailPage({
               <CardContent className="p-0">
                 <div className="relative aspect-[4/3] w-full bg-muted">
                   <LazyFillImage
-                    src={award.imageUrl}
+                    src={award.imageUrl || award.imageSources?.find(source => source.imageUrl)?.imageUrl}
                     sourceSets={buildAwardPictureSources(award.imageSources, "detail")}
                     fallbackSrc={award.imageSources?.find(source => source.maxDimension === 960)?.imageUrl}
                     alt={`${award.competitionTitle} 奖状`}

@@ -380,6 +380,45 @@ test("readable notice route paginates and clamps an out-of-range page", async ()
   assert.doesNotMatch(clampedHtml, /href="\/read\/notifications\?page=4"/);
 });
 
+test("readable notice route reaches the API offset boundary without a looping next link", async () => {
+  for (const total of [10_001, 10_021]) {
+    const notices = Array.from({ length: total }, (_, index) => ({
+      id: `notice-${index + 1}`,
+      title: `公开通知 ${index + 1}`,
+      content: "<p>通知正文</p>",
+      priority: "normal",
+      deliveryScope: "global",
+      publishedAt: "2026-06-01T00:00:00.000Z",
+    }));
+    const offsets = [];
+    const route = noticeRoute(async (_limit, offset) => {
+      offsets.push(offset);
+      return notices;
+    });
+    const first = await route(new Request("http://localhost/read/notifications?page=500"));
+    const next = (await first.text()).match(/rel="next" href="([^"]+)"/)[1];
+    assert.equal(next, "/read/notifications?page=501");
+    const last = await route(new Request(new URL(next, "http://localhost")));
+    assert.equal(last.status, 200);
+    const html = await last.text();
+    assert.match(html, /当前第 501 \/ 501 页/);
+    assert.match(html, /公开通知 10001/);
+    assert.doesNotMatch(html, /rel="next"/);
+    assert.equal(offsets.at(-1), 10_000);
+    assert.ok(offsets.every(offset => offset <= 10_000));
+  }
+});
+
+test("readable notice route returns an empty bookmarked page to page one", async () => {
+  const route = noticeRoute(async () => []);
+  const response = await route(new Request("http://localhost/read/notifications?page=2"));
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /当前第 1 \/ 1 页，共 0 条公开通知/);
+  assert.match(html, /暂无公开通知/);
+  assert.doesNotMatch(html, /rel="next"/);
+});
+
 test("readable experience route returns real 200, 404 and 503", async () => {
   const success = experienceRoute(async (userId, postId) => {
     assert.equal(userId, "user-1");

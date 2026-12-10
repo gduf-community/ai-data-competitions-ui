@@ -585,8 +585,8 @@
     },
     {
       "entry": "src/app/read/notifications/route.ts",
-      "sha256": "a27c4871d4f5dfa1ee3a0dd39b0674e921c9a4fa95dbce914a4831fc0aa2a9e8",
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
+      "sha256": "0c88b9a3212e30583b5c18112f1cb00c704daf1d8f7465d132d541ecf7f8d5c5",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\n2026-12-10 final review repair: same-name attachment row identities and legacy visibility are retained; notification pages respect the existing API offset bound, including empty results; qualified image candidates remain usable when the compatibility URL is empty. Actual before/after and paired verification are separate evidence, not independent approval.",
       "handlers": {
         "GET": {
           "controls": {
@@ -613,6 +613,16 @@
         {
           "file": "tests/read-routes.test.mjs",
           "name": "readable notice route paginates and clamps an out-of-range page"
+        },
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable notice route reaches the API offset boundary without a looping next link",
+          "sha256": "f05a4f27235bbfc38b4efd77de8d63c8cbb8ac57cc046cd750d09c0645ef9839"
+        },
+        {
+          "file": "tests/read-routes.test.mjs",
+          "name": "readable notice route returns an empty bookmarked page to page one",
+          "sha256": "f05a4f27235bbfc38b4efd77de8d63c8cbb8ac57cc046cd750d09c0645ef9839"
         }
       ]
     },

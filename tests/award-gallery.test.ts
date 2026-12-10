@@ -470,3 +470,30 @@ test("shared detail URL has an overview return and labels the upload date withou
   mode = "failed";
   await assert.rejects(Detail({ params: Promise.resolve({ id: competitionId }) }), error => error === failed);
 });
+
+test("gallery retains a qualified image candidate when the compatibility URL is empty", () => {
+  const data = { ...page, awards: [{ ...page.awards[0], imageUrl: "", imageSources: [
+    { maxDimension: 960 as const, imageUrl: "/api/portal/assets?qualified=medium" },
+    { maxDimension: 1920 as const, imageUrl: "" },
+  ] }] };
+  const html = renderToStaticMarkup(React.createElement(AwardCompetition, { data }));
+  assert.match(html, /<img /);
+  assert.match(html, /src="\/api\/portal\/assets\?qualified=medium"/);
+  assert.doesNotMatch(html, /奖状图片暂不可用/);
+});
+
+test("detail renders each remaining qualified tier when the compatibility URL is empty", async () => {
+  for (const maxDimension of [320, 960] as const) {
+    const { default: Detail } = evaluate("src/app/awards/[id]/page.tsx", {
+      "next/link": link,
+      "@/lib/web-data": { getVisibleAwardById: async () => ({
+        ...page.awards[0], competitionId, createdAt: "2030-01-01T00:00:00Z", imageUrl: "",
+        imageSources: [{ maxDimension, imageUrl: "/api/portal/assets?qualified=remaining" }],
+      }) },
+    }) as { default: (props: { params: Promise<{ id: string }> }) => Promise<React.ReactElement> };
+    const html = renderToStaticMarkup(await Detail({ params: Promise.resolve({ id: competitionId }) }));
+    assert.match(html, /<picture>/);
+    assert.match(html, /src="\/api\/portal\/assets\?qualified=remaining"/);
+    assert.doesNotMatch(html, /暂无图片/);
+  }
+});
