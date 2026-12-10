@@ -21,9 +21,13 @@ const output = resolve(".verification/awards-gallery");
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath });
 const checks = [];
+// Optional headers target only an existing disposable test ingress, never production.
+let testClient = 210;
+const testHeaders = () => process.env.TEST_BROWSER_CLIENT_IP_PREFIX
+  ? { "x-test-client-ip": process.env.TEST_BROWSER_CLIENT_IP_PREFIX + (++testClient) } : undefined;
 try {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-    const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    const context = await browser.newContext({ viewport, reducedMotion: "reduce", extraHTTPHeaders: testHeaders() });
     try {
       const page = await context.newPage();
       const overview = await page.goto(new URL("/awards", origin).href);
@@ -77,6 +81,44 @@ try {
           checks.push({ viewport, path: base, emptyFilterRecovered: true, paginationRestored: fixture.galleryCertificateCount > 24 });
         }
       }
+    } finally { await context.close(); }
+  }
+  if (fixture?.galleryCompetitionId) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1800 }, javaScriptEnabled: false, extraHTTPHeaders: testHeaders() });
+    try {
+      const page = await context.newPage();
+      await page.goto(new URL(`/awards/year/${fixture.year}/${fixture.galleryCompetitionId}`, origin).href);
+      const discovery = await page.getByRole("main").evaluate(main => {
+        const cards = [...main.querySelectorAll('a[href^="/awards/"]:not([href^="/awards/year/"])')];
+        const visible = cards.filter(card => card.firstElementChild.getBoundingClientRect().top < innerHeight);
+        return { cards: cards.length, images: main.querySelectorAll("img").length, visible: visible.length, visibleImages: visible.filter(card => card.querySelector("img")).length };
+      });
+      assert.equal(discovery.images, discovery.cards, "Every possible first-viewport image must be discoverable before hydration");
+      assert.equal(discovery.visibleImages, discovery.visible);
+      checks.push({ javaScript: false, discovery });
+    } finally { await context.close(); }
+  }
+  if (fixture?.homepageAwardId) {
+    assert.match(fixture.homepageAwardId, /^[0-9a-f-]{36}$/i);
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: testHeaders() });
+    await context.addInitScript(() => { window.IntersectionObserver = undefined; });
+    try {
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.goto(new URL("/", origin).href);
+      const card = page.locator(`a[href="/awards/${fixture.homepageAwardId}"]`);
+      await card.scrollIntoViewIfNeeded();
+      await page.waitForFunction(id => {
+        const card = document.querySelector(`a[href="/awards/${id}"]`);
+        const image = card?.querySelector("img");
+        if (!image?.complete || !image.naturalWidth) return false;
+        for (let node = card; node; node = node.parentElement) if (getComputedStyle(node).opacity === "0") return false;
+        return true;
+      }, fixture.homepageAwardId);
+      assert.deepEqual(errors, []);
+      assert.equal(await page.getByRole("heading", { name: "加载失败", exact: true }).count(), 0);
+      checks.push({ intersectionObserver: false, homepageCardVisible: true });
     } finally { await context.close(); }
   }
   await writeFile(join(output, "report.json"), JSON.stringify({ browser: browser.version(), checks }, null, 2));

@@ -3,12 +3,13 @@
 import { useRef } from "react";
 import {
   motion,
-  useInView,
   useReducedMotion,
   useScroll,
   useTransform,
 } from "framer-motion";
 import { Award } from "lucide-react";
+
+import { useInViewWithFallback } from "@/components/motion/fade-in-on-scroll";
 
 import { CertificateCard } from "./certificate-card";
 import type { AwardShowcaseRow } from "@/lib/contracts/profiles";
@@ -25,7 +26,7 @@ function AwardCard({
   index: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: "-60px" });
+  const isInView = useInViewWithFallback(ref, { once: true, margin: "-60px" });
   const prefersReducedMotion = useReducedMotion();
 
   const delay = Math.min(index * 0.08, 0.4);

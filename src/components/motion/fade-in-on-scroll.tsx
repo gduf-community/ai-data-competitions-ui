@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import {
   motion,
   useInView,
@@ -8,6 +8,23 @@ import {
 } from "framer-motion";
 
 import { cn } from "@/lib/utils";
+
+const subscribeToCapability = () => () => {};
+const readObserverSupport = () => typeof IntersectionObserver !== "undefined";
+const readServerObserverSupport = () => null;
+const unobservedRef = { current: null };
+
+/** Framer's observer assumes IO exists; unsupported browsers show the final state. */
+export function useInViewWithFallback(
+  ref: Parameters<typeof useInView>[0],
+  options: Parameters<typeof useInView>[1],
+) {
+  const supported = useSyncExternalStore<boolean | null>(
+    subscribeToCapability, readObserverSupport, readServerObserverSupport,
+  );
+  const visible = useInView(supported === true ? ref : unobservedRef, options);
+  return supported === false || visible;
+}
 
 type Direction = "up" | "down" | "left" | "right" | "none";
 
@@ -42,7 +59,7 @@ export function FadeInOnScroll({
   once = true,
 }: FadeInOnScrollProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once, margin: "-60px 0px" });
+  const isInView = useInViewWithFallback(ref, { once, margin: "-60px 0px" });
   const prefersReducedMotion = useReducedMotion();
 
   return (

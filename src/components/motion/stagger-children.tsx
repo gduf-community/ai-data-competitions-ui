@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useRef } from "react";
-import { motion, useInView, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+
+import { useInViewWithFallback } from "@/components/motion/fade-in-on-scroll";
 
 import { cn } from "@/lib/utils";
 
@@ -39,7 +41,7 @@ export function StaggerChildren({
   once = true,
 }: StaggerChildrenProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once, margin: "-60px 0px" });
+  const isInView = useInViewWithFallback(ref, { once, margin: "-60px 0px" });
   const prefersReducedMotion = useReducedMotion();
 
   return (
