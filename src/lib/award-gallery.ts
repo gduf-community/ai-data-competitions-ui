@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { awardImageSourcesSchema } from "./contracts/profiles";
-import { parseAwardYear, parseAwardCompetitionId } from "./contracts/award-gallery";
+import { awardImageSourcesSchema, parseAwardYear, parseAwardCompetitionId } from "./contracts/award-gallery";
 
 export const awardCursorPattern = /^[A-Za-z0-9_-]{1,1536}$/;
 
