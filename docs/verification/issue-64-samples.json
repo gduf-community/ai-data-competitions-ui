@@ -1,0 +1,613 @@
+{
+  "evidence": "Web #64 final paired functional acceptance",
+  "baseWeb": "042951a75e2eb287b0ec268dc85740ce6c5043ee",
+  "buildId": "iCzlOwW8oYSKv5sE9MZwT",
+  "cases": [
+    {
+      "name": "mobile-light",
+      "width": 390,
+      "theme": "light",
+      "signed": false,
+      "counts": {
+        "yearCount": 2,
+        "competitionCount": 2,
+        "certificateCount": 30
+      },
+      "bCount": 28,
+      "cCount": 25,
+      "firstPage": 24,
+      "secondPage": 1,
+      "navigation": "keyboard A→B, click B→C→D, D→A, refreshed pagination restored",
+      "contrast": {
+        "foreground": [
+          31,
+          41,
+          55
+        ],
+        "background": [
+          252,
+          252,
+          253
+        ],
+        "ratio": 14.316768354759454
+      },
+      "errors": []
+    },
+    {
+      "name": "mobile-dark",
+      "width": 390,
+      "theme": "dark",
+      "signed": true,
+      "counts": {
+        "yearCount": 2,
+        "competitionCount": 2,
+        "certificateCount": 30
+      },
+      "bCount": 28,
+      "cCount": 25,
+      "firstPage": 24,
+      "secondPage": 1,
+      "navigation": "keyboard A→B, click B→C→D, D→A, refreshed pagination restored",
+      "contrast": {
+        "foreground": [
+          248,
+          250,
+          252
+        ],
+        "background": [
+          32,
+          33,
+          37
+        ],
+        "ratio": 15.372304488165407
+      },
+      "errors": []
+    },
+    {
+      "name": "desktop-light",
+      "width": 1440,
+      "theme": "light",
+      "signed": true,
+      "counts": {
+        "yearCount": 2,
+        "competitionCount": 2,
+        "certificateCount": 30
+      },
+      "bCount": 28,
+      "cCount": 25,
+      "firstPage": 24,
+      "secondPage": 1,
+      "navigation": "keyboard A→B, click B→C→D, D→A, refreshed pagination restored",
+      "contrast": {
+        "foreground": [
+          31,
+          41,
+          55
+        ],
+        "background": [
+          252,
+          252,
+          253
+        ],
+        "ratio": 14.316768354759454
+      },
+      "errors": []
+    },
+    {
+      "name": "desktop-dark",
+      "width": 1440,
+      "theme": "dark",
+      "signed": false,
+      "counts": {
+        "yearCount": 2,
+        "competitionCount": 2,
+        "certificateCount": 30
+      },
+      "bCount": 28,
+      "cCount": 25,
+      "firstPage": 24,
+      "secondPage": 1,
+      "navigation": "keyboard A→B, click B→C→D, D→A, refreshed pagination restored",
+      "contrast": {
+        "foreground": [
+          248,
+          250,
+          252
+        ],
+        "background": [
+          32,
+          33,
+          37
+        ],
+        "ratio": 15.372304488165407
+      },
+      "errors": []
+    },
+    {
+      "name": "homepage-selection-independent",
+      "detailRetained": true
+    },
+    {
+      "name": "missing-all-images",
+      "dataRetained": true,
+      "returnRetained": true
+    },
+    {
+      "name": "missing-route",
+      "route": "/awards/not-a-uuid",
+      "status": 404
+    },
+    {
+      "name": "missing-route",
+      "route": "/awards/9b311fe2-4e9e-4e45-ac36-38b44269d3a1",
+      "status": 404
+    },
+    {
+      "name": "missing-route",
+      "route": "/awards/year/0000",
+      "status": 404
+    },
+    {
+      "name": "missing-route",
+      "route": "/awards/year/2029/2c5f88cf-dc60-4280-867a-a159d271d5a9",
+      "status": 404
+    },
+    {
+      "name": "database-failure",
+      "route": "/awards",
+      "status": 200,
+      "errorState": true
+    },
+    {
+      "name": "database-failure",
+      "route": "/awards/year/2030",
+      "status": 500,
+      "errorState": true
+    },
+    {
+      "name": "database-failure",
+      "route": "/awards/year/2030/2c5f88cf-dc60-4280-867a-a159d271d5a9",
+      "status": 500,
+      "errorState": true
+    },
+    {
+      "name": "database-failure",
+      "route": "/awards/35f0cef9-048b-4be1-9060-dd1f657959e5",
+      "status": 500,
+      "errorState": true
+    },
+    {
+      "name": "database-retry-recovered"
+    }
+  ],
+  "sourceHashes": {
+    "overview.tsx": "54153e2a0eb1ce15b105726ee0f5a907066d1323d6747ed22b355fed13d9d4f9",
+    "year-toc.tsx": "90777956183a45a1ce9e3a75176d96716eb48a15288de0b8041456f9ceac83c3"
+  },
+  "browser": "159.0.8154.58",
+  "repositoryProbe": {
+    "browser": "159.0.8154.58",
+    "checks": [
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "path": "/awards/year/0000",
+        "status": 404
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "path": "/awards/year/02030",
+        "status": 404
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "path": "/awards/year/2030.0",
+        "status": 404
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "path": "/awards/year/10000",
+        "status": 404
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "year": 2030,
+        "status": 200,
+        "certificateImages": 0
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "path": "/awards/year/2030/2c5f88cf-dc60-4280-867a-a159d271d5a9",
+        "emptyFilterRecovered": true,
+        "paginationRestored": true
+      },
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "path": "/awards/year/0000",
+        "status": 404
+      },
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "path": "/awards/year/02030",
+        "status": 404
+      },
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "path": "/awards/year/2030.0",
+        "status": 404
+      },
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "path": "/awards/year/10000",
+        "status": 404
+      },
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "year": 2030,
+        "status": 200,
+        "certificateImages": 0
+      },
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "path": "/awards/year/2030/2c5f88cf-dc60-4280-867a-a159d271d5a9",
+        "emptyFilterRecovered": true,
+        "paginationRestored": true
+      },
+      {
+        "javaScript": false,
+        "discovery": {
+          "cards": 24,
+          "images": 24,
+          "visible": 20,
+          "visibleImages": 20
+        }
+      },
+      {
+        "mode": "normal",
+        "intersectionObserver": true,
+        "homepageCardVisible": true
+      },
+      {
+        "mode": "reduced",
+        "intersectionObserver": true,
+        "homepageCardVisible": true
+      },
+      {
+        "mode": "no-observer",
+        "intersectionObserver": false,
+        "homepageCardVisible": true
+      },
+      {
+        "stage": "C",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "requiredPixels": 267,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-medium.webp&version=63bb30791058871a3147a8982cf41ccfe49e03e868c5087959db063391d6f5c2",
+          "box": {
+            "width": 356,
+            "height": 267
+          },
+          "pixels": {
+            "width": 480,
+            "height": 960
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "D",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "requiredPixels": 267,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-medium.webp&version=63bb30791058871a3147a8982cf41ccfe49e03e868c5087959db063391d6f5c2",
+          "box": {
+            "width": 356,
+            "height": 267
+          },
+          "pixels": {
+            "width": 480,
+            "height": 960
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "C",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 2,
+        "requiredPixels": 534,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-medium.webp&version=63bb30791058871a3147a8982cf41ccfe49e03e868c5087959db063391d6f5c2",
+          "box": {
+            "width": 356,
+            "height": 267
+          },
+          "pixels": {
+            "width": 480,
+            "height": 960
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "D",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 2,
+        "requiredPixels": 534,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-medium.webp&version=63bb30791058871a3147a8982cf41ccfe49e03e868c5087959db063391d6f5c2",
+          "box": {
+            "width": 356,
+            "height": 267
+          },
+          "pixels": {
+            "width": 480,
+            "height": 960
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "C",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 3,
+        "requiredPixels": 801,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-large.webp&version=0c3ef4d4971cfb384258b99c50b6a634ff4d985e26180f403457b59a15c77347",
+          "box": {
+            "width": 356,
+            "height": 267
+          },
+          "pixels": {
+            "width": 960,
+            "height": 1920
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "D",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 3,
+        "requiredPixels": 801,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-large.webp&version=0c3ef4d4971cfb384258b99c50b6a634ff4d985e26180f403457b59a15c77347",
+          "box": {
+            "width": 356,
+            "height": 267
+          },
+          "pixels": {
+            "width": 960,
+            "height": 1920
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "C",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "dpr": 1,
+        "requiredPixels": 196.5,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-thumb.webp&version=4ec0ac47ae1db5faf3f37041a2e4d22d92534caec2849a682e550efc8476045b",
+          "box": {
+            "width": 262,
+            "height": 196.5
+          },
+          "pixels": {
+            "width": 160,
+            "height": 320
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "D",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "dpr": 1,
+        "requiredPixels": 538.5,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-medium.webp&version=63bb30791058871a3147a8982cf41ccfe49e03e868c5087959db063391d6f5c2",
+          "box": {
+            "width": 718,
+            "height": 538.5
+          },
+          "pixels": {
+            "width": 480,
+            "height": 960
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "C",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "dpr": 2,
+        "requiredPixels": 393,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-medium.webp&version=63bb30791058871a3147a8982cf41ccfe49e03e868c5087959db063391d6f5c2",
+          "box": {
+            "width": 262,
+            "height": 196.5
+          },
+          "pixels": {
+            "width": 480,
+            "height": 960
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "D",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "dpr": 2,
+        "requiredPixels": 1077,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-large.webp&version=0c3ef4d4971cfb384258b99c50b6a634ff4d985e26180f403457b59a15c77347",
+          "box": {
+            "width": 718,
+            "height": 538.5
+          },
+          "pixels": {
+            "width": 960,
+            "height": 1920
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "C",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "dpr": 3,
+        "requiredPixels": 589.5,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-medium.webp&version=63bb30791058871a3147a8982cf41ccfe49e03e868c5087959db063391d6f5c2",
+          "box": {
+            "width": 262,
+            "height": 196.5
+          },
+          "pixels": {
+            "width": 480,
+            "height": 960
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      },
+      {
+        "stage": "D",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "dpr": 3,
+        "requiredPixels": 1615.5,
+        "sample": {
+          "src": "http://127.0.0.1:55531/api/portal/assets?key=uploads%2Fpublic%2Faward%2F2c5f88cf-dc60-4280-867a-a159d271d5a9%2F35f0cef9-048b-4be1-9060-dd1f657959e5-large.webp&version=0c3ef4d4971cfb384258b99c50b6a634ff4d985e26180f403457b59a15c77347",
+          "box": {
+            "width": 718,
+            "height": 538.5
+          },
+          "pixels": {
+            "width": 960,
+            "height": 1920
+          },
+          "fit": "contain",
+          "picture": true
+        }
+      }
+    ]
+  },
+  "serviceRevision": "8743158962aeb756719594533b0351227777c99b",
+  "scope": "Final synthetic local Web/API functional evidence; OSS/cgroup/PSI and stable P95 remain unaccepted",
+  "localHTTP": {
+    "passed": 88,
+    "failed": 0,
+    "durationMs": 123494.6256,
+    "webRevision": "8ef4015dacb866002338c6560417a0de6d3ceacd",
+    "note": "Same route/data/image implementation; final Web changes only detail theme classes",
+    "concurrentDiagnostic": {
+      "evidence": "awards-concurrent-http",
+      "certificates": 1000,
+      "waves": 5,
+      "concurrentRequests": 12,
+      "requests": 60,
+      "errors": 0,
+      "durationMs": 17003.544400000006,
+      "p50Ms": 3169.326599999993,
+      "p95Ms": 4103.417600000001,
+      "p99Ms": 4134.7764000000025,
+      "poolMax": "5",
+      "processPeakActive": 5,
+      "processPeakWaiting": 8,
+      "acquisitionErrors": 0
+    }
+  },
+  "budgetVerdict": {
+    "localFunctional": "verified",
+    "productionResourceBudget": "not verified",
+    "OSS": "deferred by user",
+    "stableP95P99": "not verified",
+    "allScenario40PercentImageSaving": "not established"
+  }
+}
