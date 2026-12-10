@@ -7,3 +7,4 @@ The proportional certificate display remains unchanged. Paired browser/thumbnail
 - This follow-up documentation commit retains the failure explanation and gives the PR a normal reachable push comparison. No code, workflow, baseline, or security exception changes.
 
 These are CI/local synthetic results. Real OSS, historical image backfill, true-device and production resource acceptance remain outside this delivery.
+The first follow-up documentation head (66ef18a) failed the documentation reachability check because this page was not linked from the index. The current commit adds that index link and runs the existing checker; no check is disabled.
