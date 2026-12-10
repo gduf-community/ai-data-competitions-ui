@@ -366,3 +366,51 @@ test("overview year buttons still scroll when IntersectionObserver is unavailabl
   assert.deepEqual(active, [2030]);
   assert.deepEqual(JSON.parse(JSON.stringify(scrolled)), [{ behavior: "auto", block: "start" }]);
 });
+
+test("year overview keeps same-name competitions separate and never renders certificate payloads", () => {
+  const other = "22222222-2222-4222-8222-222222222222";
+  const title = "同名" + "很长的赛事名称".repeat(20);
+  const data = { year: 2030, competitionCount: 2, certificateCount: 28, competitions: [
+    { competitionId, competitionTitle: title, certificateCount: 3, levels: [{ level: "一等奖", certificateCount: 2 }, { level: "未标注等级", certificateCount: 1 }] },
+    { competitionId: other, competitionTitle: title, certificateCount: 25, levels: [{ level: "一等奖", certificateCount: 24 }, { level: "二等奖", certificateCount: 1 }] },
+  ] };
+  const html = renderToStaticMarkup(React.createElement(AwardYear, { data }));
+  assert.match(html, /已公开2项比赛、28份获奖证书/);
+  assert.match(html, /未标注等级/); assert.ok(html.includes(title));
+  assert.equal((html.match(/<article\b/g) ?? []).length, 2);
+  for (const id of [competitionId, other]) assert.ok(html.includes(`href="/awards/year/2030/${id}"`));
+  assert.doesNotMatch(html, /<img\b|\/awards\/11111111-1111-4111-8111-111111111111["?]/);
+  const larger = renderToStaticMarkup(React.createElement(AwardYear, { data: { ...data, certificateCount: 1003,
+    competitions: [data.competitions[0], { ...data.competitions[1], certificateCount: 1000, levels: [{ level: "一等奖", certificateCount: 1000 }] }],
+  } }));
+  assert.match(larger, /1000份证书/);
+  assert.equal((larger.match(/<article\b/g) ?? []).length, 2);
+  assert.doesNotMatch(larger, /<img\b/);
+});
+
+test("year route rejects invalid or missing years while preserving genuine read failures", async () => {
+  const missing = new Error("synthetic 404");
+  const failed = new Error("synthetic database unavailable");
+  const reads: number[] = [];
+  let mode: "present" | "missing" | "failed" = "present";
+  const { default: YearPage } = evaluate("src/app/awards/year/[year]/page.tsx", {
+    "next/navigation": { notFound: () => { throw missing; } },
+    "@/lib/contracts/award-gallery": require("../src/lib/contracts/award-gallery"),
+    "@/components/marketing/award-gallery/year": { AwardYear },
+    "@/lib/web-data": { listAwardCompetitionsByYear: async (year: number) => {
+      reads.push(year);
+      if (mode === "failed") throw failed;
+      return mode === "missing" ? null : { year, competitionCount: 1, certificateCount: 2, competitions: [{ ...summary, certificateCount: 2, levels: [{ level: "一等奖", certificateCount: 2 }] }] };
+    } },
+  }) as { default: (props: { params: Promise<{ year: string }> }) => Promise<React.ReactElement> };
+  for (const year of ["", "0000", "02030", "2030.0", "year", "10000"]) {
+    await assert.rejects(YearPage({ params: Promise.resolve({ year }) }), error => error === missing);
+  }
+  assert.deepEqual(reads, []);
+  for (const year of [2029, 2030]) await YearPage({ params: Promise.resolve({ year: String(year) }) });
+  assert.deepEqual(reads, [2029, 2030]);
+  mode = "missing";
+  await assert.rejects(YearPage({ params: Promise.resolve({ year: "2031" }) }), error => error === missing);
+  mode = "failed";
+  await assert.rejects(YearPage({ params: Promise.resolve({ year: "2030" }) }), error => error === failed);
+});
