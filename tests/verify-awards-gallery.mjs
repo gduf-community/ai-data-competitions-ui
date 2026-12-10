@@ -123,6 +123,75 @@ try {
       } finally { await context.close(); }
     }
   }
+  if (fixture?.responsiveCertificateId) {
+    assert.match(fixture.responsiveCertificateId, /^[0-9a-f-]{36}$/i);
+    const ready = async image => {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        if (await image.count() && await image.evaluate(node => node.complete && node.naturalWidth > 0)) return;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw Error("Selected certificate image did not complete");
+    };
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+      for (const dpr of [1, 2, 3]) {
+        const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, reducedMotion: "reduce", extraHTTPHeaders: testHeaders() });
+        try {
+          const page = await context.newPage(), pending = new Set(), navigationEvents = [];
+          page.on("request", request => pending.add(request.url()));
+          for (const event of ["requestfinished", "requestfailed"]) page.on(event, request => {
+            pending.delete(request.url());
+            navigationEvents.push({ event, url: request.url(), failure: request.failure()?.errorText });
+          });
+          page.on("response", response => navigationEvents.push({ event: "response", url: response.url(), status: response.status() }));
+          for (const stage of ["C", "D"]) {
+            const route = stage === "C" ? `/awards/year/${fixture.year}/${fixture.galleryCompetitionId}` : `/awards/${fixture.responsiveCertificateId}`;
+            console.log(JSON.stringify({ stage, viewport, dpr, navigation: route }));
+            try {
+              assert.equal((await page.goto(new URL(route, origin).href)).status(), 200);
+            } catch (error) {
+              const dom = await page.evaluate(() => ({ readyState: document.readyState, title: document.title,
+                images: [...document.querySelectorAll("main img")].map(image => ({ src: image.currentSrc, complete: image.complete, width: image.naturalWidth })),
+                resources: performance.getEntriesByType("resource").map(resource => resource.toJSON()) }));
+              await writeFile(join(output, "navigation-failure.json"), JSON.stringify({ stage, viewport, dpr, pending: [...pending], dom, events: navigationEvents }, null, 2));
+              throw error;
+            }
+            const image = stage === "C" ? page.locator(`a[href="/awards/${fixture.responsiveCertificateId}"] img`) : page.getByRole("main").locator("img");
+            await image.scrollIntoViewIfNeeded(); await ready(image);
+            const sample = await image.evaluate(async node => {
+              const response = await fetch(node.currentSrc); if (!response.ok) throw Error("Selected asset fetch failed");
+              const bitmap = await createImageBitmap(await response.blob()), box = node.getBoundingClientRect();
+              const value = { src: node.currentSrc, box: { width: box.width, height: box.height }, pixels: { width: bitmap.width, height: bitmap.height }, fit: getComputedStyle(node).objectFit, picture: node.parentElement.tagName === "PICTURE" };
+              bitmap.close(); return value;
+            });
+            assert.ok(sample.picture); assert.equal(sample.fit, "contain");
+            const selected = new URL(sample.src); assert.equal(selected.pathname, "/api/portal/assets"); assert.ok(selected.searchParams.has("version"));
+            const ratio = sample.pixels.width / sample.pixels.height, width = Math.min(sample.box.width, sample.box.height * ratio);
+            const required = Math.max(width, width / ratio) * dpr;
+            assert.ok(Math.max(sample.pixels.width, sample.pixels.height) + 1 >= Math.min(required, fixture.responsiveMaxDimension ?? 1920));
+            const preloads = await page.locator('link[rel="preload"][as="image"]').evaluateAll(nodes => nodes.map(node => node.href));
+            assert.ok(preloads.every(url => url === sample.src), "Image preload must match the native selected URL");
+            checks.push({ stage, viewport, dpr, requiredPixels: required, sample });
+          }
+        } finally { await context.close(); }
+      }
+    }
+    if (fixture.missingVariantCertificateId) {
+      assert.match(fixture.missingVariantCertificateId, /^[0-9a-f-]{36}$/i);
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, extraHTTPHeaders: testHeaders() });
+      try {
+        const page = await context.newPage(), requests = [];
+        page.on("request", request => { if (new URL(request.url()).pathname === "/api/portal/assets") requests.push(request.url()); });
+        assert.equal((await page.goto(new URL(`/awards/${fixture.missingVariantCertificateId}`, origin).href)).status(), 200);
+        const image = page.getByRole("main").locator("img"); await ready(image);
+        const selected = await image.evaluate(node => node.currentSrc);
+        assert.equal(selected, new URL(fixture.fallbackVariantUrl, origin).href);
+        assert.ok(requests.includes(new URL(fixture.missingVariantUrl, origin).href));
+        assert.ok(requests.includes(selected));
+        checks.push({ missingVariantFallback: true, selected, distinctAssetRequests: new Set(requests).size });
+      } finally { await context.close(); }
+    }
+  }
+
   await writeFile(join(output, "report.json"), JSON.stringify({ browser: browser.version(), checks }, null, 2));
   console.log(JSON.stringify({ browser: browser.version(), checks: checks.length, output }));
 } finally { await browser.close(); }

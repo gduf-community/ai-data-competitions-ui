@@ -436,3 +436,16 @@ test("all 24 C images are discoverable in SSR without raising priority", () => {
   assert.equal((html.match(/loading="lazy"/g) ?? []).length, 24);
   assert.doesNotMatch(html, /fetchpriority="high"|rel="preload"/i);
 });
+
+test("gallery accepts only bounded existing image tiers and keeps legacy responses valid", () => {
+  const sources = [320, 960, 1920].map(maxDimension => ({ maxDimension, imageUrl: `/api/portal/assets?key=fixture-${maxDimension}&version=valid` }));
+  const data = { ...page, awards: [{ ...page.awards[0], imageSources: sources }] };
+  assert.deepEqual(awardCompetitionCertificatesSchema.parse(data).awards[0].imageSources, sources);
+  assert.throws(() => awardCompetitionCertificatesSchema.parse({ ...data, awards: [{ ...data.awards[0], imageSources: [...sources, sources[0]] }] }));
+  assert.throws(() => awardCompetitionCertificatesSchema.parse({ ...data, awards: [{ ...data.awards[0], imageSources: [{ maxDimension: 1280, imageUrl: "fixture" }] }] }));
+  assert.throws(() => awardCompetitionCertificatesSchema.parse({ ...data, awards: [{ ...data.awards[0], imageSources: [sources[0], sources[0]] }] }));
+  assert.equal(awardCompetitionCertificatesSchema.parse(page).awards[0].imageSources, undefined);
+  const html = renderToStaticMarkup(React.createElement(AwardCompetition, { data }));
+  assert.match(html, /<picture>/); assert.match(html, /<source/);
+  assert.doesNotMatch(html, /rel="preload"|\/_next\/image/);
+});

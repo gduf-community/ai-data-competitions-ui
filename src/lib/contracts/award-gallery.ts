@@ -1,3 +1,10 @@
+import { z } from "zod";
+
+export const awardImageSourcesSchema = z.array(z.object({
+  maxDimension: z.union([z.literal(320), z.literal(960), z.literal(1920)]),
+  imageUrl: z.string(),
+})).max(3).refine(sources => new Set(sources.map(source => source.maxDimension)).size === sources.length);
+
 /** Public, read-only contracts shared with the Web consumer. No identity or review fields. */
 export interface AwardCompetitionSummary {
   competitionId: string;
@@ -26,6 +33,7 @@ export interface PublicGalleryCertificate {
   awardLevel: string | null;
   level: string;
   imageUrl: string;
+  imageSources?: { maxDimension: 320 | 960 | 1920; imageUrl: string }[];
 }
 export interface AwardCompetitionCertificates extends AwardCompetitionSummary {
   year: number;

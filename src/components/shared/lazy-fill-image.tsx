@@ -15,6 +15,9 @@ interface LazyFillImageProps {
   alt: string;
   className?: string;
   sizes?: string;
+  /** Already-qualified native picture candidates; URLs are never derived from object keys here. */
+  sourceSets?: { media: string; srcSet: string }[];
+  fallbackSrc?: string | null;
   fallbackText?: string;
   fallbackClassName?: string;
   priority?: boolean;
@@ -69,6 +72,8 @@ export function LazyFillImage({
   alt,
   className,
   sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw",
+  sourceSets,
+  fallbackSrc,
   fallbackText = "暂无图片",
   fallbackClassName,
   priority = false,
@@ -76,7 +81,8 @@ export function LazyFillImage({
   nearViewport = false,
 }: LazyFillImageProps) {
   const gate = nearViewport && !priority;
-  const [loadState, setLoadState] = useState({src, failed: false});
+  const sourceKey = `${src ?? ""}|${fallbackSrc ?? ""}|${sourceSets?.map(source => source.srcSet).join("|") ?? ""}`;
+  const [loadState, setLoadState] = useState({key: sourceKey, failed: false, sourcesFailed: false, retrySrc: src});
   const [mounted, setMounted] = useState(!gate);
   const placeholderRef = useRef<HTMLDivElement | null>(null);
   // 服务端为 null（按占位渲染）；客户端水合后才知道浏览器是否有 IntersectionObserver。
@@ -106,8 +112,8 @@ export function LazyFillImage({
     // src 为空时先渲染回退文本、没有占位节点；src 变为有效地址后需要重新挂 observer。
   }, [gate, mounted, observerSupport, src]);
 
-  if (loadState.src !== src) setLoadState({src, failed: false});
-  if (!src || (loadState.src === src && loadState.failed)) {
+  if (loadState.key !== sourceKey) setLoadState({key: sourceKey, failed: false, sourcesFailed: false, retrySrc: src});
+  if (!src || (loadState.key === sourceKey && loadState.failed)) {
     return (
       <div
         className={cn(
@@ -135,20 +141,34 @@ export function LazyFillImage({
     src.includes("/api/uploads?") || src.includes("/api/portal/assets?");
   const isExternal = isExternalUrl(src);
 
-  return (
+  const currentSrc = loadState.key === sourceKey && loadState.sourcesFailed ? loadState.retrySrc ?? src : src;
+  const pictureSources = loadState.key === sourceKey && loadState.sourcesFailed ? [] : sourceSets ?? [];
+  const image = (
     <Image
-      key={src}
-      src={src}
+      key={sourceKey}
+      src={currentSrc}
       alt={alt}
       fill
-      unoptimized={isDynamicUploadRoute || isExternal}
+      unoptimized={isDynamicUploadRoute || isExternal || Boolean(sourceSets?.length)}
       loading={priority ? "eager" : "lazy"}
-      priority={priority}
+      priority={priority && !sourceSets?.length}
       fetchPriority={fetchPriority}
       quality={70}
       sizes={sizes}
       className={cn("object-cover", className)}
-      onError={() => setLoadState({src, failed: true})}
+      onError={event => {
+        // One alternative only; both addresses came from the qualified DTO.
+        const failedSrc = event.currentTarget.currentSrc;
+        const retrySrc = pictureSources.length ? [fallbackSrc, src].find(candidate => candidate && new URL(candidate, event.currentTarget.baseURI).href !== failedSrc) : undefined;
+        const failed = !retrySrc;
+        setLoadState({key: sourceKey, failed, sourcesFailed: true, retrySrc});
+      }}
     />
   );
+  return pictureSources.length ? (
+    <picture>
+      {pictureSources.map(source => <source key={source.media} media={source.media} srcSet={source.srcSet} />)}
+      {image}
+    </picture>
+  ) : image;
 }
