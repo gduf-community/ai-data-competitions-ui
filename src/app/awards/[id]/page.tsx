@@ -29,6 +29,9 @@ export default async function AwardDetailPage({
     <>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-14 md:px-6 md:pt-8">
         <div className="space-y-6">
+          <nav aria-label="荣誉导航" className="text-sm text-muted-foreground">
+            <Link href="/awards" className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary">返回荣誉展示</Link>
+          </nav>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_360px]">
             <Card className="overflow-hidden border-slate-200/70 bg-white/92 shadow-sm">
               <CardContent className="p-0">
@@ -109,7 +112,7 @@ export default async function AwardDetailPage({
                     className="rounded-full border-slate-200 bg-slate-50 text-slate-700"
                   >
                     <Calendar className="size-3" />
-                    {new Date(award.createdAt).toLocaleDateString("zh-CN")}
+                    上传日期：{new Date(award.createdAt).toLocaleDateString("zh-CN")}
                   </Badge>
                 </div>
 
