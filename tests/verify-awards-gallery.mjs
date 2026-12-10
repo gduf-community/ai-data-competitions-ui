@@ -136,10 +136,25 @@ try {
       for (const dpr of [1, 2, 3]) {
         const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, reducedMotion: "reduce", extraHTTPHeaders: testHeaders() });
         try {
-          const page = await context.newPage();
+          const page = await context.newPage(), pending = new Set(), navigationEvents = [];
+          page.on("request", request => pending.add(request.url()));
+          for (const event of ["requestfinished", "requestfailed"]) page.on(event, request => {
+            pending.delete(request.url());
+            navigationEvents.push({ event, url: request.url(), failure: request.failure()?.errorText });
+          });
+          page.on("response", response => navigationEvents.push({ event: "response", url: response.url(), status: response.status() }));
           for (const stage of ["C", "D"]) {
             const route = stage === "C" ? `/awards/year/${fixture.year}/${fixture.galleryCompetitionId}` : `/awards/${fixture.responsiveCertificateId}`;
-            assert.equal((await page.goto(new URL(route, origin).href)).status(), 200);
+            console.log(JSON.stringify({ stage, viewport, dpr, navigation: route }));
+            try {
+              assert.equal((await page.goto(new URL(route, origin).href)).status(), 200);
+            } catch (error) {
+              const dom = await page.evaluate(() => ({ readyState: document.readyState, title: document.title,
+                images: [...document.querySelectorAll("main img")].map(image => ({ src: image.currentSrc, complete: image.complete, width: image.naturalWidth })),
+                resources: performance.getEntriesByType("resource").map(resource => resource.toJSON()) }));
+              await writeFile(join(output, "navigation-failure.json"), JSON.stringify({ stage, viewport, dpr, pending: [...pending], dom, events: navigationEvents }, null, 2));
+              throw error;
+            }
             const image = stage === "C" ? page.locator(`a[href="/awards/${fixture.responsiveCertificateId}"] img`) : page.getByRole("main").locator("img");
             await image.scrollIntoViewIfNeeded(); await ready(image);
             const sample = await image.evaluate(async node => {
