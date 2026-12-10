@@ -18,6 +18,7 @@ import {
   publicProfileSchema,
 } from "@/lib/contracts/profiles";
 import { awardYearSummariesSchema, awardYearCompetitionsSchema, awardCompetitionCertificatesSchema, awardUserCertificatesSchema } from "@/lib/award-gallery";
+import { deriveReadableExcerpt } from "@/lib/public-readable";
 import type { HallOfFameLevel } from "@/lib/hall-of-fame";
 import type {
   PublicHallOfFameEntry,
@@ -32,7 +33,22 @@ export const getHomepagePortalData = cache(async () => {
   const payload = await readAPI<{ featuredCompetitions: PublicCompetitionSummary[]; awardShowcaseEntries: unknown[]; hallOfFameEntries: PublicHallOfFameEntry[] }>("/api/homepage");
   return { ...payload, awardShowcaseEntries: payload.awardShowcaseEntries.map((row) => awardShowcaseRowSchema.parse(row)) };
 });
-export async function getPublicCompetition(competitionId: string) { return (await readOptionalAPI<{competition: PublicCompetitionDetail}>("/api/portal/competitions/" + id(competitionId)))?.competition ?? null; }
+export async function getPublicCompetition(
+  competitionId: string,
+  options: { trackView?: boolean } = {},
+) {
+  const suffix = options.trackView === false ? "?trackView=0" : "";
+  return (
+    await readOptionalAPI<{ competition: PublicCompetitionDetail }>(
+      "/api/portal/competitions/" + id(competitionId) + suffix,
+    )
+  )?.competition ?? null;
+}
+export async function listReadableCompetitionPage(limit: number, offset: number) {
+  return readAPI<{ competitions: PublicCompetitionSummary[]; total: number }>(
+    `/api/competitions?limit=${limit}&offset=${offset}`,
+  );
+}
 export async function getCompetitionById(competitionId: string) { return (await readOptionalAPI<{competition: Competition}>("/api/competitions/" + id(competitionId)))?.competition ?? null; }
 const applicationRead = cache((applicationId: string) => readOptionalAPI<{application: ApplicationDetailForReview; logs: ApplicationAuditLog[]; editData: ApplicationForEdit | null}>("/api/me/applications/" + id(applicationId)));
 export async function getApplicationDetailForUser(applicationId: string) { return (await applicationRead(applicationId))?.application ?? null; }
@@ -66,7 +82,15 @@ export async function getHallOfFameLevelDetail(level: HallOfFameLevel) {
 }
 export async function getPublicProfile(userId: string) {
   const payload = await readOptionalAPI<{ profile: unknown }>("/api/profiles/" + id(userId));
-  return payload?.profile ? publicProfileSchema.parse(payload.profile) : null;
+  if (!payload?.profile) return null;
+  const profile = publicProfileSchema.parse(payload.profile);
+  return {
+    ...profile,
+    experiencePosts: profile.experiencePosts.map((post) => ({
+      ...post,
+      excerpt: deriveReadableExcerpt(post.content, post.excerpt),
+    })),
+  };
 }
 export async function getPublishedExperiencePost(userId: string, postId: string) { return (await readOptionalAPI<{post: PublicExperiencePost}>("/api/profiles/" + id(userId) + "/experiences/" + id(postId)))?.post ?? null; }
 export async function listApprovedAwardsForGallery() { return (await readAPI<{awards: unknown[]}>("/api/awards")).awards.map((row) => awardGalleryRowSchema.parse(row)); }
@@ -105,7 +129,23 @@ export async function listAwardsForUser(userId: string, options: { page?: number
   return data;
 }
 export async function getVisibleAwardById(awardId: string) { const payload = await readOptionalAPI<{award: unknown}>("/api/awards/" + id(awardId)); return payload ? publicAwardDetailSchema.parse(payload.award) : null; }
-export async function listPublishedNotices(limit: number) { return (await readAPI<{notices: PublishedNoticeRecord[]}>("/api/notices/published?limit=" + limit)).notices; }
+export type PublishedNoticePage = {
+  notices: PublishedNoticeRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+};
+
+export async function listPublishedNoticePage(limit: number, offset = 0) {
+  return readAPI<PublishedNoticePage>(
+    `/api/notices/published?limit=${limit}&offset=${offset}`,
+  );
+}
+
+export async function listPublishedNotices(limit: number) {
+  return (await listPublishedNoticePage(limit)).notices;
+}
 export const getCompetitionShowcase = cache((competitionId: string) => readAPI<{posts: PublishedExperiencePostByCompetitionRow[]; entries: PublicHallOfFameEntry[]}>("/api/competitions/" + id(competitionId) + "/showcase"));
 export async function listPublishedPostsByCompetition(competitionId: string, limit: number) { return (await getCompetitionShowcase(competitionId)).posts.slice(0, limit); }
 export async function getQuestionSummaryByCompetition(competitionId: string, limit: number) { return (await readAPI<{questions: QuestionWithAuthor[]}>("/api/questions?competitionId=" + id(competitionId) + "&pageSize=" + limit)).questions; }

@@ -7,7 +7,6 @@ import { toast } from "@/lib/i18n/toast";
 import type {
   SituationAccessLogView,
   SituationAccessPolicyView,
-  SituationWhitelistEntryView,
 } from "@/lib/security/types";
 import { fetchWithCsrf } from "@/lib/security/csrf-client";
 
@@ -101,30 +100,30 @@ export function useSituationControls(
       toast.error("请填写 IP 或 CIDR");
       return;
     }
+    const ttlSeconds = form.expiresAt ? Math.floor((new Date(form.expiresAt).getTime() - Date.now()) / 1000) : 86400;
+    if (!Number.isSafeInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > 86400) {
+      toast.error("放行有效期须在未来 24 小时以内。");
+      return;
+    }
     setAddingWhitelist(true);
     try {
-      const response = await fetchWithCsrf("/api/admin/security/ip-whitelist", {
+      const response = await fetchWithCsrf("/api/admin/security/actions", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          ipCidr: form.ipCidr.trim(),
-          remark: form.remark.trim() || null,
-          expiresAt: form.expiresAt
-            ? new Date(form.expiresAt).toISOString()
-            : null,
+          actionType: "allow_ip", targetType: "ip", targetValue: form.ipCidr.trim(),
+          reason: form.remark.trim() || "管理员提交临时放行申请", ttlSeconds,
         }),
       });
       const data = (await response.json()) as {
         message?: string;
-        item?: SituationWhitelistEntryView;
+        action?: { id: string; status: string };
       };
-      const createdItem = data.item;
-      if (!response.ok || !createdItem) {
-        throw new Error(data.message ?? "新增白名单失败");
+      if (!response.ok || data.action?.status !== "pending") {
+        throw new Error(data.message ?? "提交放行申请失败");
       }
-      setWhitelist((prev) => [createdItem, ...prev]);
       setForm({ ipCidr: "", remark: "", expiresAt: "" });
-      toast.success("已添加白名单");
+      toast.success("放行申请已提交，请另一位安全管理员到处置执行台复核执行。");
     } catch (error) {
       const detail = error instanceof Error ? error.message : "unknown";
       toast.error(getFriendlyUiMessage("新增白名单"));
@@ -176,7 +175,7 @@ export function useSituationControls(
       ipCidr: eventItem.ip,
       remark: prev.remark || `来自 ${formatRegion(eventItem)} 的临时放行`,
     }));
-    toast.success("已填入白名单表单，请确认后保存");
+    toast.success("已填入放行申请，请确认后提交复核。");
   };
 
   return {
@@ -325,7 +324,7 @@ export function SecuritySituationControls({
       <Card className="border-border/60">
         <CardHeader>
           <CardTitle>IP 白名单</CardTitle>
-          <CardDescription>快速放行可信来源，支持过期时间</CardDescription>
+          <CardDescription>提交临时放行申请，由另一位安全管理员复核执行后生效。</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-2">
@@ -347,7 +346,7 @@ export function SecuritySituationControls({
                 setForm((prev) => ({ ...prev, remark: event.target.value }))
               }
             />
-            <Label htmlFor="whitelist-expire">过期时间（可选）</Label>
+            <Label htmlFor="whitelist-expire">过期时间（未来 24 小时以内，留空默认 24 小时）</Label>
             <Input
               id="whitelist-expire"
               type="datetime-local"
@@ -363,7 +362,7 @@ export function SecuritySituationControls({
               {addingWhitelist ? (
                 <EulerBridgeLoader size={16} tone="inherit" className="mr-2" />
               ) : null}
-              新增白名单
+              提交放行申请
             </Button>
           </div>
           <div className="max-h-56 overflow-auto rounded-xl border border-border/60">

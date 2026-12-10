@@ -13,7 +13,7 @@ export function AwardOverview({ data }: { data: AwardYearSummaries }) {
     { value: data.totals.competitionCount, unit: "项", label: "获奖比赛" },
     { value: data.totals.yearCount, unit: "年", label: "获奖年度" },
   ];
-  const summary = data.totals.yearCount > 0 && (
+  const summary = (
     <aside aria-label="累计成果速览" className="max-w-full">
       <Card className="gap-4 rounded-xl bg-background p-5">
         <p className="text-sm">累计成果速览</p>

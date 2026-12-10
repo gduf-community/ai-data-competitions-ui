@@ -22,10 +22,10 @@ const summary = { competitionId, competitionTitle: "合成比赛完整名称", c
 const page: AwardCompetitionCertificates = { ...summary, year: 2030, levels: [{ level: "一等奖", certificateCount: 200 }],
   awards: [{ id: competitionId, userName: "合成上传者", memberNames: ["合成成员甲", "合成成员乙"], competitionTitle: "历史名称", awardLevel: "一等奖", level: "一等奖", imageUrl: "/api/portal/assets?fixture=1" }],
   page: { limit: 24, nextCursor: "next", previousCursor: "previous" } };
-function evaluate(file: string, dependencies: Record<string, unknown>) {
+function evaluate(file: string, dependencies: Record<string, unknown>, globals: Record<string, unknown> = {}) {
   const sandboxModule = { exports: {} };
   const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  vm.runInNewContext(code, { module: sandboxModule, exports: sandboxModule.exports, URLSearchParams, Map, Set, Number, Error,
+  vm.runInNewContext(code, { ...globals, module: sandboxModule, exports: sandboxModule.exports, URLSearchParams, Map, Set, Number, Error,
     require: (name: string) => name in dependencies ? dependencies[name] : require(name) });
   return sandboxModule.exports;
 }
@@ -321,4 +321,179 @@ test("data error retry refreshes server data before resetting its boundary", () 
   }
   assert.equal(clickRetry(tree), true);
   assert.deepEqual(actions, ["refresh", "reset"]);
+});
+
+test("overview keeps zero counts visible and does not sum repeated competitions across years", () => {
+  const empty = renderToStaticMarkup(React.createElement(AwardOverview, { data: {
+    totals: { yearCount: 0, competitionCount: 0, certificateCount: 0 }, years: [],
+  } }));
+  assert.match(empty, /aria-label="累计成果速览"/);
+  for (const unit of ["份", "项", "年"]) assert.ok(empty.includes(`aria-label="0${unit}"`));
+  assert.match(empty, /暂无已通过审核的获奖证书/);
+  assert.doesNotMatch(empty, /获奖年份目录|<img\b/);
+  const otherId = "22222222-2222-4222-8222-222222222222";
+  const entry = { competitionId, competitionTitle: "同名合成赛事", certificateCount: 2 };
+  const html = renderToStaticMarkup(React.createElement(AwardOverview, { data: {
+    totals: { yearCount: 2, competitionCount: 2, certificateCount: 30 },
+    years: [
+      { year: 2030, competitionCount: 2, certificateCount: 28, competitions: [{ ...entry, certificateCount: 3 }, { ...entry, competitionId: otherId, certificateCount: 25 }] },
+      { year: 2029, competitionCount: 1, certificateCount: 2, competitions: [entry] },
+    ],
+  } }));
+  assert.match(html, /aria-label="30份"/); assert.match(html, /aria-label="2项"/);
+  assert.doesNotMatch(html, /aria-label="3项"|<img\b/);
+  for (const [year, id] of [[2029, competitionId], [2030, competitionId], [2030, otherId]]) assert.ok(html.includes(`href="/awards/year/${year}/${id}"`));
+});
+
+test("overview year buttons still scroll when IntersectionObserver is unavailable", () => {
+  const effects: Array<() => unknown> = [];
+  const scrolled: unknown[] = [];
+  const active: unknown[] = [];
+  const element = { scrollIntoView: (options: unknown) => scrolled.push(options) };
+  const { AwardYearToc } = evaluate("src/components/marketing/award-gallery/year-toc.tsx", {
+    react: { useState: (value: unknown) => [value, (next: unknown) => active.push(next)], useEffect: (effect: () => unknown) => effects.push(effect) },
+  }, { IntersectionObserver: undefined, document: { getElementById: () => element }, window: { matchMedia: () => ({ matches: true }) } }) as {
+    AwardYearToc: (props: { years: Array<{ year: number; competitionCount: number }> }) => React.ReactElement;
+  };
+  const tree = AwardYearToc({ years: [{ year: 2030, competitionCount: 2 }] });
+  assert.doesNotThrow(() => effects.forEach(effect => effect()));
+  function clickYear(node: React.ReactNode): boolean {
+    if (!React.isValidElement<{ children?: React.ReactNode; onClick?: () => void }>(node)) return false;
+    if (node.type === "button") { node.props.onClick!(); return true; }
+    return React.Children.toArray(node.props.children).some(clickYear);
+  }
+  assert.equal(clickYear(tree), true);
+  assert.deepEqual(active, [2030]);
+  assert.deepEqual(JSON.parse(JSON.stringify(scrolled)), [{ behavior: "auto", block: "start" }]);
+});
+
+test("year overview keeps same-name competitions separate and never renders certificate payloads", () => {
+  const other = "22222222-2222-4222-8222-222222222222";
+  const title = "同名" + "很长的赛事名称".repeat(20);
+  const data = { year: 2030, competitionCount: 2, certificateCount: 28, competitions: [
+    { competitionId, competitionTitle: title, certificateCount: 3, levels: [{ level: "一等奖", certificateCount: 2 }, { level: "未标注等级", certificateCount: 1 }] },
+    { competitionId: other, competitionTitle: title, certificateCount: 25, levels: [{ level: "一等奖", certificateCount: 24 }, { level: "二等奖", certificateCount: 1 }] },
+  ] };
+  const html = renderToStaticMarkup(React.createElement(AwardYear, { data }));
+  assert.match(html, /已公开2项比赛、28份获奖证书/);
+  assert.match(html, /未标注等级/); assert.ok(html.includes(title));
+  assert.equal((html.match(/<article\b/g) ?? []).length, 2);
+  for (const id of [competitionId, other]) assert.ok(html.includes(`href="/awards/year/2030/${id}"`));
+  assert.doesNotMatch(html, /<img\b|\/awards\/11111111-1111-4111-8111-111111111111["?]/);
+  const larger = renderToStaticMarkup(React.createElement(AwardYear, { data: { ...data, certificateCount: 1003,
+    competitions: [data.competitions[0], { ...data.competitions[1], certificateCount: 1000, levels: [{ level: "一等奖", certificateCount: 1000 }] }],
+  } }));
+  assert.match(larger, /1000份证书/);
+  assert.equal((larger.match(/<article\b/g) ?? []).length, 2);
+  assert.doesNotMatch(larger, /<img\b/);
+});
+
+test("year route rejects invalid or missing years while preserving genuine read failures", async () => {
+  const missing = new Error("synthetic 404");
+  const failed = new Error("synthetic database unavailable");
+  const reads: number[] = [];
+  let mode: "present" | "missing" | "failed" = "present";
+  const { default: YearPage } = evaluate("src/app/awards/year/[year]/page.tsx", {
+    "next/navigation": { notFound: () => { throw missing; } },
+    "@/lib/contracts/award-gallery": require("../src/lib/contracts/award-gallery"),
+    "@/components/marketing/award-gallery/year": { AwardYear },
+    "@/lib/web-data": { listAwardCompetitionsByYear: async (year: number) => {
+      reads.push(year);
+      if (mode === "failed") throw failed;
+      return mode === "missing" ? null : { year, competitionCount: 1, certificateCount: 2, competitions: [{ ...summary, certificateCount: 2, levels: [{ level: "一等奖", certificateCount: 2 }] }] };
+    } },
+  }) as { default: (props: { params: Promise<{ year: string }> }) => Promise<React.ReactElement> };
+  for (const year of ["", "0000", "02030", "2030.0", "year", "10000"]) {
+    await assert.rejects(YearPage({ params: Promise.resolve({ year }) }), error => error === missing);
+  }
+  assert.deepEqual(reads, []);
+  for (const year of [2029, 2030]) await YearPage({ params: Promise.resolve({ year: String(year) }) });
+  assert.deepEqual(reads, [2029, 2030]);
+  mode = "missing";
+  await assert.rejects(YearPage({ params: Promise.resolve({ year: "2031" }) }), error => error === missing);
+  mode = "failed";
+  await assert.rejects(YearPage({ params: Promise.resolve({ year: "2030" }) }), error => error === failed);
+});
+
+test("empty competition filters have a canonical recovery link and a real competition destination", () => {
+  const html = renderToStaticMarkup(React.createElement(AwardCompetition, {
+    data: { ...page, awards: [], page: { limit: 24, nextCursor: null, previousCursor: null, pageNumber: 1, pageCount: 1 } },
+    selectedLevels: ["无匹配的合成等级"],
+  }));
+  assert.match(html, /本页暂无公开证书/);
+  const reset = [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)]
+    .find(link => link[2] === "清除筛选，返回赛事首页");
+  assert.ok(reset);
+  assert.equal(reset[1], `/awards/year/2030/${competitionId}`);
+  assert.match(html, new RegExp(`href="/competitions/${competitionId}"`));
+  assert.doesNotMatch(html, /href="\/profile\//);
+});
+
+test("all 24 C images are discoverable in SSR without raising priority", () => {
+  const data = { ...page, awards: Array.from({ length: 24 }, (_, index) => ({ ...page.awards[0], id: `fixture-${index}` })) };
+  const html = renderToStaticMarkup(React.createElement(AwardCompetition, { data }));
+  assert.equal((html.match(/<img /g) ?? []).length, 24);
+  assert.equal((html.match(/loading="lazy"/g) ?? []).length, 24);
+  assert.doesNotMatch(html, /fetchpriority="high"|rel="preload"/i);
+});
+
+test("gallery accepts only bounded existing image tiers and keeps legacy responses valid", () => {
+  const sources = [320, 960, 1920].map(maxDimension => ({ maxDimension, imageUrl: `/api/portal/assets?key=fixture-${maxDimension}&version=valid` }));
+  const data = { ...page, awards: [{ ...page.awards[0], imageSources: sources }] };
+  assert.deepEqual(awardCompetitionCertificatesSchema.parse(data).awards[0].imageSources, sources);
+  assert.throws(() => awardCompetitionCertificatesSchema.parse({ ...data, awards: [{ ...data.awards[0], imageSources: [...sources, sources[0]] }] }));
+  assert.throws(() => awardCompetitionCertificatesSchema.parse({ ...data, awards: [{ ...data.awards[0], imageSources: [{ maxDimension: 1280, imageUrl: "fixture" }] }] }));
+  assert.throws(() => awardCompetitionCertificatesSchema.parse({ ...data, awards: [{ ...data.awards[0], imageSources: [sources[0], sources[0]] }] }));
+  assert.equal(awardCompetitionCertificatesSchema.parse(page).awards[0].imageSources, undefined);
+  const html = renderToStaticMarkup(React.createElement(AwardCompetition, { data }));
+  assert.match(html, /<picture>/); assert.match(html, /<source/);
+  assert.doesNotMatch(html, /rel="preload"|\/_next\/image/);
+});
+
+test("shared detail URL has an overview return and labels the upload date without hiding data failures", async () => {
+  const missing = new Error("synthetic detail 404"), failed = new Error("synthetic detail read failed");
+  let mode: "present" | "missing" | "failed" = "present";
+  const { default: Detail } = evaluate("src/app/awards/[id]/page.tsx", {
+    "next/link": link,
+    "next/navigation": { notFound: () => { throw missing; } },
+    "@/components/shared/lazy-fill-image": { LazyFillImage: () => null },
+    "@/lib/web-data": { getVisibleAwardById: async () => {
+      if (mode === "failed") throw failed;
+      return mode === "missing" ? null : { ...page.awards[0], competitionId, awardYear: 2029, createdAt: "2030-01-01T00:00:00Z" };
+    } },
+  }) as { default: (props: { params: Promise<{ id: string }> }) => Promise<React.ReactElement> };
+  const html = renderToStaticMarkup(await Detail({ params: Promise.resolve({ id: competitionId }) }));
+  assert.match(html, /href="\/awards"[^>]*>返回荣誉展示/);
+  assert.match(html, /上传日期：/); assert.match(html, /年份：2029/);
+  mode = "missing";
+  await assert.rejects(Detail({ params: Promise.resolve({ id: competitionId }) }), error => error === missing);
+  mode = "failed";
+  await assert.rejects(Detail({ params: Promise.resolve({ id: competitionId }) }), error => error === failed);
+});
+
+test("gallery retains a qualified image candidate when the compatibility URL is empty", () => {
+  const data = { ...page, awards: [{ ...page.awards[0], imageUrl: "", imageSources: [
+    { maxDimension: 960 as const, imageUrl: "/api/portal/assets?qualified=medium" },
+    { maxDimension: 1920 as const, imageUrl: "" },
+  ] }] };
+  const html = renderToStaticMarkup(React.createElement(AwardCompetition, { data }));
+  assert.match(html, /<img /);
+  assert.match(html, /src="\/api\/portal\/assets\?qualified=medium"/);
+  assert.doesNotMatch(html, /奖状图片暂不可用/);
+});
+
+test("detail renders each remaining qualified tier when the compatibility URL is empty", async () => {
+  for (const maxDimension of [320, 960] as const) {
+    const { default: Detail } = evaluate("src/app/awards/[id]/page.tsx", {
+      "next/link": link,
+      "@/lib/web-data": { getVisibleAwardById: async () => ({
+        ...page.awards[0], competitionId, createdAt: "2030-01-01T00:00:00Z", imageUrl: "",
+        imageSources: [{ maxDimension, imageUrl: "/api/portal/assets?qualified=remaining" }],
+      }) },
+    }) as { default: (props: { params: Promise<{ id: string }> }) => Promise<React.ReactElement> };
+    const html = renderToStaticMarkup(await Detail({ params: Promise.resolve({ id: competitionId }) }));
+    assert.match(html, /<picture>/);
+    assert.match(html, /src="\/api\/portal\/assets\?qualified=remaining"/);
+    assert.doesNotMatch(html, /暂无图片/);
+  }
 });

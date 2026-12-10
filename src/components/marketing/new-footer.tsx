@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { DashedLine } from "@/components/ui/dashed-line";
 
-export function NewFooter() {
+export function NewFooter({ separated = true }: { separated?: boolean }) {
   return (
-    <footer className="border-t border-border/50 bg-card/30">
+    <footer className={separated ? "border-t border-border/50 bg-card/30" : "bg-card/30"}>
       <div className="mx-auto max-w-[1400px] px-4 py-12 md:px-6">
         <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
           <div className="space-y-4">
@@ -24,8 +24,14 @@ export function NewFooter() {
               <Link href="/competitions" className="transition hover:text-foreground">
                 比赛列表
               </Link>
+              <Link href="/read/competitions" className="transition hover:text-foreground">
+                简洁阅读（公开内容）
+              </Link>
               <Link href="/notifications" className="transition hover:text-foreground">
                 通知公告
+              </Link>
+              <Link href="/read/notifications" className="transition hover:text-foreground">
+                通知简洁阅读
               </Link>
               <Link href="/clubs" className="transition hover:text-foreground">
                 五大社团
@@ -53,7 +59,7 @@ export function NewFooter() {
           </div>
         </div>
 
-        <DashedLine className="my-8" />
+        {separated ? <DashedLine className="my-8" /> : <div aria-hidden="true" className="h-8" />}
 
         <div className="flex flex-col items-center gap-2">
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs text-muted-foreground">

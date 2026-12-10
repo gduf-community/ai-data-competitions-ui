@@ -54,3 +54,10 @@ start-dev.bat
 !.env.example
 
 /.verification/
+
+# Generated experiment evidence is transient and is not committed.
+/docs/assets/*-20*.json
+/docs/verification/*-samples.json
+/docs/verification/*.trace.json.gz
+/docs/verification/*.cpuprofile.gz
+/docs/screenshots/

@@ -22,13 +22,21 @@ export function ClubContentDetail({
   return (
     <section className="relative pt-28 pb-16 sm:pt-34">
       <div className="mx-auto max-w-3xl px-4 md:px-6">
-        <Link
-          href={`/clubs/${clubSlug}`}
-          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          返回 {clubName}
-        </Link>
+        <div className="mb-6 flex flex-wrap items-center gap-4">
+          <Link
+            href={`/clubs/${clubSlug}`}
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" />
+            返回 {clubName}
+          </Link>
+          <a
+            href={`/read/clubs/${encodeURIComponent(clubSlug)}/${encodeURIComponent(content.id)}`}
+            className="text-sm text-muted-foreground underline underline-offset-4"
+          >
+            简洁阅读
+          </a>
+        </div>
 
         <div className="glass-3 overflow-hidden rounded-2xl border border-border/50">
           {content.coverImage ? (

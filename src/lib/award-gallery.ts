@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseAwardYear, parseAwardCompetitionId } from "./contracts/award-gallery";
+import { awardImageSourcesSchema, parseAwardYear, parseAwardCompetitionId } from "./contracts/award-gallery";
 
 export const awardCursorPattern = /^[A-Za-z0-9_-]{1,1536}$/;
 
@@ -117,6 +117,7 @@ export const awardYearCompetitionsSchema = z.object({
 const galleryCertificate = z.object({
   id: z.string().uuid(), userName: z.string(), memberNames: z.array(z.string()), competitionTitle: z.string(),
   awardLevel: z.string().nullable(), level: z.string(), imageUrl: z.string(),
+  imageSources: awardImageSourcesSchema.optional(),
 });
 const numberedPage = z.object({
   limit: z.number().int().min(1).max(24),

@@ -39,6 +39,7 @@ const HOF_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolean }> = [
   { path: /^\/api\/notices\/published$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/portal\/assets$/, methods: ["GET", "HEAD"], public: true },
+  { path: /^\/api\/portal\/competitions\/[A-Za-z0-9_-]+\/attachments\/[A-Za-z0-9_-]+$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/uploads$/, methods: ["GET", "HEAD", "POST"], public: true },
   { path: /^\/api\/competitions\/[A-Za-z0-9_-]+\/official-link$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/notices\/[A-Za-z0-9_-]+\/open$/, methods: ["GET", "HEAD"], public: true },
@@ -116,7 +117,7 @@ export function hasBrowserApiCapability(request: Request, config: TransportConfi
   }
   return true;
 }
-const forwarded = ["accept", "accept-language", "content-type", "origin", "referer", "user-agent", "range", "if-range", "if-none-match", "last-event-id", "x-csrf-token", "x-auth-return-redirect"];
+const forwarded = ["accept", "accept-language", "content-type", "origin", "referer", "user-agent", "range", "if-range", "last-event-id", "x-csrf-token", "x-auth-return-redirect"];
 export function forwardedHeaders(incoming: Headers, config: TransportConfig) {
   const outgoing = new Headers();
   for (const name of forwarded) { const value = incoming.get(name); if (value) outgoing.set(name, value); }
@@ -155,4 +156,37 @@ export function validOfficialAwardDownload(url: URL, headers: Pick<Headers, "get
   if (format === "xlsx" ? contentType.toLowerCase() !== "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : !/^text\/csv;\s*charset=utf-8$/i.test(contentType)) return false;
   const filename = `official-awards-${match[1]}-${view}.${format}`;
   return headers.get("content-disposition") === `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
+
+/** Asset diagnostics are a finite numeric contract, never an arbitrary upstream description. */
+export function publicAssetServerTiming(headers: Pick<Headers, "get">) {
+  const value = headers.get("server-timing");
+  if (!value || value.length > 1024) return null;
+  const allowed = new Set(["api", "data", "query", "assets", "eligibility", "storage"]);
+  const phases = new Map<string, number>();
+  for (const field of value.split(",")) {
+    const match = /^[ \t]*([a-z]+);dur=(\d+(?:\.\d+)?)[ \t]*$/.exec(field);
+    if (match && allowed.has(match[1]) && Number.isFinite(Number(match[2]))) phases.set(match[1], Number(match[2]));
+  }
+  return [...phases].map(([name, duration]) => `${name};dur=${duration}`).join(", ") || null;
+}
+
+/** Correlate one Web read with the API-generated response id. No request headers or credentials enter this record. */
+export function recordPublicRead(input: {
+  phase: "gate" | "ssr" | "bff";
+  upstream: { status: number; headers: Pick<Headers, "get"> } | null;
+  started: number;
+  headersAt: number | null;
+  failed: boolean;
+}) {
+  const apiId = input.upstream?.headers.get("x-request-id");
+  const elapsed = (at: number) => Math.round(Math.max(0, at - input.started) * 10) / 10;
+  console.info("[web:public-read]", JSON.stringify({
+    phase: input.phase,
+    apiRequestId: apiId && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(apiId) ? apiId : null,
+    upstreamStatus: input.upstream?.status ?? null,
+    headersMs: input.headersAt === null ? null : elapsed(input.headersAt),
+    totalMs: elapsed(performance.now()),
+    failed: input.failed,
+  }));
 }

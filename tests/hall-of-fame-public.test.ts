@@ -6,6 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { HallOfFameLevelsOverview } from "../src/components/marketing/hall-of-fame-level-section";
 import { HallOfFameLevelDetailView } from "../src/components/marketing/hall-of-fame-member-card";
+import { HallOfFamePersonProfile } from "../src/components/marketing/hall-of-fame-person-profile";
+import { HallOfFameWall } from "../src/components/marketing/hall-of-fame-wall";
 import {
   HallOfFameMilestoneList,
   PublicProfileContent,
@@ -75,17 +77,17 @@ test("W4 overview renders >20 members per level without truncation, keeps duplic
     }),
   );
 
-  // 三个等级全部展示；一级超过 20 人（25 人）全部保留且同名同存在
-  assert.match(overviewHtml, /一级成员/);
-  assert.match(overviewHtml, /二级成员/);
-  assert.match(overviewHtml, /三级成员/);
+  // 三个等级全部展示；天骄超过 20 人（25 人）全部保留且同名同存在
+  assert.match(overviewHtml, /天骄/);
+  assert.match(overviewHtml, /地英/);
+  assert.match(overviewHtml, /人杰/);
   assert.match(overviewHtml, /共 25 人/);
-  assert.match(overviewHtml, /一级成员25/);
+  assert.match(overviewHtml, /天骄25/);
   assert.match(overviewHtml, /超长姓名欧阳合成测试同学/);
   assert.match(overviewHtml, /该等级暂未公布成员/);
-  assert.match(overviewHtml, /href="\/hall-of-fame\/1"/);
-  assert.match(overviewHtml, /href="\/hall-of-fame\/2"/);
-  assert.match(overviewHtml, /href="\/hall-of-fame\/3"/);
+  assert.match(overviewHtml, /href="\/hall-of-fame#tianjiao"/);
+  assert.match(overviewHtml, /href="\/hall-of-fame#diying"/);
+  assert.match(overviewHtml, /href="\/hall-of-fame#renjie"/);
 
   // 同名“合成成员甲”均链接到各自真实 userId
   const duplicateNameMatches = overviewHtml.match(/合成成员甲/g) ?? [];
@@ -144,7 +146,7 @@ test("W4 level detail view renders accurate counts, serving/honorary badges, and
   assert.match(detailHtml, /荣誉成员<\/span>/);
   assert.match(detailHtml, /王现役/);
   assert.match(detailHtml, /孙荣誉/);
-  assert.match(detailHtml, /href="\/profile\/user-level2-2"/);
+  assert.match(detailHtml, /href="\/hall-of-fame\/people\/user-level2-2"/);
 
   const emptyDetailHtml = renderToStaticMarkup(
     React.createElement(HallOfFameLevelDetailView, {
@@ -156,6 +158,67 @@ test("W4 level detail view renders accurate counts, serving/honorary badges, and
     }),
   );
   assert.match(emptyDetailHtml, /该等级当前暂无公开成员/);
+});
+
+test("new hall wall renders compact certificate-style cards with title, project and person links", () => {
+  const wallHtml = renderToStaticMarkup(
+    React.createElement(HallOfFameWall, {
+      levels: [syntheticPublicLevel2Detail],
+    }),
+  );
+
+  assert.match(wallHtml, /名人堂/);
+  assert.match(wallHtml, /天骄/);
+  assert.match(wallHtml, /地英/);
+  assert.match(wallHtml, /人杰/);
+  assert.match(wallHtml, /王现役/);
+  assert.match(wallHtml, /算法先锋/);
+  assert.match(wallHtml, /ACM 程序设计竞赛省级金奖/);
+  assert.doesNotMatch(wallHtml, /长期参与算法设计与数据建模赛事/);
+  assert.match(
+    wallHtml,
+    new RegExp(`href="/hall-of-fame/people/${SYNTHETIC_USER_IDS.wangActive}"`),
+  );
+  assert.match(wallHtml, /公开成员/);
+  assert.doesNotMatch(wallHtml, /看见学院竞赛者|长期投入|人物照片待展示/);
+  assert.doesNotMatch(wallHtml, /算法竞赛一等奖/);
+  assert.equal((wallHtml.match(/该等级暂未公布公开成员/g) ?? []).length, 2);
+  assert.match(wallHtml, /data-level="2"/);
+  assert.match(wallHtml, /href="#diying"/);
+  assert.doesNotMatch(wallHtml, /名人堂第二等级|收录经正式核验/);
+  const emptyWall = renderToStaticMarkup(React.createElement(HallOfFameWall, { levels: [] }));
+  assert.match(emptyWall, /名人堂暂未公布公开成员/);
+  assert.doesNotMatch(emptyWall, /该等级暂未公布公开成员/);
+});
+
+test("new hall person page shows full profile, testimonial and safe return link", () => {
+  const profileHtml = renderToStaticMarkup(
+    React.createElement(HallOfFamePersonProfile, {
+      profile: syntheticPublicProfile,
+    }),
+  );
+
+  assert.match(profileHtml, /href="\/hall-of-fame#diying"/);
+  assert.match(profileHtml, /返回地英光荣榜/);
+  assert.match(profileHtml, /王现役/);
+  assert.match(profileHtml, /算法先锋/);
+  assert.match(profileHtml, /ACM 程序设计竞赛省级金奖/);
+  assert.match(profileHtml, /代表获奖项目/);
+  assert.match(profileHtml, /获奖感言/);
+  assert.match(profileHtml, /长期参与算法设计与数据建模赛事/);
+  assert.match(profileHtml, /名人堂履历/);
+  assert.doesNotMatch(profileHtml, /算法竞赛一等奖/);
+
+  const wallSource = readFileSync(
+    "src/components/marketing/hall-of-fame-wall.tsx",
+    "utf8",
+  );
+  assert.match(wallSource, /min-w-0/);
+  assert.match(wallSource, /grid-cols-2/);
+  assert.match(wallSource, /xl:grid-cols-4/);
+  assert.match(wallSource, /AvatarImage/);
+  assert.match(wallSource, /size-12 shrink-0 sm:size-14/);
+  assert.match(wallSource, /break-words/);
 });
 
 test("W5 profile view distinguishes achievement/event years, renders honorary members, escapes HTML, and handles missing milestones", () => {
@@ -183,24 +246,24 @@ test("W5 profile view distinguishes achievement/event years, renders honorary me
     }),
   );
 
-  // 阅读顺序：返回链接 -> 正式资料 -> 入选与进阶经历 -> 经验展示
+  // 阅读顺序：返回链接 -> 正式资料 -> 入选与等级调整经历 -> 经验展示
   const backIdx = profileHtml.indexOf("返回名人堂");
   const profileIdx = profileHtml.indexOf("王现役");
-  const milestoneIdx = profileHtml.indexOf("入选与进阶经历");
+  const milestoneIdx = profileHtml.indexOf("入选与等级调整经历");
   const experienceIdx = profileHtml.indexOf("经验展示");
   assert.ok(backIdx >= 0 && profileIdx > backIdx);
   assert.ok(milestoneIdx > profileIdx);
   assert.ok(experienceIdx > milestoneIdx);
 
-  // honorary 正式成员照常展示，明确区分成绩年份与入选/进阶年份并安全转义 HTML
+  // honorary 正式成员照常展示，明确区分成绩年份与入选/调整年份并安全转义 HTML
   assert.match(profileHtml, /荣誉成员/);
   assert.match(profileHtml, /首次入选/);
-  assert.match(profileHtml, /进阶晋级/);
+  assert.match(profileHtml, /等级调整/);
   assert.match(profileHtml, /取得成绩年份：2024 年/);
   assert.match(profileHtml, /入选年份：2025 年/);
   assert.match(profileHtml, /取得成绩年份：2026 年/);
-  assert.match(profileHtml, /进阶年份：2026 年/);
-  assert.match(profileHtml, /一级成员 → 二级成员/);
+  assert.match(profileHtml, /调整年份：2026 年/);
+  assert.match(profileHtml, /天骄 → 地英/);
   assert.doesNotMatch(profileHtml, /<script>/);
   assert.match(profileHtml, /&lt;script&gt;/);
   assert.match(profileHtml, /数学建模团队分工与时间管理复盘/);
@@ -209,7 +272,7 @@ test("W5 profile view distinguishes achievement/event years, renders honorary me
   const emptyMilestonesHtml = renderToStaticMarkup(
     React.createElement(HallOfFameMilestoneList, { milestones: [] }),
   );
-  assert.match(emptyMilestonesHtml, /入选与进阶履历待补录/);
+  assert.match(emptyMilestonesHtml, /入选与等级调整履历待补录/);
 });
 
 test("W5 schemas and portrait sanitizer strip PII, internal review fields, and non-public/unversioned URLs", () => {

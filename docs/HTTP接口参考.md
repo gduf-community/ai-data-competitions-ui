@@ -1,5 +1,9 @@
 # Web HTTP 接口参考
 
+## API #162 第三阶段配套（2026-12-09）
+
+白名单表单通过 `POST /api/admin/security/actions` 创建 `{actionType:"allow_ip",targetType:"ip",targetValue,reason,ttlSeconds}`；响应 `{action}` 的 pending 仅表示待另一位管理员复核，不增加本地白名单。旧 `POST /api/admin/security/ip-whitelist` 也改为返回 `{action,pendingApproval:true}`，不再返回 `{item}` 或立即生效。默认/最大期限 24 小时，从创建时计，执行不延长；execute/rollback 仅支持 allow_ip/ip，分别要求 pending/success。本人自批 403、状态/到期冲突 409、未接执行器 501；必需审计失败不提交实际变更，JSON 正文实际流超过 1 MiB 拒绝。两仓配对交付，生产未操作，页面行为见[用户流程](./页面结构与用户流程.md)。
+
 ## API #162 第一阶段配套（2026-10-26）
 
 学生注册、本人资料提供的学号与报名申请人/队员表单均要求恰好 9 位 ASCII 字母/数字，拒绝前后空格、换行和特殊字符；资料空值/未提供保留原可选语义。API 是最终校验边界，教师注册、历史数据、身份和唯一性规则不变。
@@ -81,9 +85,10 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | --- | --- | --- |
 | `/api/homepage` | 无查询；`{featuredCompetitions, awardShowcaseEntries, hallOfFameEntries}` | 首页；`getHomepagePortalData` |
 | `/api/competitions` | 搜索使用 `search=1&q&mode&page&pageSize`，可加 `year/status/defaultYear=latest`；返回 `{competitions,items,total,query,years,resolvedYear,searchCapabilities}`。显式 year 优先；无 year/defaultYear 仍为全部年份。旧有界读取用 `limit/offset/sort/keyword/year/status`，响应不变 | 比赛列表一次请求返回当前页、年份桶及能力 |
-| `/api/portal/competitions/[id]` | `{competition: PublicCompetitionDetail}`；不包含报名表与私有行 | 公开比赛详情 |
+| `/api/portal/competitions/[id]` | `{competition: PublicCompetitionDetail}`；含 `attachmentLinks: {id,name,href}[]`，不含 storageKey、bucket、报名表与私有行 | 公开比赛详情 |
+| `/api/portal/competitions/[id]/attachments/[attachmentId]` | 公开附件字节；仅 `visibility=public` 且比赛非 draft/archived；404 统一隐藏不存在/无权限；响应不含 storageKey | 只读页附件下载，经 Web BFF 精确转发 |
 | `/api/competitions/[id]/showcase` | `{posts, entries}`；posts含excerpt而非全文content | 比赛经验文章与人物展示 |
-| `/api/notices/published` | `limit`；`{notices: PublishedNoticeRecord[]}` | 通知页、导航铃铛、弹窗；导航使用最多 20 条 SSR 记录 |
+| `/api/notices/published` | `limit`、`offset`；`{notices: PublishedNoticeRecord[], total, limit, offset, hasMore}` | 通知页、导航铃铛、弹窗；导航使用最多 20 条 SSR 记录，只读通知页按 20 条分页 |
 | `/api/awards` | `{awards: AwardGalleryRow[]}` | 旧兼容长廊读取；A/B/C不使用全量查询 |
 | `/api/awards/years` | `{totals,years}` | A：年度/赛事聚合，无证书图片 |
 | `/api/awards/years/[year]` | `{year,competitionCount,certificateCount,competitions}` | B：年度赛事与等级统计 |
@@ -98,11 +103,11 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | `/api/questions` | 必须指定 `competitionId`；搜索用 `search=1&q&mode&page&pageSize`、可选 `status=open/closed`；`{questions,items,total,query,competitionId,filters,page,pageSize,hasMore}`。旧有界列表只返回 `{questions,page,pageSize,hasMore}` | 比赛问答列表、比赛详情问答摘要 |
 | `/api/questions/[id]` | `competitionId` 绑定比赛作用域。Web 显式 `paged=1`，可加 `answerPage/answerPageSize/commentPage/commentPageSize/commentAnswerId/commentParentId`；默认/最多20/50条答案和某线程的直接子评论，增加 `pagination/commentCounts/replyCounts/commentParent/commentAnswer`。无 paged 保留旧完整数组响应 | 问答详情按 URL answerPage/thread/parent/commentPage 导航，每层回复独立分页；采纳答案在首个答案页优先 |
 
-`PublicCompetitionSummary` 只含 ID、标题、分类、年份、认定、状态、摘要、负责单位、报名模式/人数限制、四类时间、官网/推文 URL 和 CTA 字段。详情增加地点、说明、亮点、时间线、FAQ、附件和关联问答；报名表使用 trusted 的 `/api/competitions/[id]` 返回 `{competition: Competition}`。不要将公开详情类型当成完整报名配置。
+`PublicCompetitionSummary` 只含 ID、标题、分类、年份、认定、状态、摘要、负责单位、报名模式/人数限制、四类时间、官网/推文 URL 和 CTA 字段。详情增加地点、说明、亮点、时间线、FAQ、受控附件链接和关联问答；`attachments` 文件名数组保留为兼容字段，新消费者使用 `attachmentLinks`，且不暴露 storageKey、bucket 或内部路径。报名表使用 trusted 的 `/api/competitions/[id]` 返回 `{competition: Competition}`。不要将公开详情类型当成完整报名配置。
 
 合同中的社团/经验 `Date` 是适配后的本地类型，JSON 时间仍为字符串或 null；`web-data.ts` 显式恢复其日期。其他 DTO 的字符串时间按各自定义消费，不能对整个响应盲目转 Date。
 
-比赛、问答的参数边界、排序、错误码与示例见[搜索协议](./搜索协议.md)。A/B/C已分别消费聚合与最多24条证书分页，旧详情/长廊接口保留；页码、游标、等级筛选及验收见[荣誉计划](./荣誉展示图片加载与分页计划.md)。
+比赛、问答的参数边界、排序、错误码与示例见[搜索协议](./搜索协议.md)。A/B/C已分别消费聚合与最多24条证书分页，旧详情/长廊接口保留；获奖年度优先/比赛年份回退、跨年度赛事去重、数字分页/兼容游标、等级筛选及状态契约见[荣誉计划](./荣誉展示图片加载与分页计划.md)。
 
 ## 登录与注册
 
@@ -469,3 +474,7 @@ Auth.js 动态路由需按前文具体子路径使用，不可以把 catch-all �
 <!-- web-api-route-matrix:end -->
 
 返回[文档入口](./README.md) · [页面与流程](./页面结构与用户流程.md) · [测试与验收](./测试与验收.md)。
+
+## 荣誉详情与可选尺寸（#182/#64）
+
+公开首页、C/个人当前页和D可选返回imageSources，每条为maxDimension（320/960/1920处理上限，非实际宽度）与已校验imageUrl。旧imageUrl兼容，A/B仍无图片字段。兼容地址被当前资格过滤为空时，卡片和详情仍使用 DTO 中剩余的合格候选，不从对象 key 推导地址。`/api/awards/[id]`非法UUID/无公开记录404，真实数据库异常为Guard500；Web数据错误与图片占位分别处理。见[配对集成记录](./verification/issue-64.md)。

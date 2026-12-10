@@ -76,21 +76,21 @@ export function HallOfFameMilestoneList({
           id="hof-milestones-heading"
           className="text-lg font-semibold text-slate-950"
         >
-          入选与进阶经历
+          入选与等级调整经历
         </h2>
       </div>
 
       {!milestones || milestones.length === 0 ? (
         <Card className="border-dashed border-slate-300 bg-white/86">
           <CardContent className="p-6 text-center">
-            <p className="text-sm text-slate-500">入选与进阶履历待补录</p>
+            <p className="text-sm text-slate-500">入选与等级调整履历待补录</p>
           </CardContent>
         </Card>
       ) : (
         <ol className="space-y-3">
           {milestones.map((item) => {
             const eventTimeLabel =
-              item.eventType === "promoted" ? "进阶年份" : "入选年份";
+              item.eventType === "promoted" ? "调整年份" : "入选年份";
             return (
               <li key={item.id}>
                 <Card className="border-slate-200/70 bg-white/92 shadow-sm">
@@ -307,9 +307,17 @@ export function PublicProfileContent({
       {awardsContent ?? <ProfileAwardsSection userId={profile.id} data={awardsPreview ?? null} />}
 
       <div className="space-y-6">
-        <div className="flex items-center gap-2">
-          <BookOpen className="size-5 text-slate-700" />
-          <h2 className="text-lg font-semibold text-slate-950">经验展示</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BookOpen className="size-5 text-slate-700" />
+            <h2 className="text-lg font-semibold text-slate-950">经验展示</h2>
+          </div>
+          <Link
+            href={`/read/profiles/${encodeURIComponent(profile.id)}/experiences`}
+            className="text-sm text-slate-600 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          >
+            简洁阅读
+          </Link>
         </div>
 
         {profile.experiencePosts.length > 0 ? (

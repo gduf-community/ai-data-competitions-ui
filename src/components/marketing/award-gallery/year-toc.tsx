@@ -16,7 +16,7 @@ export function AwardYearToc({ years }: { years: AwardYearTocItem[] }) {
     const sections = years
       .map(item => document.getElementById(`award-year-${item.year}`))
       .filter((element): element is HTMLElement => element !== null);
-    if (!sections.length) return;
+    if (!sections.length || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       entries => {
         const current = entries

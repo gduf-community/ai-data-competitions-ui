@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { forwardedHeaders, permittedPublicServerRead, permittedBrowserRequest, type TransportConfig, getTransportConfig, validOfficialAwardDownload } from "../src/lib/web-transport";
+import { forwardedHeaders, permittedPublicServerRead, permittedBrowserRequest, type TransportConfig, getTransportConfig, validOfficialAwardDownload, publicAssetServerTiming } from "../src/lib/web-transport";
 
 const config: TransportConfig = {api:new URL("http://127.0.0.1:3001"),web:new URL("https://business.example.invalid"),business:true,clientIpHeader:undefined,serviceToken:"a".repeat(64)};
 
@@ -14,7 +14,8 @@ test("asset validation headers and bodyless file lengths survive the actual BFF"
     globalThis.fetch = async (_url, options) => {
       assert.equal(new Headers(options?.headers).get("if-none-match"), 'W/"synthetic"');
       return new Response(null, { status: options?.method === "HEAD" ? 200 : 304,
-        headers: { "etag": 'W/"synthetic"', "content-length": "12345", "cache-control": "public, max-age=0, must-revalidate" } });
+        headers: { "etag": 'W/"synthetic"', "content-length": "12345", "cache-control": "public, max-age=0, must-revalidate",
+          "server-timing": 'api;dur=12, storage;dur=2, secret;dur=1, query;dur=4;desc="private SQL"' } });
     };
     for (const method of ["GET", "HEAD"] as const) {
       const response = await (method === "HEAD" ? HEAD : GET)(new Request(config.web.origin + "/api/portal/assets?key=synthetic&version=" + "a".repeat(64), {
@@ -22,12 +23,48 @@ test("asset validation headers and bodyless file lengths survive the actual BFF"
       }));
       assert.equal(response.status, method === "HEAD" ? 200 : 304);
       assert.equal(response.headers.get("etag"), 'W/"synthetic"');
+      assert.match(response.headers.get("server-timing") ?? "", /^api;dur=12, storage;dur=2, bff;dur=\d+(?:\.\d+)?$/);
       assert.equal(response.headers.get("content-length"), method === "HEAD" ? "12345" : null);
       assert.equal((await response.arrayBuffer()).byteLength, 0);
     }
   } finally {
     globalThis.fetch = originalFetch;
     for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
+});
+
+test("public attachment BFF capability is exactly scoped to competition GET/HEAD", () => {
+  const competitionId = "00000000-0000-4000-8000-000000000019";
+  const attachmentId = "11111111-1111-4111-8111-111111111111";
+  const path = `/api/portal/competitions/${competitionId}/attachments/${attachmentId}`;
+  for (const business of [true, false]) {
+    for (const method of ["GET", "HEAD", "POST", "PATCH", "DELETE"]) {
+      const request = new Request(config.web.origin + path, {
+        method,
+        headers: { host: config.web.host, origin: config.web.origin },
+      });
+      assert.equal(
+        permittedBrowserRequest(request, { ...config, business }),
+        ["GET", "HEAD"].includes(method),
+        `${business}:${method}`,
+      );
+    }
+  }
+  for (const neighbor of [
+    `/api/portal/competitions/${competitionId}/attachments`,
+    `/api/portal/competitions/${competitionId}/attachments/${attachmentId}/x`,
+    `/api/portal/competitions/not.a.uuid/attachments/${attachmentId}`,
+  ]) {
+    assert.equal(
+      permittedBrowserRequest(
+        new Request(config.web.origin + neighbor, {
+          headers: { host: config.web.host, origin: config.web.origin },
+        }),
+        { ...config, business: false },
+      ),
+      false,
+      neighbor,
+    );
   }
 });
 
@@ -379,6 +416,106 @@ test("actual BFF keeps private failures and upstream public asset cache semantic
     assert.equal(uncached.headers.get("cache-control"), "private, no-store, max-age=0"); assert.equal(await uncached.text(), "uncached asset");
   } finally {
     globalThis.fetch = originalFetch;
+    for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
+});
+
+test("asset diagnostics reject descriptions, unknown metrics, invalid durations and oversized headers", () => {
+  assert.equal(publicAssetServerTiming(new Headers({ "server-timing": 'api;dur=1, SQL;dur=2, assets;dur=-1, storage;dur=NaN, query;dur=2;desc="private"' })), "api;dur=1");
+  assert.equal(publicAssetServerTiming(new Headers({ "server-timing": "api;dur=" + "9".repeat(1100) })), null);
+  assert.equal(publicAssetServerTiming(new Headers({ "server-timing": "unknown;dur=1" })), null);
+  assert.equal(forwardedHeaders(new Headers({ "if-none-match": 'W/"identity"' }), config).get("if-none-match"), null);
+});
+
+test("conditional tags stay confined to asset GET or HEAD and errors keep status, retry and safe timings", async () => {
+  const values = { API_ORIGIN: config.api.origin, WEB_TRUSTED_ORIGIN: config.web.origin, WEB_RELEASE_MODE: "trusted", API_SERVICE_TOKEN: config.serviceToken, WEB_CLIENT_IP_HEADER: "x-real-ip" };
+  const previous = Object.fromEntries(Object.keys(values).map(name => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch;
+  Object.assign(process.env, values);
+  try {
+    const { GET } = await import("../src/app/api/[...path]/route");
+    let upstreamStatus = 429;
+    globalThis.fetch = async (url, options) => {
+      const asset = new URL(String(url)).pathname === "/api/portal/assets";
+      assert.equal(new Headers(options?.headers).get("if-none-match"), asset ? 'W/"synthetic"' : null);
+      return Response.json({ code: "fixture-failure" }, { status: upstreamStatus, headers: {
+        "retry-after": "3", "cache-control": "private, no-store", "server-timing": "api;dur=1, policy;dur=2",
+      } });
+    };
+    for (const status of [429, 503]) for (const endpoint of ["/api/portal/assets", "/api/notices/published", "/api/me/session"]) {
+      upstreamStatus = status;
+      const response = await GET(new Request(config.web.origin + endpoint, { headers: {
+        host: config.web.host, "x-real-ip": "127.0.0.1", "if-none-match": 'W/"synthetic"',
+      } }));
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get("retry-after"), "3");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      if (endpoint === "/api/portal/assets") assert.match(response.headers.get("server-timing") ?? "", /^api;dur=1, bff;dur=\d+(?:\.\d+)?$/);
+      assert.deepEqual(await response.json(), { code: "fixture-failure" });
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
+});
+
+test("public read BFF diagnostics finish before a stalled body and retain only numeric timings and an API response id", async () => {
+  const values={API_ORIGIN:config.api.origin,WEB_TRUSTED_ORIGIN:config.web.origin,WEB_RELEASE_MODE:"trusted",API_SERVICE_TOKEN:config.serviceToken,WEB_CLIENT_IP_HEADER:"x-real-ip"};
+  const previous=Object.fromEntries(Object.keys(values).map(name=>[name,process.env[name]])),originalFetch=globalThis.fetch,originalInfo=console.info,logs:string[]=[];
+  Object.assign(process.env,values);console.info=(...args:unknown[])=>{logs.push(args.join(" "));};
+  let response:Response|undefined,cancelled=false;
+  try {
+    const {GET}=await import("../src/app/api/[...path]/route");
+    globalThis.fetch=async (_url,init)=>{
+      assert.equal(new Headers(init?.headers).has("x-request-id"),false);
+      return new Response(new ReadableStream({cancel(){cancelled=true;}}),{headers:{"content-type":"image/png","server-timing":'api;dur=2, query;dur=9;desc="synthetic-private-sql"',"x-request-id":"00000000-0000-4000-8000-000000000148","cache-control":"public, max-age=0, must-revalidate"}});
+    };
+    response=await GET(new Request(config.web.origin+"/api/portal/assets?key=synthetic-private-key",{headers:{host:config.web.host,"x-real-ip":"127.0.0.1","x-request-id":"synthetic-caller-id"}}));
+    assert.equal(response.status,200);
+    assert.match(response.headers.get("server-timing")??"",/^api;dur=2, bff;dur=\d+(?:\.\d+)?$/);
+    assert.ok(logs.some(line=>line.includes('"phase":"bff"')&&line.includes('"apiRequestId":"00000000-0000-4000-8000-000000000148"')));
+    assert.doesNotMatch(logs.join("\n"),/synthetic-(private|caller)|Bearer|serviceToken/);
+  }finally{
+    await response?.body?.cancel();globalThis.fetch=originalFetch;console.info=originalInfo;
+    for(const[name,value]of Object.entries(previous))if(value===undefined)delete process.env[name];else process.env[name]=value;
+  }
+  assert.equal(cancelled,true);
+});
+
+test("gate diagnostics retain API response ids and failures without logging caller data", async () => {
+  const values = { API_ORIGIN: config.api.origin, WEB_TRUSTED_ORIGIN: config.web.origin, WEB_RELEASE_MODE: "trusted", API_SERVICE_TOKEN: config.serviceToken, WEB_CLIENT_IP_HEADER: "x-real-ip" };
+  const previous = Object.fromEntries(Object.keys(values).map(name => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch, originalInfo = console.info, logs: string[] = [];
+  Object.assign(process.env, values);
+  console.info = (...args: unknown[]) => { logs.push(args.join(" ")); };
+  try {
+    const { NextRequest } = await import("next/server");
+    const { proxy } = await import("../src/proxy");
+    for (const status of [204, 403, 502, 503, 504, null]) {
+      logs.length = 0;
+      globalThis.fetch = async (_url, init) => {
+        assert.equal(new Headers(init?.headers).has("x-request-id"), false);
+        assert.equal(init?.cache, "no-store");
+        assert.equal(init?.redirect, "manual");
+        assert.ok(init?.signal);
+        if (status === null) throw new DOMException("synthetic-private-timeout", "TimeoutError");
+        return new Response(null, { status, headers: { "x-request-id": "00000000-0000-4000-8000-000000000148" } });
+      };
+      const response = await proxy(new NextRequest(config.web.origin + "/awards?synthetic-private-query", { headers: {
+        host: config.web.host, "x-real-ip": "127.0.0.1", cookie: "session=synthetic-private-cookie", "x-request-id": "synthetic-caller-id",
+      } }));
+      assert.equal(response.status, status === 204 ? 200 : status === 403 ? 307 : 503);
+      assert.equal(logs.length, 1);
+      const record = JSON.parse(logs[0].slice("[web:public-read] ".length));
+      assert.equal(record.phase, "gate");
+      assert.equal(record.upstreamStatus, status);
+      assert.equal(record.apiRequestId, status === null ? null : "00000000-0000-4000-8000-000000000148");
+      assert.equal(record.failed, status === null);
+      assert.ok(Number.isFinite(record.totalMs));
+      assert.doesNotMatch(logs.join("\n"), /synthetic-(private|caller)|Bearer|127\.0\.0\.1/);
+    }
+  } finally {
+    globalThis.fetch = originalFetch; console.info = originalInfo;
     for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
   }
 });

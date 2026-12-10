@@ -13,6 +13,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { ResetPasswordForm1 } from "../src/app/(auth)/reset-password/components/reset-password-form-1.tsx";
+import { LoginForm1 } from "../src/app/(auth)/sign-in/components/login-form-1.tsx";
+import { SignupForm1 } from "../src/app/(auth)/sign-up/components/signup-form-1.tsx";
+import { TeacherSignupForm } from "../src/app/(auth)/sign-up/teacher/components/teacher-signup-form.tsx";
+import { ForgotPasswordForm1 } from "../src/app/(auth)/forgot-password/components/forgot-password-form-1.tsx";
 import { newPasswordFields, postAuthForm } from "../src/app/(auth)/components/credentials.ts";
 
 const resetPath = "../src/app/(auth)/reset-password/components/reset-password-form-1.tsx";
@@ -119,7 +123,7 @@ test("the hidden-field branch uses the mode-aware resolver in the shipped form",
     assert.equal(html.includes('name="verificationCode"'), !legacy);
     const email = html.match(/<input\b[^>]*\bname="email"[^>]*>/)[0];
     assert.equal(email.includes(' disabled=""'), legacy);
-    assert.match(html, /<form>/);
+    assert.match(html, /<form(?:\s[^>]*)?>/);
     assert.match(html, /type="submit"/);
   }
 });
@@ -275,3 +279,21 @@ test("student signup and optional profile schemas enforce nine ASCII alphanumeri
     if (optional) assert.equal(schema.safeParse(undefined).success, true);
   }
 });
+
+for (const [name, Component] of Object.entries({
+  login: LoginForm1,
+  studentSignup: SignupForm1,
+  teacherSignup: TeacherSignupForm,
+  forgotPassword: ForgotPasswordForm1,
+  resetPassword: ResetPasswordForm1,
+})) {
+  test(name + " renders a POST fallback and blocks credentials before hydration", () => {
+    const html = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} },
+      createElement(SearchParamsContext.Provider, { value: new URLSearchParams() }, createElement(Component))));
+    assert.match(html.match(/<form\b[^>]*>/)?.[0] ?? "", /\bmethod="post"/);
+    assert.match(html.match(/<fieldset\b[^>]*>/)?.[0] ?? "", /\bdisabled=""/);
+    assert.match(html, /正在加载安全表单/);
+    assert.match(html, /启用 JavaScript/);
+    assert.match(html, /type="submit"/);
+  });
+}

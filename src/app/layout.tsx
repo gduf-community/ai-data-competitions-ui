@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import type { CSSProperties } from "react";
+import Link from "next/link";
 import { headers } from "next/headers";
 import "./globals.css";
 
@@ -28,6 +30,22 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const disabledScriptNoticeStyle = {
+  borderBottom: "2px solid #b45309",
+  background: "#fffbeb",
+  color: "#1f2937",
+  padding: "8px 16px",
+  fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+  fontSize: "14px",
+  lineHeight: 1.5,
+  textAlign: "center",
+} satisfies CSSProperties;
+
+const disabledScriptLinkStyle = {
+  color: "#0b57d0",
+  textDecoration: "underline",
+} satisfies CSSProperties;
+
 export default async function RootLayout({
   children,
 }: {
@@ -45,6 +63,15 @@ export default async function RootLayout({
       className={`${inter.variable} ${mono.variable} antialiased`}
     >
       <body className={inter.className}>
+        <noscript>
+          <div style={disabledScriptNoticeStyle}>
+            JavaScript 已禁用或未加载：登录、报名、管理不可用；公开比赛可阅读{" "}
+            <Link href="/read/competitions" style={disabledScriptLinkStyle}>
+              简洁阅读
+            </Link>
+            。
+          </div>
+        </noscript>
         <BrowserSupportNotice assessment={browserSupport} locale={locale} />
         <ThemeProvider defaultTheme="system" storageKey="nextjs-ui-theme">
           <SidebarConfigProvider>

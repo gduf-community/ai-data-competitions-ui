@@ -257,6 +257,8 @@ export default function AdminHallOfFamePage() {
       status: "active",
       displayOrder: entry.displayOrder,
       tag: entry.tag,
+      honorTitle: entry.honorTitle ?? "",
+      awardProject: entry.awardProject ?? "",
       bio: entry.bio,
       adminBio: entry.adminBio ?? "",
     });
@@ -311,6 +313,8 @@ export default function AdminHallOfFamePage() {
       status: "hidden",
       displayOrder: entry.displayOrder,
       tag: entry.tag,
+      honorTitle: entry.honorTitle ?? "",
+      awardProject: entry.awardProject ?? "",
       bio: entry.bio,
       adminBio: entry.adminBio ?? "",
     });
@@ -395,7 +399,7 @@ export default function AdminHallOfFamePage() {
         {canManage === false ? (
           <Card>
             <CardContent className="p-4 text-sm text-muted-foreground">
-              当前账号为只读后台权限，可查看名人堂成员记录，但不可发起邀请、编辑资料、办理进阶或审批照片申请。
+              当前账号为只读后台权限，可查看名人堂成员记录，但不可发起邀请、编辑资料、调整等级或审批照片申请。
             </CardContent>
           </Card>
         ) : null}
@@ -683,7 +687,7 @@ export default function AdminHallOfFamePage() {
                                       ];
                                     const eventLabel =
                                       latest.eventType === "promoted"
-                                        ? "进阶"
+                                        ? "调整等级"
                                         : "入选";
                                     return `履历记录：${entry.milestones.length} 条（最近：成绩 ${latest.achievementYear} 年 / ${eventLabel} ${latest.eventYear} 年 → ${formatAdminHallOfFameLevelLabel(latest.toLevel)}）· 展开查看完整理由与双年份`;
                                   })()}
@@ -696,7 +700,7 @@ export default function AdminHallOfFamePage() {
                               </details>
                             ) : (
                               <p className="text-xs text-muted-foreground">
-                                履历记录：暂无入选或进阶履历（待定级/补录）
+                                履历记录：暂无入选或等级调整履历（待定级/补录）
                               </p>
                             )}
                           </div>
@@ -779,7 +783,7 @@ export default function AdminHallOfFamePage() {
                                 }}
                               >
                                 <ArrowUpRight className="mr-1 size-3.5" />
-                                {entry.level ? "进阶" : "定级"}
+                                {entry.level ? "调整等级" : "定级"}
                               </Button>
                               {canWithdrawUnpublished ? (
                                 <Button

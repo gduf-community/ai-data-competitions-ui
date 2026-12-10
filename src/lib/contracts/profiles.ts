@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { awardImageSourcesSchema } from "./award-gallery";
 import {
   HALL_OF_FAME_YEAR_MAX,
   HALL_OF_FAME_YEAR_MIN,
@@ -26,6 +27,7 @@ export const awardShowcaseRowSchema = z.object({
   awardLevelText: z.string().nullable(),
   awardYear: z.number().int().nullable(),
   imageUrl: z.string(),
+  imageSources: awardImageSourcesSchema.optional(),
 });
 export type AwardShowcaseRow = z.infer<typeof awardShowcaseRowSchema>;
 
@@ -180,6 +182,8 @@ export const hallOfFameInviteRequestSchema = z
       .min(1, "请填写入选理由")
       .max(500, "入选理由最多 500 字"),
     tag: z.string().trim().max(120, "标签最多 120 字").optional(),
+    honorTitle: z.string().trim().max(120, "老师授予称号最多 120 字").optional(),
+    awardProject: z.string().trim().max(255, "获奖项目最多 255 字").optional(),
   })
   .refine((value) => value.achievementYear <= value.eventYear, {
     message: "入选年份不能早于成绩年份",
@@ -211,6 +215,8 @@ export const adminHallOfFameEntrySchema = z.object({
   displayGrade: z.string().nullable().optional(),
   displayCollege: z.string().nullable().optional(),
   displayMajor: z.string().nullable().optional(),
+  honorTitle: z.string().nullable().optional(),
+  awardProject: z.string().nullable().optional(),
   college: z.string().nullable(),
   tag: z.string(),
   bio: z.string(),
@@ -250,6 +256,8 @@ export const hallOfFameAdminUpdateRequestSchema = z.object({
   displayGrade: z.string().trim().max(64).nullable().optional(),
   displayCollege: z.string().trim().max(120).nullable().optional(),
   displayMajor: z.string().trim().max(120).nullable().optional(),
+  honorTitle: z.string().trim().max(120).nullable().optional(),
+  awardProject: z.string().trim().max(255).nullable().optional(),
   memberStatus: hallOfFameMemberStatusSchema,
   status: hallOfFameStatusSchema,
   displayOrder: z.number().int(),
@@ -295,6 +303,8 @@ export const meHallOfFameEntrySchema = z.object({
   displayGrade: z.string().nullable().optional(),
   displayCollege: z.string().nullable().optional(),
   displayMajor: z.string().nullable().optional(),
+  honorTitle: z.string().nullable().optional(),
+  awardProject: z.string().nullable().optional(),
   tag: z.string(),
   bio: z.string(),
   photoStatus: hallOfFamePhotoStatusSchema.optional(),
@@ -568,6 +578,9 @@ export const publicHallOfFameLevelMemberSchema = z.object({
   displayGrade: z.string().nullable().optional(),
   displayCollege: z.string().nullable().optional(),
   displayMajor: z.string().nullable().optional(),
+  honorTitle: z.string().nullable().optional(),
+  awardProject: z.string().nullable().optional(),
+  bio: z.string().optional(),
   inductionYear: z.number().int().nullable().optional(),
   portraitUrl: z.string().nullable().optional(),
   portraitThumbUrl: z.string().nullable().optional(),
@@ -607,12 +620,21 @@ export const publicHallOfFameDetailSchema = z.object({
   displayGrade: z.string().nullable().optional(),
   displayCollege: z.string().nullable().optional(),
   displayMajor: z.string().nullable().optional(),
+  honorTitle: z.string().nullable().optional(),
+  awardProject: z.string().nullable().optional(),
   inductionYear: z.number().int().nullable().optional(),
   portraitUrl: z.string().nullable().optional(),
   portraitThumbUrl: z.string().nullable().optional(),
   milestones: z.array(publicHallOfFameMilestoneSchema).optional(),
 });
 export type PublicHallOfFameEntry = z.infer<typeof publicHallOfFameDetailSchema>;
+
+export const publicProfileExperienceSchema = publicExperiencePostSchema
+  .omit({ content: true })
+  .extend({
+    content: z.string().optional(),
+    excerpt: z.string().optional(),
+  });
 
 export const publicProfileSchema = z.object({
   id: z.string(),
@@ -622,7 +644,7 @@ export const publicProfileSchema = z.object({
   major: z.string().nullable().optional(),
   image: z.string().nullable(),
   hallOfFame: publicHallOfFameDetailSchema,
-  experiencePosts: z.array(publicExperiencePostSchema.omit({ content: true }).extend({ excerpt: z.string() })),
+  experiencePosts: z.array(publicProfileExperienceSchema),
 });
 export type PublicProfile = z.infer<typeof publicProfileSchema>;
 
