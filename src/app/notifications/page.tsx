@@ -1,4 +1,5 @@
 import { Bell, Megaphone } from "lucide-react";
+import Link from "next/link";
 
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
 import { PortalFooter } from "@/components/marketing/portal-footer";
@@ -25,6 +26,12 @@ export default async function NotificationsPage() {
             <p className="text-sm text-muted-foreground">
               查看平台公告和比赛相关通知
             </p>
+            <Link
+              href="/read/notifications"
+              className="text-sm text-muted-foreground underline underline-offset-4"
+            >
+              简洁阅读
+            </Link>
           </div>
 
           {publishedNotices.length === 0 ? (

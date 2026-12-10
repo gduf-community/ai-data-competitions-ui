@@ -23,13 +23,21 @@ export default async function ExperiencePostPage({
 
   return (
     <div className="space-y-8">
-      <Link
-        href={`/profile/${id}`}
-        className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"
-      >
-        <ArrowLeft className="size-4" />
-        返回个人主页
-      </Link>
+      <div className="flex flex-wrap items-center gap-4">
+        <Link
+          href={`/profile/${id}`}
+          className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"
+        >
+          <ArrowLeft className="size-4" />
+          返回个人主页
+        </Link>
+        <Link
+          href={`/read/profiles/${encodeURIComponent(id)}/experiences/${encodeURIComponent(postId)}`}
+          className="text-sm text-slate-500 underline underline-offset-4"
+        >
+          简洁阅读
+        </Link>
+      </div>
 
       <div className="space-y-4">
         <h1 className="text-2xl font-bold text-slate-950">{post.title}</h1>

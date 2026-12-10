@@ -24,8 +24,14 @@ export function NewFooter() {
               <Link href="/competitions" className="transition hover:text-foreground">
                 比赛列表
               </Link>
+              <Link href="/read/competitions" className="transition hover:text-foreground">
+                简洁阅读（公开内容）
+              </Link>
               <Link href="/notifications" className="transition hover:text-foreground">
                 通知公告
+              </Link>
+              <Link href="/read/notifications" className="transition hover:text-foreground">
+                通知简洁阅读
               </Link>
               <Link href="/clubs" className="transition hover:text-foreground">
                 五大社团

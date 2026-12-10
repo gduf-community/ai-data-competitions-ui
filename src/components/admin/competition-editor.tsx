@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Paperclip, Plus, Trash2, X } from "lucide-react";
 import { RichTextField } from "@/components/forms/rich-text-field";
 import { useI18nText } from "@/lib/i18n/client";
@@ -19,6 +19,15 @@ export type { CompetitionFormValues, CompetitionFormRequest } from "./competitio
 /* ---------- helpers ---------- */
 
 function normalizeText(value: string) { return value.trim(); }
+
+function attachmentName(value: string) {
+  return value.split("|||")[0] ?? value;
+}
+
+function renameAttachment(value: string, name: string) {
+  const key = value.split("|||")[1];
+  return key ? `${name}|||${key}` : name;
+}
 
 /* ---------- dynamic list helpers ---------- */
 
@@ -61,6 +70,48 @@ export function CompetitionEditor({ competition, submitting, onSave, onCancel }:
   const { tt } = useI18nText();
   const [formValues, setFormValues] = useState<CompetitionFormValues>(() => competition ? competitionToForm(competition) : createDefaultCompetitionFormValues());
   const [subTrackInput, setSubTrackInput] = useState("");
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const attachmentFileInput = useRef<HTMLInputElement>(null);
+
+  async function uploadAttachment(file: File) {
+    if (!competition?.id) {
+      toast.error("请先保存比赛，再上传附件。");
+      return;
+    }
+    setUploadingAttachment(true);
+    try {
+      const body = new FormData();
+      body.set("scope", "competition");
+      body.set("competitionId", competition.id);
+      body.append("files", file);
+      const response = await fetch("/api/uploads", { method: "POST", body });
+      const payload = (await response.json().catch(() => null)) as
+        | { files?: Array<{ storageKey?: string }>; message?: string }
+        | null;
+      if (!response.ok) {
+        throw new Error(payload?.message ?? "附件上传失败");
+      }
+      const uploaded = payload?.files?.[0];
+      if (!uploaded?.storageKey) {
+        throw new Error("上传响应缺少附件地址");
+      }
+      setFormValues((current) => ({
+        ...current,
+        attachments: [
+          ...current.attachments,
+          `${file.name}|||${uploaded.storageKey}`,
+        ],
+      }));
+      toast.success("附件已上传");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "附件上传失败");
+    } finally {
+      setUploadingAttachment(false);
+      if (attachmentFileInput.current) {
+        attachmentFileInput.current.value = "";
+      }
+    }
+  }
   function commitSubTrackInput() {
     const nextValue = normalizeText(subTrackInput);
     if (!nextValue) return;
@@ -78,6 +129,10 @@ export function CompetitionEditor({ competition, submitting, onSave, onCancel }:
   }
 
   async function submitForm() {
+    if (uploadingAttachment) {
+      toast.error("请等待附件上传完成后再保存");
+      return;
+    }
     if (
       !formValues.title.trim() ||
       !formValues.category.trim() ||
@@ -632,19 +687,44 @@ export function CompetitionEditor({ competition, submitting, onSave, onCancel }:
               <SectionLabel>附件下载</SectionLabel>
               <div className="space-y-3 md:col-span-2">
                 <p className="text-xs text-muted-foreground">
-                  手动输入附件名称或下载链接（格式：名称|||下载链接）。
+                  上传附件会自动写入受控下载地址；也可手动添加名称。保存比赛后才能上传文件。
                 </p>
+                {competition?.id ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={uploadingAttachment}
+                      onClick={() => attachmentFileInput.current?.click()}
+                    >
+                      {uploadingAttachment ? "上传中…" : "上传附件"}
+                    </Button>
+                    <input
+                      ref={attachmentFileInput}
+                      type="file"
+                      className="hidden"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void uploadAttachment(file);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    先保存比赛，再进入编辑上传附件文件。
+                  </p>
+                )}
 
                 {formValues.attachments.map((name, i) => (
                   <div key={i} className="flex gap-2">
                     <div className="flex flex-1 items-center gap-2 rounded-md border border-border bg-background px-3 py-2">
                       <Paperclip className="size-3.5 text-muted-foreground shrink-0" />
                       <Input
-                        value={name}
+                        value={attachmentName(name)}
                         placeholder={tt("附件名称（如：报名表模板）")}
                         className="border-0 p-0 h-auto shadow-none focus-visible:ring-0"
                         onChange={(e) =>
-                          updateStringItem(formValues.attachments, i, e.target.value, (v) =>
+                          updateStringItem(formValues.attachments, i, renameAttachment(name, e.target.value), (v) =>
                             setFormValues((p) => ({ ...p, attachments: v })),
                           )
                         }
@@ -678,7 +758,7 @@ export function CompetitionEditor({ competition, submitting, onSave, onCancel }:
 
               {/* ---- 按钮区 ---- */}
               <div className="md:col-span-2 flex flex-wrap gap-3 pt-2">
-                <Button loading={submitting} onClick={submitForm} disabled={submitting}>
+                <Button loading={submitting} onClick={submitForm} disabled={submitting || uploadingAttachment}>
                   {submitting ? "保存中..." : competition?.id ? "保存修改" : "创建比赛"}
                 </Button>
                 <Button variant="outline" onClick={onCancel} disabled={submitting}>

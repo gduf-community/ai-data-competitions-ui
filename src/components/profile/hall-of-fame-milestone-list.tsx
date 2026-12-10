@@ -307,9 +307,17 @@ export function PublicProfileContent({
       {awardsContent ?? <ProfileAwardsSection userId={profile.id} data={awardsPreview ?? null} />}
 
       <div className="space-y-6">
-        <div className="flex items-center gap-2">
-          <BookOpen className="size-5 text-slate-700" />
-          <h2 className="text-lg font-semibold text-slate-950">经验展示</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BookOpen className="size-5 text-slate-700" />
+            <h2 className="text-lg font-semibold text-slate-950">经验展示</h2>
+          </div>
+          <Link
+            href={`/read/profiles/${encodeURIComponent(profile.id)}/experiences`}
+            className="text-sm text-slate-600 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          >
+            简洁阅读
+          </Link>
         </div>
 
         {profile.experiencePosts.length > 0 ? (

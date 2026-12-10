@@ -31,6 +31,41 @@ test("asset validation headers and bodyless file lengths survive the actual BFF"
   }
 });
 
+test("public attachment BFF capability is exactly scoped to competition GET/HEAD", () => {
+  const competitionId = "00000000-0000-4000-8000-000000000019";
+  const attachmentId = "11111111-1111-4111-8111-111111111111";
+  const path = `/api/portal/competitions/${competitionId}/attachments/${attachmentId}`;
+  for (const business of [true, false]) {
+    for (const method of ["GET", "HEAD", "POST", "PATCH", "DELETE"]) {
+      const request = new Request(config.web.origin + path, {
+        method,
+        headers: { host: config.web.host, origin: config.web.origin },
+      });
+      assert.equal(
+        permittedBrowserRequest(request, { ...config, business }),
+        ["GET", "HEAD"].includes(method),
+        `${business}:${method}`,
+      );
+    }
+  }
+  for (const neighbor of [
+    `/api/portal/competitions/${competitionId}/attachments`,
+    `/api/portal/competitions/${competitionId}/attachments/${attachmentId}/x`,
+    `/api/portal/competitions/not.a.uuid/attachments/${attachmentId}`,
+  ]) {
+    assert.equal(
+      permittedBrowserRequest(
+        new Request(config.web.origin + neighbor, {
+          headers: { host: config.web.host, origin: config.web.origin },
+        }),
+        { ...config, business: false },
+      ),
+      false,
+      neighbor,
+    );
+  }
+});
+
 test("official awards add exactly two trusted GET capabilities and validate the file protocol", () => {
   const competitionId = "00000000-0000-4000-8000-000000000135";
   const base = `/api/admin/official-awards/competitions/${competitionId}`;

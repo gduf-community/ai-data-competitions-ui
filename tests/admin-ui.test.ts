@@ -35,6 +35,40 @@ test("create editor initializes independent defaults without structuredClone", t
   assert.ok(renderToStaticMarkup(createElement(CompetitionEditor, { submitting: false, onSave: async () => undefined, onCancel: () => undefined })).includes("<input"));
 });
 
+test("competition editor offers attachment upload only after save", () => {
+  const competition = {
+    id: "upload-competition",
+    title: "附件比赛",
+    category: "数学",
+    competitionYear: 2026,
+    recognition: "unlisted",
+    summary: "摘要",
+    department: "学院",
+    registrationMode: "individual",
+    status: "draft",
+    ctaType: "internal_only",
+    attachments: [],
+  } as Competition;
+  const editHtml = renderToStaticMarkup(
+    createElement(CompetitionEditor, {
+      competition,
+      submitting: false,
+      onSave: async () => undefined,
+      onCancel: () => undefined,
+    }),
+  );
+  assert.match(editHtml, /上传附件/);
+  assert.match(editHtml, /type="file"/);
+  const createHtml = renderToStaticMarkup(
+    createElement(CompetitionEditor, {
+      submitting: false,
+      onSave: async () => undefined,
+      onCancel: () => undefined,
+    }),
+  );
+  assert.match(createHtml, /先保存比赛，再进入编辑上传附件文件/);
+});
+
 test("shared page window preserves the admin and public pagination shapes", () => {
   assert.deepEqual(buildPageWindow(1, 8, { edgePadding: true }), [1, 2, 3, 4, "ellipsis", 8]);
   assert.deepEqual(buildPageWindow(8, 8, { edgePadding: true }), [1, "ellipsis", 5, 6, 7, 8]);
