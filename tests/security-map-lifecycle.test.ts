@@ -8,6 +8,74 @@ import type { SituationAccessLogView, SituationMapPointView } from "@/lib/securi
 type Element = { type: unknown; props: { children?: unknown; [key: string]: unknown }; key?: string };
 const jsx = (type: unknown, props: Element["props"], key?: string) => ({ type, props, key });
 const turn = () => new Promise(resolve => setImmediate(resolve));
+
+test("unsupported security suggestions and invalid states cannot expose execute or rollback controls", () => {
+  const h = hooks(), exported: Record<string, unknown> = {};
+  const items = [
+    { id: "unsupported", actionType: "block_ip", status: "pending" },
+    { id: "pending", actionType: "allow_ip", status: "pending" },
+    { id: "success", actionType: "allow_ip", status: "success" },
+    { id: "failed", actionType: "allow_ip", status: "failed" },
+  ].map(item => ({ ...item, targetType: "ip", targetValue: "192.0.2.162/32", reason: "合成复核", createdAt: "2026-12-09T00:00:00Z", expiresAt: null }));
+  const state = h.react.useState;
+  h.react.useState = (initial: unknown) => state(initial && typeof initial === "object" && "items" in initial ? { items, total: items.length } : initial);
+  const code = ts.transpileModule(readFileSync("src/components/security/security-action-table.tsx", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  vm.runInNewContext(code, { exports: exported, URLSearchParams,
+    require(name: string) {
+      if (name === "react") return h.react;
+      if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
+      if (name === "@/lib/i18n/client") return { useI18nText: () => ({ tt: (value: string) => value }) };
+      if (name === "@/lib/security/client-security-event") return { hasSensitiveDebugDetected: () => false, getSensitiveDebugDetectedAt: () => null };
+      if (name === "@/lib/security/security-display") return new Proxy({}, { get: () => (value: string) => value });
+      if (name === "./security-situation-presentation") return { formatDateTime: (value: string) => value, buildCountLabel: () => "合成数量" };
+      return new Proxy({}, { get: (_value, property) => String(property) });
+    },
+  });
+  const Table = exported.SecurityActionTable as () => Element;
+  const rows = new Map<string, Element>();
+  const walk = (value: unknown, callback: (element: Element) => void) => {
+    if (Array.isArray(value)) { value.forEach(item => walk(item, callback)); return; }
+    if (!value || typeof value !== "object" || !("props" in value)) return;
+    const element = value as Element; callback(element); walk(element.props.children, callback);
+  };
+  walk(Table(), element => { if (element.key && items.some(item => item.id === element.key)) rows.set(element.key, element); });
+  for (const item of items) {
+    const buttons: Element[] = [];
+    walk(rows.get(item.id), element => { if (element.type === "Button" && typeof element.props.disabled === "boolean") buttons.push(element); });
+    assert.equal(buttons.length, 2);
+    assert.deepEqual(buttons.map(button => button.props.disabled), [item.id !== "pending", item.id !== "success"]);
+  }
+});
+
+test("whitelist form submits an allow proposal and never adds an unapproved whitelist entry", async () => {
+  const h = hooks(), exported: Record<string, unknown> = {}, messages: string[] = [];
+  let whitelistWrites = 0, submissions = 0;
+  const code = ts.transpileModule(readFileSync("src/components/security/security-situation-controls.tsx", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  vm.runInNewContext(code, { exports: exported,
+    require(name: string) {
+      if (name === "react") return h.react;
+      if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
+      if (name === "@/lib/i18n/toast") return { toast: { success: (message: string) => messages.push(message), error: (message: string) => messages.push(message) } };
+      if (name === "@/lib/security/csrf-client") return { fetchWithCsrf: async (url: string, init: {body:string}) => {
+        submissions++; assert.equal(url, "/api/admin/security/actions");
+        const body = JSON.parse(init.body);
+        assert.equal(body.actionType, "allow_ip"); assert.equal(body.targetValue, "192.0.2.162"); assert.equal(body.ttlSeconds, 86400);
+        return { ok: true, json: async () => ({ action: { id: "synthetic", status: "pending" } }) };
+      } };
+      return new Proxy({}, { get: () => () => undefined });
+    },
+  });
+  const controls = exported.useSituationControls as (data: object) => { setForm: (value: object) => void; addWhitelist: () => Promise<void> };
+  const data = { policy: null, setPolicy() {}, whitelist: [], setWhitelist() { whitelistWrites++; } };
+  controls(data).setForm({ ipCidr: "192.0.2.162", remark: "合成申请", expiresAt: "" });
+  h.reset(); await controls(data).addWhitelist();
+  assert.equal(submissions, 1); assert.equal(whitelistWrites, 0);
+  assert.ok(messages.some(message => message.includes("另一位安全管理员")));
+});
 function hooks(desktop = false) {
   const states: unknown[] = [], refs: Array<{ current: unknown }> = [];
   const memos: Array<{ deps: unknown[]; value: unknown }> = [];

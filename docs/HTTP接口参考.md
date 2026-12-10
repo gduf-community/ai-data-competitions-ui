@@ -1,5 +1,9 @@
 # Web HTTP 接口参考
 
+## API #162 第三阶段配套（2026-12-09）
+
+白名单表单通过 `POST /api/admin/security/actions` 创建 `{actionType:"allow_ip",targetType:"ip",targetValue,reason,ttlSeconds}`；响应 `{action}` 的 pending 仅表示待另一位管理员复核，不增加本地白名单。旧 `POST /api/admin/security/ip-whitelist` 也改为返回 `{action,pendingApproval:true}`，不再返回 `{item}` 或立即生效。默认/最大期限 24 小时，从创建时计，执行不延长；execute/rollback 仅支持 allow_ip/ip，分别要求 pending/success。本人自批 403、状态/到期冲突 409、未接执行器 501；必需审计失败不提交实际变更，JSON 正文实际流超过 1 MiB 拒绝。两仓配对交付，生产未操作，页面行为见[用户流程](./页面结构与用户流程.md)。
+
 ## API #162 第一阶段配套（2026-10-26）
 
 学生注册、本人资料提供的学号与报名申请人/队员表单均要求恰好 9 位 ASCII 字母/数字，拒绝前后空格、换行和特殊字符；资料空值/未提供保留原可选语义。API 是最终校验边界，教师注册、历史数据、身份和唯一性规则不变。
