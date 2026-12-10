@@ -117,7 +117,7 @@ export function hasBrowserApiCapability(request: Request, config: TransportConfi
   }
   return true;
 }
-const forwarded = ["accept", "accept-language", "content-type", "origin", "referer", "user-agent", "range", "if-range", "if-none-match", "last-event-id", "x-csrf-token", "x-auth-return-redirect"];
+const forwarded = ["accept", "accept-language", "content-type", "origin", "referer", "user-agent", "range", "if-range", "last-event-id", "x-csrf-token", "x-auth-return-redirect"];
 export function forwardedHeaders(incoming: Headers, config: TransportConfig) {
   const outgoing = new Headers();
   for (const name of forwarded) { const value = incoming.get(name); if (value) outgoing.set(name, value); }
@@ -156,4 +156,17 @@ export function validOfficialAwardDownload(url: URL, headers: Pick<Headers, "get
   if (format === "xlsx" ? contentType.toLowerCase() !== "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : !/^text\/csv;\s*charset=utf-8$/i.test(contentType)) return false;
   const filename = `official-awards-${match[1]}-${view}.${format}`;
   return headers.get("content-disposition") === `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
+
+/** Asset diagnostics are a finite numeric contract, never an arbitrary upstream description. */
+export function publicAssetServerTiming(headers: Pick<Headers, "get">) {
+  const value = headers.get("server-timing");
+  if (!value || value.length > 1024) return null;
+  const allowed = new Set(["api", "data", "query", "assets", "eligibility", "storage"]);
+  const phases = new Map<string, number>();
+  for (const field of value.split(",")) {
+    const match = /^[ \t]*([a-z]+);dur=(\d+(?:\.\d+)?)[ \t]*$/.exec(field);
+    if (match && allowed.has(match[1]) && Number.isFinite(Number(match[2]))) phases.set(match[1], Number(match[2]));
+  }
+  return [...phases].map(([name, duration]) => `${name};dur=${duration}`).join(", ") || null;
 }

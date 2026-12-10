@@ -1,6 +1,6 @@
 // Browser capability policy lives in web-transport.ts; recompile chain on policy edits.
 import { relayUpload } from "@/lib/upload-relay";
-import { getTransportConfig, forwardedHeaders, permittedBrowserRequest, hasBrowserApiCapability, validOfficialAwardDownload, privateNoStoreHeaders } from "@/lib/web-transport";
+import { getTransportConfig, forwardedHeaders, permittedBrowserRequest, hasBrowserApiCapability, validOfficialAwardDownload, privateNoStoreHeaders, publicAssetServerTiming } from "@/lib/web-transport";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const hop = new Set(["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "content-length", "content-encoding", "set-cookie"]);
@@ -43,8 +43,13 @@ async function relay(request: Request) {
   if (!permittedBrowserRequest(request, config)) return Response.json({ message: "当前来源不能访问业务接口。" }, { status: 403, headers: privateNoStoreHeaders() });
   const target = new URL(request.url); target.protocol = config.api.protocol; target.host = config.api.host;
   try {
+    const requestHeaders = forwardedHeaders(request.headers, config);
+    if (target.pathname === "/api/portal/assets" && ["GET", "HEAD"].includes(request.method)) {
+      const condition = request.headers.get("if-none-match");
+      if (condition) requestHeaders.set("if-none-match", condition);
+    }
     const options: RequestInit & { duplex?: "half" } = {
-      method: request.method, headers: forwardedHeaders(request.headers, config), redirect: "manual",
+      method: request.method, headers: requestHeaders, redirect: "manual",
       cache: "no-store", signal: request.signal,
     };
     if (!["GET", "HEAD"].includes(request.method)) { options.body = request.body; options.duplex = "half"; }
@@ -59,6 +64,11 @@ async function relay(request: Request) {
       ? await checkedDownloadBody(upstream.body as ReadableStream<Uint8Array> | null, target.searchParams.get("format"), request.signal) : upstream.body;
     const responseHeaders = new Headers();
     upstream.headers.forEach((value, name) => { if (!hop.has(name)) responseHeaders.set(name, value); });
+    if (target.pathname === "/api/portal/assets") {
+      const timing = publicAssetServerTiming(upstream.headers);
+      responseHeaders.delete("server-timing");
+      if (timing) responseHeaders.set("server-timing", timing);
+    }
     // Fetch decodes upstream GET bodies. Only bodyless file metadata can retain
     // the trusted representation length without risking a compressed mismatch.
     if (request.method === "HEAD" && ["/api/uploads", "/api/portal/assets"].includes(target.pathname)) {

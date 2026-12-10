@@ -230,9 +230,17 @@
         {
           "file": "tests/web-transport.test.ts",
           "name": "asset validation headers and bodyless file lengths survive the actual BFF"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "conditional tags stay confined to asset GET or HEAD and errors keep status, retry and safe timings"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "asset diagnostics reject descriptions, unknown metrics, invalid durations and oversized headers"
         }
       ],
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/api/[...path]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate."
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/api/[...path]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\nAPI #178, 2026-12-09 Web companion: inspected request header confinement to existing public asset GET/HEAD and finite numeric asset timing filtering. Existing mode/path/method/origin gates, service identity, cookies and private response rules remain.304 remains bodyless, errors preserve status/retry/cache headers; source and actual BFF tests, not independent approval or production acceptance."
     },
     {
       "entry": "src/proxy.ts",
@@ -267,9 +275,17 @@
         {
           "file": "tests/web-transport.test.ts",
           "name": "foreign authority cannot be promoted by browser forwarding headers"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "conditional tags stay confined to asset GET or HEAD and errors keep status, retry and safe timings"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "asset diagnostics reject descriptions, unknown metrics, invalid durations and oversized headers"
         }
       ],
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/proxy.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate."
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/proxy.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\nAPI #178, 2026-12-09 Web companion: inspected request header confinement to existing public asset GET/HEAD and finite numeric asset timing filtering. Existing mode/path/method/origin gates, service identity, cookies and private response rules remain.304 remains bodyless, errors preserve status/retry/cache headers; source and actual BFF tests, not independent approval or production acceptance."
     },
     {
       "entry": "scripts/verify-feature.mjs",

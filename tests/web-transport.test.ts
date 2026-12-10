@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { forwardedHeaders, permittedPublicServerRead, permittedBrowserRequest, type TransportConfig, getTransportConfig, validOfficialAwardDownload } from "../src/lib/web-transport";
+import { forwardedHeaders, permittedPublicServerRead, permittedBrowserRequest, type TransportConfig, getTransportConfig, validOfficialAwardDownload, publicAssetServerTiming } from "../src/lib/web-transport";
 
 const config: TransportConfig = {api:new URL("http://127.0.0.1:3001"),web:new URL("https://business.example.invalid"),business:true,clientIpHeader:undefined,serviceToken:"a".repeat(64)};
 
@@ -14,7 +14,8 @@ test("asset validation headers and bodyless file lengths survive the actual BFF"
     globalThis.fetch = async (_url, options) => {
       assert.equal(new Headers(options?.headers).get("if-none-match"), 'W/"synthetic"');
       return new Response(null, { status: options?.method === "HEAD" ? 200 : 304,
-        headers: { "etag": 'W/"synthetic"', "content-length": "12345", "cache-control": "public, max-age=0, must-revalidate" } });
+        headers: { "etag": 'W/"synthetic"', "content-length": "12345", "cache-control": "public, max-age=0, must-revalidate",
+          "server-timing": 'api;dur=12, storage;dur=2, secret;dur=1, query;dur=4;desc="private SQL"' } });
     };
     for (const method of ["GET", "HEAD"] as const) {
       const response = await (method === "HEAD" ? HEAD : GET)(new Request(config.web.origin + "/api/portal/assets?key=synthetic&version=" + "a".repeat(64), {
@@ -22,6 +23,7 @@ test("asset validation headers and bodyless file lengths survive the actual BFF"
       }));
       assert.equal(response.status, method === "HEAD" ? 200 : 304);
       assert.equal(response.headers.get("etag"), 'W/"synthetic"');
+      assert.equal(response.headers.get("server-timing"), "api;dur=12, storage;dur=2");
       assert.equal(response.headers.get("content-length"), method === "HEAD" ? "12345" : null);
       assert.equal((await response.arrayBuffer()).byteLength, 0);
     }
@@ -412,6 +414,45 @@ test("actual BFF keeps private failures and upstream public asset cache semantic
     globalThis.fetch = async () => new Response("uncached asset");
     const uncached = await GET(new Request(config.web.origin + "/api/portal/assets?key=synthetic"));
     assert.equal(uncached.headers.get("cache-control"), "private, no-store, max-age=0"); assert.equal(await uncached.text(), "uncached asset");
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
+});
+
+test("asset diagnostics reject descriptions, unknown metrics, invalid durations and oversized headers", () => {
+  assert.equal(publicAssetServerTiming(new Headers({ "server-timing": 'api;dur=1, SQL;dur=2, assets;dur=-1, storage;dur=NaN, query;dur=2;desc="private"' })), "api;dur=1");
+  assert.equal(publicAssetServerTiming(new Headers({ "server-timing": "api;dur=" + "9".repeat(1100) })), null);
+  assert.equal(publicAssetServerTiming(new Headers({ "server-timing": "unknown;dur=1" })), null);
+  assert.equal(forwardedHeaders(new Headers({ "if-none-match": 'W/"identity"' }), config).get("if-none-match"), null);
+});
+
+test("conditional tags stay confined to asset GET or HEAD and errors keep status, retry and safe timings", async () => {
+  const values = { API_ORIGIN: config.api.origin, WEB_TRUSTED_ORIGIN: config.web.origin, WEB_RELEASE_MODE: "trusted", API_SERVICE_TOKEN: config.serviceToken, WEB_CLIENT_IP_HEADER: "x-real-ip" };
+  const previous = Object.fromEntries(Object.keys(values).map(name => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch;
+  Object.assign(process.env, values);
+  try {
+    const { GET } = await import("../src/app/api/[...path]/route");
+    let upstreamStatus = 429;
+    globalThis.fetch = async (url, options) => {
+      const asset = new URL(String(url)).pathname === "/api/portal/assets";
+      assert.equal(new Headers(options?.headers).get("if-none-match"), asset ? 'W/"synthetic"' : null);
+      return Response.json({ code: "fixture-failure" }, { status: upstreamStatus, headers: {
+        "retry-after": "3", "cache-control": "private, no-store", "server-timing": "api;dur=1, policy;dur=2",
+      } });
+    };
+    for (const status of [429, 503]) for (const endpoint of ["/api/portal/assets", "/api/notices/published", "/api/me/session"]) {
+      upstreamStatus = status;
+      const response = await GET(new Request(config.web.origin + endpoint, { headers: {
+        host: config.web.host, "x-real-ip": "127.0.0.1", "if-none-match": 'W/"synthetic"',
+      } }));
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get("retry-after"), "3");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      if (endpoint === "/api/portal/assets") assert.equal(response.headers.get("server-timing"), "api;dur=1");
+      assert.deepEqual(await response.json(), { code: "fixture-failure" });
+    }
   } finally {
     globalThis.fetch = originalFetch;
     for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
