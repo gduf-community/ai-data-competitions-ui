@@ -26,6 +26,7 @@ export interface PublicGalleryCertificate {
   awardLevel: string | null;
   level: string;
   imageUrl: string;
+  imageSources?: { maxDimension: 320 | 960 | 1920; imageUrl: string }[];
 }
 export interface AwardCompetitionCertificates extends AwardCompetitionSummary {
   year: number;

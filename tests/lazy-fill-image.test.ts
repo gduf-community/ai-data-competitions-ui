@@ -84,3 +84,13 @@ test("扩展视口按视口与连接信息取值", () => {
     "0px",
   );
 });
+
+test("responsive authorized pictures are discoverable without a mismatched preload", () => {
+  const html = render({ src: IMAGE_SRC, alt: "奖状", priority: true,
+    sourceSets: [{ media: "(min-width: 0px)", srcSet: "/api/portal/assets?key=thumb&version=t 1x, /api/portal/assets?key=large&version=l 3x" }] });
+  assert.match(html, /<picture>/);
+  assert.ok(html.indexOf("<source") < html.indexOf("<img"));
+  assert.match(html, /loading="eager"/);
+  assert.doesNotMatch(html, /rel="preload"|\/_next\/image|fetchpriority="high"/i);
+  assert.match(html, /src="\/api\/portal\/assets\?key=award/);
+});

@@ -13,6 +13,11 @@ export const MAX_AWARD_YEAR = 2100;
 
 export type AwardStatus = "pending" | "approved" | "rejected";
 
+export const awardImageSourcesSchema = z.array(z.object({
+  maxDimension: z.union([z.literal(320), z.literal(960), z.literal(1920)]),
+  imageUrl: z.string(),
+})).max(3).refine(sources => new Set(sources.map(source => source.maxDimension)).size === sources.length);
+
 // 奖状公开展示契约：memberNames 仅包含随奖状审核核验（verified）的成员。
 export const awardShowcaseRowSchema = z.object({
   id: z.string().uuid(),
@@ -26,6 +31,7 @@ export const awardShowcaseRowSchema = z.object({
   awardLevelText: z.string().nullable(),
   awardYear: z.number().int().nullable(),
   imageUrl: z.string(),
+  imageSources: awardImageSourcesSchema.optional(),
 });
 export type AwardShowcaseRow = z.infer<typeof awardShowcaseRowSchema>;
 
