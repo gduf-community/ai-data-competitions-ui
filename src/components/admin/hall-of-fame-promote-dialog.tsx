@@ -123,12 +123,12 @@ export function HallOfFamePromoteDialog({
         },
       );
       toast.success(
-        effectiveFromLevel === null ? "已记录初始定级与履历" : "进阶操作已保存",
+        effectiveFromLevel === null ? "已记录初始定级与履历" : "等级调整已保存",
       );
       onOpenChange(false);
       await onPromoted();
     } catch (error) {
-      const parsedError = parseAdminRequestError(error, "进阶操作失败");
+      const parsedError = parseAdminRequestError(error, "等级调整失败");
       if (parsedError.isForbidden) {
         onPermissionRevoked?.();
       }
@@ -172,10 +172,10 @@ export function HallOfFamePromoteDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowUpRight className="size-4 text-primary" />
-            {effectiveFromLevel === null ? "成员定级与初始履历" : "办理成员进阶"}
+            {effectiveFromLevel === null ? "成员定级与初始履历" : "调整成员等级"}
           </DialogTitle>
           <DialogDescription>
-            成员：{displayName} · 进阶记录与等级更新在同一事务中完成，不会根据数字大小猜测方向。
+            成员：{displayName} · 等级调整与履历在同一事务中完成，不会根据数字大小猜测方向。
           </DialogDescription>
         </DialogHeader>
 
@@ -196,7 +196,7 @@ export function HallOfFamePromoteDialog({
           {effectiveEntry.milestones && effectiveEntry.milestones.length > 0 ? (
             <AdminHallOfFameMilestoneHistory
               milestones={effectiveEntry.milestones}
-              title="已有入选与进阶履历（只读核对）"
+              title="已有入选与等级调整履历（只读核对）"
             />
           ) : null}
 
@@ -241,7 +241,7 @@ export function HallOfFamePromoteDialog({
 
           {effectiveTargets.length === 0 ? (
             <div className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
-              当前成员已处于配置中的最高进阶等级，暂无可进阶目标等级。
+              当前成员暂无可调整的目标等级。
             </div>
           ) : (
             <>
@@ -278,7 +278,7 @@ export function HallOfFamePromoteDialog({
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="hof-promote-event-year">
-                    {effectiveFromLevel === null ? "入选年份" : "进阶年份"}
+                    {effectiveFromLevel === null ? "入选年份" : "调整年份"}
                   </Label>
                   <Input
                     id="hof-promote-event-year"
@@ -289,14 +289,14 @@ export function HallOfFamePromoteDialog({
                     onChange={(event) => setEventYear(event.target.value)}
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    实际完成定级或晋级的年份
+                    实际完成定级或等级调整的年份
                   </p>
                 </div>
               </div>
 
               <div className="grid gap-2">
                 <Label htmlFor="hof-promote-reason">
-                  {effectiveFromLevel === null ? "定级/入选理由" : "进阶理由"}
+                  {effectiveFromLevel === null ? "定级/入选理由" : "等级调整原因"}
                 </Label>
                 <Textarea
                   id="hof-promote-reason"
@@ -304,7 +304,7 @@ export function HallOfFamePromoteDialog({
                   maxLength={500}
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
-                  placeholder="请填写本次定级或进阶所依据的竞赛表现与事迹（纯文本，最多 500 字）"
+                  placeholder="请填写本次定级或等级调整所依据的竞赛表现与原因（纯文本，最多 500 字）"
                 />
               </div>
             </>

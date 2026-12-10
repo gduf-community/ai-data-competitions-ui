@@ -86,7 +86,7 @@ export function HallOfFameEditDialog({
   const [eventYear, setEventYear] = useState<string>(String(currentYear));
   const [inductionReason, setInductionReason] = useState<string>("");
 
-  // 编辑模式状态（与邀请共用 tag/bio/memberStatus）
+  // 编辑模式状态；竞赛标签与新光荣榜字段分别维护。
   const [displayName, setDisplayName] = useState<string>(
     entry ? resolveAdminEntryDisplayName(entry) : "",
   );
@@ -108,6 +108,10 @@ export function HallOfFameEditDialog({
     String(entry?.displayOrder ?? 0),
   );
   const [tag, setTag] = useState<string>(entry?.tag ?? "");
+  const [honorTitle, setHonorTitle] = useState<string>(entry?.honorTitle ?? "");
+  const [awardProject, setAwardProject] = useState<string>(
+    entry?.awardProject ?? "",
+  );
   const [bio, setBio] = useState<string>(entry?.bio ?? "");
   const [adminBio, setAdminBio] = useState<string>(entry?.adminBio ?? "");
 
@@ -133,6 +137,8 @@ export function HallOfFameEditDialog({
       eventYear: Number(eventYear),
       inductionReason,
       tag,
+      honorTitle,
+      awardProject,
     });
 
     if (!payloadResult.ok) {
@@ -178,6 +184,8 @@ export function HallOfFameEditDialog({
       status,
       displayOrder: Number(displayOrder),
       tag,
+      honorTitle,
+      awardProject,
       bio,
       adminBio,
     });
@@ -253,6 +261,8 @@ export function HallOfFameEditDialog({
     setStatus(latestServerEntry.status);
     setDisplayOrder(String(latestServerEntry.displayOrder));
     setTag(latestServerEntry.tag);
+    setHonorTitle(latestServerEntry.honorTitle ?? "");
+    setAwardProject(latestServerEntry.awardProject ?? "");
     setBio(latestServerEntry.bio);
     setAdminBio(latestServerEntry.adminBio ?? "");
     setActiveRevision(latestServerEntry.revision ?? 0);
@@ -271,8 +281,8 @@ export function HallOfFameEditDialog({
           </DialogTitle>
           <DialogDescription>
             {isEdit
-              ? "维护成员展示快照、现役/荣誉身份、排序与状态。等级调整请通过专用进阶操作记录履历。"
-              : "请先通过姓名搜索并确认成员四项身份信息，再指定初始等级、成员身份、两个年份与入选理由。"}
+              ? "维护成员展示快照、称号、单项获奖项目、现役/荣誉身份、排序与状态。等级调整请通过专用操作记录履历。"
+              : "请先通过姓名搜索并确认成员四项身份信息，再指定初始等级、成员身份、两个年份与入选理由。称号和获奖项目可在发布前补齐。"}
           </DialogDescription>
         </DialogHeader>
 
@@ -291,7 +301,7 @@ export function HallOfFameEditDialog({
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    为保障等级与进阶履历一致，普通编辑不可直接修改等级。
+                    为保障等级调整与履历一致，普通编辑不可直接修改等级。
                   </p>
                 </div>
                 {onOpenPromote ? (
@@ -306,7 +316,7 @@ export function HallOfFameEditDialog({
                     }}
                   >
                     <ArrowUpRight className="mr-1 size-3.5" />
-                    {entry.level ? "办理进阶" : "前往定级"}
+                    {entry.level ? "调整等级" : "前往定级"}
                   </Button>
                 ) : null}
               </div>
@@ -551,13 +561,35 @@ export function HallOfFameEditDialog({
               ) : null}
 
               <div className="grid gap-1.5">
+                <Label htmlFor="hof-edit-honor-title">老师授予称号</Label>
+                <Input
+                  id="hof-edit-honor-title"
+                  maxLength={120}
+                  value={honorTitle}
+                  onChange={(event) => setHonorTitle(event.target.value)}
+                  placeholder="按老师提供表格填写，例如：竞赛先锋"
+                />
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="hof-edit-award-project">获奖项目</Label>
+                <Input
+                  id="hof-edit-award-project"
+                  maxLength={255}
+                  value={awardProject}
+                  onChange={(event) => setAwardProject(event.target.value)}
+                  placeholder="例如：全国大学生数学建模竞赛国家级一等奖"
+                />
+              </div>
+
+              <div className="grid gap-1.5">
                 <Label htmlFor="hof-edit-tag">竞赛标签</Label>
                 <Input
                   id="hof-edit-tag"
                   maxLength={120}
                   value={tag}
                   onChange={(event) => setTag(event.target.value)}
-                  placeholder="如：数学建模国一、ACM 金牌"
+                  placeholder="保留原有竞赛标签，例如：数学建模国一、ACM 金牌"
                 />
               </div>
 
@@ -681,13 +713,35 @@ export function HallOfFameEditDialog({
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="hof-invite-tag">初始标签（选填）</Label>
+                <Label htmlFor="hof-invite-honor-title">老师授予称号</Label>
+                <Input
+                  id="hof-invite-honor-title"
+                  maxLength={120}
+                  value={honorTitle}
+                  onChange={(event) => setHonorTitle(event.target.value)}
+                  placeholder="按老师提供表格填写"
+                />
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="hof-invite-award-project">获奖项目</Label>
+                <Input
+                  id="hof-invite-award-project"
+                  maxLength={255}
+                  value={awardProject}
+                  onChange={(event) => setAwardProject(event.target.value)}
+                  placeholder="每个人只填写一项代表性获奖项目"
+                />
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="hof-invite-tag">竞赛标签（选填）</Label>
                 <Input
                   id="hof-invite-tag"
                   maxLength={120}
                   value={tag}
                   onChange={(event) => setTag(event.target.value)}
-                  placeholder="邀请阶段可留空，或预先填写头衔标签"
+                  placeholder="保留原有邀请标签，例如：数学建模、程序设计"
                 />
               </div>
             </>

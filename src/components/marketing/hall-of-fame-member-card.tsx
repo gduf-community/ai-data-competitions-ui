@@ -33,7 +33,7 @@ export function HallOfFameMemberCard({
 
   return (
     <Link
-      href={`/profile/${encodeURIComponent(member.userId)}`}
+      href={`/hall-of-fame/people/${encodeURIComponent(member.userId)}`}
       className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
     >
       <Card className="h-full border-slate-200/70 bg-white/92 shadow-sm transition-shadow group-hover:shadow-md">

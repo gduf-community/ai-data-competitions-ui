@@ -18,7 +18,7 @@ function formatAdminMilestoneTransition(
 
 export function AdminHallOfFameMilestoneHistory({
   milestones,
-  title = "入选与进阶履历明细",
+  title = "入选与等级调整履历明细",
 }: {
   milestones?: AdminHallOfFameMilestone[];
   title?: string;
@@ -36,12 +36,12 @@ export function AdminHallOfFameMilestoneHistory({
       </div>
 
       {!milestones || milestones.length === 0 ? (
-        <p className="text-muted-foreground">暂无入选与进阶履历记录。</p>
+        <p className="text-muted-foreground">暂无入选与等级调整履历记录。</p>
       ) : (
         <ol className="space-y-2">
           {milestones.map((item) => {
             const eventYearLabel =
-              item.eventType === "promoted" ? "进阶年份" : "入选年份";
+              item.eventType === "promoted" ? "调整年份" : "入选年份";
             return (
               <li
                 key={item.id}
