@@ -169,3 +169,23 @@ export function publicAssetServerTiming(headers: Pick<Headers, "get">) {
   }
   return [...phases].map(([name, duration]) => `${name};dur=${duration}`).join(", ") || null;
 }
+
+/** Correlate one Web read with the API-generated response id. No request headers or credentials enter this record. */
+export function recordPublicRead(input: {
+  phase: "gate" | "ssr" | "bff";
+  upstream: { status: number; headers: Pick<Headers, "get"> } | null;
+  started: number;
+  headersAt: number | null;
+  failed: boolean;
+}) {
+  const apiId = input.upstream?.headers.get("x-request-id");
+  const elapsed = (at: number) => Math.round(Math.max(0, at - input.started) * 10) / 10;
+  console.info("[web:public-read]", JSON.stringify({
+    phase: input.phase,
+    apiRequestId: apiId && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(apiId) ? apiId : null,
+    upstreamStatus: input.upstream?.status ?? null,
+    headersMs: input.headersAt === null ? null : elapsed(input.headersAt),
+    totalMs: elapsed(performance.now()),
+    failed: input.failed,
+  }));
+}

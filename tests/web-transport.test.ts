@@ -23,7 +23,7 @@ test("asset validation headers and bodyless file lengths survive the actual BFF"
       }));
       assert.equal(response.status, method === "HEAD" ? 200 : 304);
       assert.equal(response.headers.get("etag"), 'W/"synthetic"');
-      assert.equal(response.headers.get("server-timing"), "api;dur=12, storage;dur=2");
+      assert.match(response.headers.get("server-timing") ?? "", /^api;dur=12, storage;dur=2, bff;dur=\d+(?:\.\d+)?$/);
       assert.equal(response.headers.get("content-length"), method === "HEAD" ? "12345" : null);
       assert.equal((await response.arrayBuffer()).byteLength, 0);
     }
@@ -415,11 +415,72 @@ test("conditional tags stay confined to asset GET or HEAD and errors keep status
       assert.equal(response.status, status);
       assert.equal(response.headers.get("retry-after"), "3");
       assert.equal(response.headers.get("cache-control"), "private, no-store");
-      if (endpoint === "/api/portal/assets") assert.equal(response.headers.get("server-timing"), "api;dur=1");
+      if (endpoint === "/api/portal/assets") assert.match(response.headers.get("server-timing") ?? "", /^api;dur=1, bff;dur=\d+(?:\.\d+)?$/);
       assert.deepEqual(await response.json(), { code: "fixture-failure" });
     }
   } finally {
     globalThis.fetch = originalFetch;
+    for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
+});
+
+test("public read BFF diagnostics finish before a stalled body and retain only numeric timings and an API response id", async () => {
+  const values={API_ORIGIN:config.api.origin,WEB_TRUSTED_ORIGIN:config.web.origin,WEB_RELEASE_MODE:"trusted",API_SERVICE_TOKEN:config.serviceToken,WEB_CLIENT_IP_HEADER:"x-real-ip"};
+  const previous=Object.fromEntries(Object.keys(values).map(name=>[name,process.env[name]])),originalFetch=globalThis.fetch,originalInfo=console.info,logs:string[]=[];
+  Object.assign(process.env,values);console.info=(...args:unknown[])=>{logs.push(args.join(" "));};
+  let response:Response|undefined,cancelled=false;
+  try {
+    const {GET}=await import("../src/app/api/[...path]/route");
+    globalThis.fetch=async (_url,init)=>{
+      assert.equal(new Headers(init?.headers).has("x-request-id"),false);
+      return new Response(new ReadableStream({cancel(){cancelled=true;}}),{headers:{"content-type":"image/png","server-timing":'api;dur=2, query;dur=9;desc="synthetic-private-sql"',"x-request-id":"00000000-0000-4000-8000-000000000148","cache-control":"public, max-age=0, must-revalidate"}});
+    };
+    response=await GET(new Request(config.web.origin+"/api/portal/assets?key=synthetic-private-key",{headers:{host:config.web.host,"x-real-ip":"127.0.0.1","x-request-id":"synthetic-caller-id"}}));
+    assert.equal(response.status,200);
+    assert.match(response.headers.get("server-timing")??"",/^api;dur=2, bff;dur=\d+(?:\.\d+)?$/);
+    assert.ok(logs.some(line=>line.includes('"phase":"bff"')&&line.includes('"apiRequestId":"00000000-0000-4000-8000-000000000148"')));
+    assert.doesNotMatch(logs.join("\n"),/synthetic-(private|caller)|Bearer|serviceToken/);
+  }finally{
+    await response?.body?.cancel();globalThis.fetch=originalFetch;console.info=originalInfo;
+    for(const[name,value]of Object.entries(previous))if(value===undefined)delete process.env[name];else process.env[name]=value;
+  }
+  assert.equal(cancelled,true);
+});
+
+test("gate diagnostics retain API response ids and failures without logging caller data", async () => {
+  const values = { API_ORIGIN: config.api.origin, WEB_TRUSTED_ORIGIN: config.web.origin, WEB_RELEASE_MODE: "trusted", API_SERVICE_TOKEN: config.serviceToken, WEB_CLIENT_IP_HEADER: "x-real-ip" };
+  const previous = Object.fromEntries(Object.keys(values).map(name => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch, originalInfo = console.info, logs: string[] = [];
+  Object.assign(process.env, values);
+  console.info = (...args: unknown[]) => { logs.push(args.join(" ")); };
+  try {
+    const { NextRequest } = await import("next/server");
+    const { proxy } = await import("../src/proxy");
+    for (const status of [204, 403, 502, 503, 504, null]) {
+      logs.length = 0;
+      globalThis.fetch = async (_url, init) => {
+        assert.equal(new Headers(init?.headers).has("x-request-id"), false);
+        assert.equal(init?.cache, "no-store");
+        assert.equal(init?.redirect, "manual");
+        assert.ok(init?.signal);
+        if (status === null) throw new DOMException("synthetic-private-timeout", "TimeoutError");
+        return new Response(null, { status, headers: { "x-request-id": "00000000-0000-4000-8000-000000000148" } });
+      };
+      const response = await proxy(new NextRequest(config.web.origin + "/awards?synthetic-private-query", { headers: {
+        host: config.web.host, "x-real-ip": "127.0.0.1", cookie: "session=synthetic-private-cookie", "x-request-id": "synthetic-caller-id",
+      } }));
+      assert.equal(response.status, status === 204 ? 200 : status === 403 ? 307 : 503);
+      assert.equal(logs.length, 1);
+      const record = JSON.parse(logs[0].slice("[web:public-read] ".length));
+      assert.equal(record.phase, "gate");
+      assert.equal(record.upstreamStatus, status);
+      assert.equal(record.apiRequestId, status === null ? null : "00000000-0000-4000-8000-000000000148");
+      assert.equal(record.failed, status === null);
+      assert.ok(Number.isFinite(record.totalMs));
+      assert.doesNotMatch(logs.join("\n"), /synthetic-(private|caller)|Bearer|127\.0\.0\.1/);
+    }
+  } finally {
+    globalThis.fetch = originalFetch; console.info = originalInfo;
     for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
   }
 });

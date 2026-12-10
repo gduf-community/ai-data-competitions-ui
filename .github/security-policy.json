@@ -87,7 +87,7 @@
     },
     {
       "entry": "src/app/api/[...path]/route.ts",
-      "sha256": "84184ef19eeb24be1560fa0487950fe97ad373d472fe019278060ecc3c661926",
+      "sha256": "4ae3756278348ee32a97a60e9875e9c85606f9e100ce6de28ff73225b71f7986",
       "handlers": {
         "GET": {
           "controls": {
@@ -209,6 +209,10 @@
         },
         {
           "file": "tests/web-transport.test.ts",
+          "name": "public read BFF diagnostics finish before a stalled body and retain only numeric timings and an API response id"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
           "name": "actual BFF keeps private failures and upstream public asset cache semantics"
         },
         {
@@ -244,7 +248,7 @@
     },
     {
       "entry": "src/proxy.ts",
-      "sha256": "dbc3ca2adbcdd3e0e1bf3d760af5c91066be7d1bd53ce55b3b89db53a427c004",
+      "sha256": "81c4011ffaa58e48343dc0be3ed1a49e53470e8a34a853cc0117c857a3a8aa1b",
       "handlers": {
         "proxy": {
           "controls": {
@@ -267,6 +271,10 @@
         {
           "file": "tests/web-transport.test.ts",
           "name": "actual proxy preserves public denial, access failures, CSRF cookies and successful page handoff"
+        },
+        {
+          "file": "tests/web-transport.test.ts",
+          "name": "gate diagnostics retain API response ids and failures without logging caller data"
         },
         {
           "file": "tests/web-transport.test.ts",
