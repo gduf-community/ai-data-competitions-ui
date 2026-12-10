@@ -3,49 +3,18 @@
 import { useRef } from "react";
 import {
   motion,
-  useInView,
   useReducedMotion,
   useScroll,
   useTransform,
 } from "framer-motion";
 import { Award } from "lucide-react";
 
+
 import { CertificateCard } from "./certificate-card";
 import type { AwardShowcaseRow } from "@/lib/contracts/profiles";
 
 interface AwardWallProps {
   awards: AwardShowcaseRow[];
-}
-
-function AwardCard({
-  award,
-  index,
-}: {
-  award: AwardShowcaseRow;
-  index: number;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: "-60px" });
-  const prefersReducedMotion = useReducedMotion();
-
-  const delay = Math.min(index * 0.08, 0.4);
-
-  return (
-    <motion.div
-      ref={ref}
-      style={{
-        opacity: prefersReducedMotion ? 1 : isInView ? 1 : 0,
-        transform: prefersReducedMotion
-          ? "none"
-          : isInView
-            ? "translateY(0) scale(1)"
-            : `translateY(${20 + (index % 3) * 10}px) scale(0.95)`,
-        transition: `opacity 0.6s cubic-bezier(0.25,0.1,0.25,1) ${delay}s, transform 0.6s cubic-bezier(0.25,0.1,0.25,1) ${delay}s`,
-      }}
-    >
-      <CertificateCard award={award} variant="featured" />
-    </motion.div>
-  );
 }
 
 export function AwardWall({ awards }: AwardWallProps) {
@@ -76,10 +45,10 @@ export function AwardWall({ awards }: AwardWallProps) {
     <div ref={containerRef} className="relative">
       <motion.div
         style={prefersReducedMotion ? undefined : { y: gridY, scale: gridScale }}
-        className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 motion-reduce:transform-none! sm:gap-4 md:grid-cols-3 lg:grid-cols-4"
       >
-        {awards.map((award, index) => (
-          <AwardCard key={award.id} award={award} index={index} />
+        {awards.map(award => (
+          <CertificateCard key={award.id} award={award} variant="featured" />
         ))}
       </motion.div>
     </div>
