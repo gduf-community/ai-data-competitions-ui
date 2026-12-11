@@ -1,3 +1,4 @@
+import { buildAwardPictureSources } from "@/components/marketing/certificate-card";
 import { LazyFillImage } from "@/components/shared/lazy-fill-image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,6 +35,8 @@ export default async function AwardDetailPage({
                 <div className="relative aspect-[4/3] w-full bg-slate-100">
                   <LazyFillImage
                     src={award.imageUrl}
+                    sourceSets={buildAwardPictureSources(award.imageSources, "detail")}
+                    fallbackSrc={award.imageSources?.find(source => source.maxDimension === 960)?.imageUrl}
                     alt={`${award.competitionTitle} 奖状`}
                     sizes="(max-width: 1024px) 100vw, 60vw"
                     className="object-contain"

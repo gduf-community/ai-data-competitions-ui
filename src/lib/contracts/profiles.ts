@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { awardImageSourcesSchema } from "./award-gallery";
 import {
   HALL_OF_FAME_YEAR_MAX,
   HALL_OF_FAME_YEAR_MIN,
@@ -26,6 +27,7 @@ export const awardShowcaseRowSchema = z.object({
   awardLevelText: z.string().nullable(),
   awardYear: z.number().int().nullable(),
   imageUrl: z.string(),
+  imageSources: awardImageSourcesSchema.optional(),
 });
 export type AwardShowcaseRow = z.infer<typeof awardShowcaseRowSchema>;
 
