@@ -414,3 +414,17 @@ test("year route rejects invalid or missing years while preserving genuine read 
   mode = "failed";
   await assert.rejects(YearPage({ params: Promise.resolve({ year: "2030" }) }), error => error === failed);
 });
+
+test("empty competition filters have a canonical recovery link and a real competition destination", () => {
+  const html = renderToStaticMarkup(React.createElement(AwardCompetition, {
+    data: { ...page, awards: [], page: { limit: 24, nextCursor: null, previousCursor: null, pageNumber: 1, pageCount: 1 } },
+    selectedLevels: ["无匹配的合成等级"],
+  }));
+  assert.match(html, /本页暂无公开证书/);
+  const reset = [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)]
+    .find(link => link[2] === "清除筛选，返回赛事首页");
+  assert.ok(reset);
+  assert.equal(reset[1], `/awards/year/2030/${competitionId}`);
+  assert.match(html, new RegExp(`href="/competitions/${competitionId}"`));
+  assert.doesNotMatch(html, /href="\/profile\//);
+});

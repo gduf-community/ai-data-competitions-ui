@@ -47,6 +47,35 @@ try {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
         await page.screenshot({ path: join(output, `year-${viewport.width}.png`), fullPage: true });
         checks.push({ viewport, year: fixture.year, status: response.status(), certificateImages: 0 });
+        if (fixture.galleryCompetitionId) {
+          assert.ok(fixture.competitionIds.includes(fixture.galleryCompetitionId));
+          assert.ok(Number.isSafeInteger(fixture.galleryCertificateCount) && fixture.galleryCertificateCount > 0);
+          const base = `/awards/year/${fixture.year}/${fixture.galleryCompetitionId}`;
+          const cards = () => page.getByRole("main").locator('a[href^="/awards/"]:not([href^="/awards/year/"])');
+          const response = await page.goto(new URL(base, origin).href);
+          assert.equal(response.status(), 200);
+          assert.equal(await cards().count(), Math.min(fixture.galleryCertificateCount, 24));
+          assert.equal(await page.getByRole("main").locator(`a[href="/competitions/${fixture.galleryCompetitionId}"]`).count(), 1);
+          await page.goto(new URL(base + "?levels=" + encodeURIComponent("无匹配的合成等级"), origin).href);
+          await page.getByRole("main").getByText(/^本页暂无公开证书/).waitFor();
+          const reset = page.getByRole("link", { name: "清除筛选，返回赛事首页", exact: true });
+          assert.equal(await reset.getAttribute("href"), base);
+          await reset.click();
+          await page.waitForURL(url => url.pathname === base && url.search === "");
+          await cards().nth(Math.min(fixture.galleryCertificateCount, 24) - 1).waitFor();
+          assert.equal(await cards().count(), Math.min(fixture.galleryCertificateCount, 24));
+          if (fixture.galleryCertificateCount > 24) {
+            await page.getByRole("navigation", { name: "获奖证书分页" }).getByRole("link", { name: "下一页", exact: true }).click();
+            await page.waitForURL(url => url.searchParams.get("page") === "2");
+            await page.reload();
+            assert.equal(await cards().count(), Math.min(24, fixture.galleryCertificateCount - 24));
+            await page.goBack();
+            await page.waitForURL(url => !url.searchParams.has("page"));
+            await cards().nth(23).waitFor();
+            assert.equal(await cards().count(), 24);
+          }
+          checks.push({ viewport, path: base, emptyFilterRecovered: true, paginationRestored: fixture.galleryCertificateCount > 24 });
+        }
       }
     } finally { await context.close(); }
   }
