@@ -449,3 +449,24 @@ test("gallery accepts only bounded existing image tiers and keeps legacy respons
   assert.match(html, /<picture>/); assert.match(html, /<source/);
   assert.doesNotMatch(html, /rel="preload"|\/_next\/image/);
 });
+
+test("shared detail URL has an overview return and labels the upload date without hiding data failures", async () => {
+  const missing = new Error("synthetic detail 404"), failed = new Error("synthetic detail read failed");
+  let mode: "present" | "missing" | "failed" = "present";
+  const { default: Detail } = evaluate("src/app/awards/[id]/page.tsx", {
+    "next/link": link,
+    "next/navigation": { notFound: () => { throw missing; } },
+    "@/components/shared/lazy-fill-image": { LazyFillImage: () => null },
+    "@/lib/web-data": { getVisibleAwardById: async () => {
+      if (mode === "failed") throw failed;
+      return mode === "missing" ? null : { ...page.awards[0], competitionId, awardYear: 2029, createdAt: "2030-01-01T00:00:00Z" };
+    } },
+  }) as { default: (props: { params: Promise<{ id: string }> }) => Promise<React.ReactElement> };
+  const html = renderToStaticMarkup(await Detail({ params: Promise.resolve({ id: competitionId }) }));
+  assert.match(html, /href="\/awards"[^>]*>返回荣誉展示/);
+  assert.match(html, /上传日期：/); assert.match(html, /年份：2029/);
+  mode = "missing";
+  await assert.rejects(Detail({ params: Promise.resolve({ id: competitionId }) }), error => error === missing);
+  mode = "failed";
+  await assert.rejects(Detail({ params: Promise.resolve({ id: competitionId }) }), error => error === failed);
+});
