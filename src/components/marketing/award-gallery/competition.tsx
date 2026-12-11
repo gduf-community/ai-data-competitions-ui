@@ -32,12 +32,12 @@ export function AwardCompetition({
     const next = selected.includes(level) ? selected.filter(item => item !== level) : allLevels.filter(item => selected.includes(item) || item === level);
     return galleryHref({ year: data.year, competition: data.competitionId, ...encodeAwardLevelSelection({ allLevels, selected: next }) });
   };
-  const groups: { level: string; start: number; awards: PublicGalleryCertificate[] }[] = [];
+  const groups: { level: string; awards: PublicGalleryCertificate[] }[] = [];
   // Keep API order. Even older API responses with interleaved levels keep their cursor order.
-  for (const [index, award] of data.awards.entries()) {
+  for (const award of data.awards) {
     const previous = groups[groups.length - 1];
     if (previous?.level === award.level) previous.awards.push(award);
-    else groups.push({ level: award.level, start: index, awards: [award] });
+    else groups.push({ level: award.level, awards: [award] });
   }
   return (
     <GalleryFrame
@@ -83,8 +83,9 @@ export function AwardCompetition({
               <span className="ml-3 whitespace-nowrap text-sm font-normal text-muted-foreground">本页{group.awards.length}份</span>
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {group.awards.map((award, index) => (
-                <CertificateCard key={award.id} award={award} level={group.level} nearViewport={group.start + index >= 4} />
+              {/* A page has at most 24 images. Native lazy keeps every possible first-viewport image discoverable in HTML. */}
+              {group.awards.map(award => (
+                <CertificateCard key={award.id} award={award} level={group.level} />
               ))}
             </div>
           </section>

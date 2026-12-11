@@ -428,3 +428,11 @@ test("empty competition filters have a canonical recovery link and a real compet
   assert.match(html, new RegExp(`href="/competitions/${competitionId}"`));
   assert.doesNotMatch(html, /href="\/profile\//);
 });
+
+test("all 24 C images are discoverable in SSR without raising priority", () => {
+  const data = { ...page, awards: Array.from({ length: 24 }, (_, index) => ({ ...page.awards[0], id: `fixture-${index}` })) };
+  const html = renderToStaticMarkup(React.createElement(AwardCompetition, { data }));
+  assert.equal((html.match(/<img /g) ?? []).length, 24);
+  assert.equal((html.match(/loading="lazy"/g) ?? []).length, 24);
+  assert.doesNotMatch(html, /fetchpriority="high"|rel="preload"/i);
+});
