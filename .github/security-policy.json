@@ -351,7 +351,7 @@
     },
     {
       "entry": "scripts/release-ecs.mjs",
-      "sha256": "2322734864d12fe6156c0c0ff5ced2576bef3088f9b9fde119a6af090388c3a5",
+      "sha256": "af7c1c856b45fb32667dc129b3c5bca1c5848e83db93cfe505814ad1e9254cb1",
       "controls": {
         "authentication": "not-applicable: Service identity and signed-in sessions are checked when the application handles requests.",
         "authorization": "not-applicable: Object and field access decisions belong to the API handling each request.",
@@ -375,7 +375,7 @@
     },
     {
       "entry": "deploy/ecs/start-runtime.mjs",
-      "sha256": "d299d32929a5457f3d393426828978cabcabaab1fac4b113a0bd76277026e2db",
+      "sha256": "d57e10e8ca2cdd703d2667a2fe6e375b443cbbf86414111a488aaf7267867645",
       "controls": {
         "authentication": "not-applicable: Service identity and signed-in sessions are checked when the application handles requests.",
         "authorization": "not-applicable: Object and field access decisions belong to the API handling each request.",
