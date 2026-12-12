@@ -77,7 +77,7 @@ const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolea
   { path: /^\/api\/security\/events\/client$/, methods: ["POST"] },
   { path: /^\/api\/admin\/(?:dashboard|search|analytics|users|award-certificates|experience-posts|clubs)$/, methods: ["GET", "HEAD"] },
   { path: /^\/api\/admin\/analytics\/competitions$/, methods: ["GET", "HEAD"] },
-  { path: new RegExp(`^/api/admin/analytics/competitions/${ANALYTICS_UUID}/overview$`), methods: ["GET", "HEAD"] },
+  { path: new RegExp(`^/api/admin/analytics/competitions/${ANALYTICS_UUID}/(?:overview|trend)$`), methods: ["GET", "HEAD"] },
   { path: /^\/api\/admin\/(?:competitions|applications|notices|hall-of-fame)$/, methods: ["GET", "HEAD", "POST"] },
   { path: /^\/api\/admin\/competitions\/[A-Za-z0-9_-]+$/, methods: ["GET", "HEAD", "PATCH", "DELETE"] },
   { path: /^\/api\/admin\/(?:users|award-certificates|notices)\/[A-Za-z0-9_-]+$/, methods: ["PATCH", "DELETE"] },

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { permittedBrowserRequest } from "../src/lib/web-transport";
-import { analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
+import { participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
 
 const base = "/api/admin/analytics/competitions";
 const competition = base + "/00000000-0000-4000-8000-000000000154";
-const reads = [base, competition + "/overview"];
+const reads = [base, competition + "/trend", competition + "/overview"];
 const writes: string[] = [];
 
 test("participation endpoints require trusted transport, exact paths and declared methods", () => {
@@ -41,4 +41,18 @@ test("Shanghai filters survive navigation without an eight-hour shift and missin
   assert.equal(analyticsNumber(null), "未知");
   assert.equal(analyticsNumber(0), "0");
   assert.equal(new Set([400, 401, 403, 409, 413, 429, 503].map(analyticsErrorMessage)).size, 7);
+});
+
+test("trend distinguishes incomplete from zero and drills into exact first-time boundaries without copying private keys", () => {
+  assert.equal(trendObservation({ value: 0, status: "complete" }), "0 人");
+  assert.match(trendObservation({ value: 0, status: "incomplete" }), /观察未完成/);
+  assert.equal(trendObservation({ value: null, status: "unavailable" }), "不可计算");
+  const drill = new URLSearchParams(participantDrilldown(new URLSearchParams("episodeId=a&name=hidden"), {
+    firstFrom: "2026-12-01T16:00:00Z", firstTo: "2026-12-02T16:00:00Z", countingBasis: "ever-submitted", participantId: "hidden",
+  }, "opaque-snapshot"));
+  assert.equal(drill.get("firstTo"), "2026-12-02T16:00:00Z");
+  assert.equal(drill.get("episodeId"), "a");
+  assert.equal(drill.get("countingBasis"), "ever-submitted");
+  assert.equal(drill.get("snapshotToken"), "opaque-snapshot");
+  assert.equal(drill.toString().includes("hidden"), false);
 });

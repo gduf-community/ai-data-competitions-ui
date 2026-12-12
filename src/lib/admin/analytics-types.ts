@@ -183,3 +183,27 @@ export interface ParticipationOverview extends ParticipationMetadata {
   competition: ParticipationCompetition;
   capabilities: { canReadParticipants: boolean; canExportParticipants: boolean };
 }
+
+export interface TrendObservation {
+  value: number | null;
+  status: "complete" | "incomplete" | "unavailable";
+}
+export interface ParticipationTrend extends ParticipationMetadata {
+  entryPublishedAt: string | null;
+  registrationStartAt: string | null;
+  registrationEndAt: string | null;
+  publicationSource: string | null;
+  windowSource: string | null;
+  recalculated: boolean;
+  anomalies: { beforePublication: number | null; outsideWindow: number | null; reversedWindow: boolean };
+  after24h: TrendObservation;
+  after72h: TrendObservation;
+  last24h: TrendObservation;
+  daily: Array<{ date: string; cumulative: number; added: number; effective: number | null; drilldownFilter?: Record<string, string> }>;
+  lifecycle: Array<{ tau: number; count: number; fraction: number | null }>;
+  lag: {
+    sampleSize: number; medianHours: number | null;
+    buckets: Array<{ label: string; count: number }>;
+    groups?: Array<{ label: string; sampleSize: number; medianHours: number | null }>;
+  };
+}
