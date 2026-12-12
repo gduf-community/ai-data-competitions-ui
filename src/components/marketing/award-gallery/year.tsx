@@ -2,7 +2,7 @@ import type { AwardYearCompetitions } from "@/lib/contracts/award-gallery";
 import { galleryHref } from "@/lib/award-gallery";
 import { GalleryAction, GalleryCompetitionCard, GalleryFrame } from "./frame";
 
-export function AwardYear({ data }: { data: AwardYearCompetitions }) {
+export function AwardYear({ data, search }: { search?: React.ReactNode; data: AwardYearCompetitions }) {
   return (
     <GalleryFrame
       stage={1}
@@ -10,6 +10,7 @@ export function AwardYear({ data }: { data: AwardYearCompetitions }) {
       title={`${data.year}年获奖比赛`}
       description={`已公开${data.competitionCount}项比赛、${data.certificateCount}份获奖证书。`}
     >
+      {search}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {data.competitions.map(entry => (
           <GalleryCompetitionCard key={entry.competitionId}>

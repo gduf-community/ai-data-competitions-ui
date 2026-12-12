@@ -1,27 +1,16 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 768
+const mobileQuery = "(max-width: 767px)"
+
+function subscribeMobile(listener: () => void) {
+  const media = window.matchMedia(mobileQuery)
+  media.addEventListener("change", listener)
+  return () => media.removeEventListener("change", listener)
+}
+
+const getMobile = () => window.matchMedia(mobileQuery).matches
 
 export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean>(
-    () => typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT
-  )
-
-  React.useEffect(() => {
-    const mql = typeof window !== "undefined" ? window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`) : null
-    const onChange = () => {
-      setIsMobile(typeof window !== "undefined" ? window.innerWidth < MOBILE_BREAKPOINT : false)
-    }
-
-    if (mql) {
-      mql.addEventListener("change", onChange)
-    }
-    return () => {
-      if (mql) {
-        mql.removeEventListener("change", onChange)
-      }
-    }
-  }, [])
-
-  return isMobile
+  // The initial sidebar must match the server markup before switching to the mobile sheet.
+  return React.useSyncExternalStore(subscribeMobile, getMobile, () => false)
 }

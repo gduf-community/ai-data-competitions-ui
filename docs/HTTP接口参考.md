@@ -1,5 +1,22 @@
 # Web HTTP 接口参考
 
+## 组队与报名
+
+| 方法和路径 | 用途 |
+| --- | --- |
+| GET /api/teams、/api/teams/competition-options、/api/teams/{id} | 分页摘要、可选赛事和详情，公开模式仅允许公开读取 |
+| POST /api/teams、PATCH /api/teams/{id} | 创建或更新队伍 |
+| GET、POST /api/teams/{id}/applications | 队长查看队列、本人发起申请 |
+| POST /api/teams/{id}/leave 或 /dissolve | 成员退出或队长解散 |
+| GET /api/me/teams、/api/me/team-applications | 本人队伍、申请与队长队列 |
+| POST /api/team-applications/{id}/cancel 或 /leader-review | 取消、初审 |
+| GET /api/admin/team-applications、POST /api/admin/team-applications/{id}/review | 授权范围内待审队列与单项复审 |
+| GET /api/me/team-notifications、POST /api/me/team-notifications/read | 最近 50 条私有通知、按本人通知 ID 标记已读 |
+
+登录态读写需要 trusted 模式，Public 不转发个人身份。申请和队伍命令按原对象版本提交，写操作沿用 CSRF 保护。同一提交重试复用 Idempotency-Key，输入变更生成新键。409 后刷新状态并保留本地输入，失败不得渲染为成功空列表。
+
+报名沿用 POST /api/applications 和 PUT /api/applications/{id}。已确认队伍使用 teamId、expectedTeamVersion 及表单内容，成员身份不可由客户端指定。区分 verified_team 和 legacy_manual 来源。报名详情、补交和管理审核看历史快照，当前账号资料修改不覆盖既有快照。
+
 ## API #162 第三阶段配套（2026-12-09）
 
 白名单表单通过 `POST /api/admin/security/actions` 创建 `{actionType:"allow_ip",targetType:"ip",targetValue,reason,ttlSeconds}`；响应 `{action}` 的 pending 仅表示待另一位管理员复核，不增加本地白名单。旧 `POST /api/admin/security/ip-whitelist` 也改为返回 `{action,pendingApproval:true}`，不再返回 `{item}` 或立即生效。默认/最大期限 24 小时，从创建时计，执行不延长；execute/rollback 仅支持 allow_ip/ip，分别要求 pending/success。本人自批 403、状态/到期冲突 409、未接执行器 501；必需审计失败不提交实际变更，JSON 正文实际流超过 1 MiB 拒绝。两仓配对交付，生产未操作，页面行为见[用户流程](./页面结构与用户流程.md)。
@@ -253,7 +270,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 
 报名批审先完整预检，再按最多25项事务、逐项savepoint执行。HTTP503 `COMMIT_UNCERTAIN` 仅报告 `confirmedUpdated`，其余提交状态需要重新读取核对；Web自动刷新、清空选择并拒绝自动重放。报名列表换页/筛选清空选择，加载或错误时禁用选择和批审，批审自身同步锁防双击；读取失败展示error/retry，不把旧页显示成当前页。
 
-分析六个标签由[同一layout](<../src/app/(dashboard)/admin/analytics/layout.tsx>)持有一份当前授权范围快照。门户身份复验期间隐藏旧内容；确认仍为同一用户/角色/比赛范围后复用，身份或范围变化取消旧请求并重取。手动刷新错误独立显示，不把失败当空统计；离开该layout后不持有跨用户的公共缓存。
+竞赛分析使用独立的 competition-participation-v1 接口。GET /api/admin/analytics/competitions 返回 competitions、total、page、pageSize，GET /api/admin/analytics/competitions/:id/overview 返回相同的 competition 和独立人员读取/导出能力。列表提供 q、category、year、competitionStatus、sort、page、pageSize（默认 20，最多 100）。共享 countingBasis、registrationStatus、from、to；状态、窗口与分母均按服务端快照解释。页面只显示最新身份和请求的结果，403 清空，409 需重读，429/503 提示重试。旧 GET /api/admin/analytics 只由通知分析消费。
 
 通用后台搜索 target 仅为 users/questions/notices/events。对应可筛选字段分别是 status；status/competition_id；status/priority/competition_id；event_type/user_id。敏感字段搜索/明文可见性仍由 API 当前权限控制，数据字段和允许筛选字段不是同一集合，不增加公共 URL 分享。
 
@@ -475,6 +492,32 @@ Auth.js 动态路由需按前文具体子路径使用，不可以把 catch-all �
 
 返回[文档入口](./README.md) · [页面与流程](./页面结构与用户流程.md) · [测试与验收](./测试与验收.md)。
 
+## 个人成果和荣誉检索（#23、#50）
+
+`GET /api/me/award-certificates` 只读当前账号的上传记录及已核验且审核通过的团队成果。`awards[]` 新增 `competitionYear` 和 `competitionHref`，链接只指向可用的站内比赛。缺失或不可用时两者均为 `null`，保留原证书和赛名。成员只读，审核备注仅对上传者返回。
+
+`GET /api/awards?search=1` 与 `GET /api/hall-of-fame?search=1` 采用[搜索协议](./搜索协议.md)。响应含 `items[{item, score, matchedFields}]`、`total` 和 `query`。证书另返回 `filters`，可按 `year`、`competitionId` 和多值 `levels` 或 `excludeLevels` 过滤，包含和排除不能混用。搜索结果不返回证书图片。非法参数返回 400，读取失败单独提示。未传 `search` 的名单和长廊合同不变。
+
 ## 荣誉详情与可选尺寸（#182/#64）
 
 公开首页、C/个人当前页和D可选返回imageSources，每条为maxDimension（320/960/1920处理上限，非实际宽度）与已校验imageUrl。旧imageUrl兼容，A/B仍无图片字段。兼容地址被当前资格过滤为空时，卡片和详情仍使用 DTO 中剩余的合格候选，不从对象 key 推导地址。`/api/awards/[id]`非法UUID/无公开记录404，真实数据库异常为Guard500；Web数据错误与图片占位分别处理。见[配对集成记录](./verification/issue-64.md)。
+
+### 赛事趋势（Web #155）
+
+GET /api/admin/analytics/competitions/:id/trend 只读取首次提交历史。daily 按上海日界返回新增、累计、可恢复的当前有效人数与下钻区间。lifecycle 只列已观察 τ、窗口累计 count 及可选最终比例 fraction。公开时间缺失时无法计算时滞。availableWindows 列明可选窗口，选定版本时同时传 episodeId 和 windowVersion。下钻沿用 snapshotToken 和 API 提供的 firstFrom（含）、firstTo（不含）。
+
+### 群体分布（Web #177）
+
+GET /api/admin/analytics/competitions/:id/distribution 返回 byGrade、byMajor 和 joint。构成读取 count 和 share，平台率读取 rateNumerator、populationCount 和 platformParticipationRate。当前平台总体使用 current-profile，分母为零显示不适用。只在独立读取能力有效时传递 drilldownFilter 和 snapshotToken，平台率下钻附 populationGroup=true。
+
+### 参赛人员（Web #178）
+
+以 /api/admin/analytics/competitions/:id/participants 为前缀。GET 供不含姓名的列表；页面用 POST /query 传相同平铺筛选、精确姓名和 cursor，默认每页 20 人。POST /detail 带 participantId、snapshotToken 与原筛选，POST /export 携带筛选和快照，仅下载 API 审计通过的 XLSX。姓名、参与者标识和游标不进入页面 URL。403 清除人员，409 从概况重新下钻，413 缩小范围，429、503 不自动重试。
+
+### 多赛事比较（Web #179）
+
+GET /api/admin/analytics/compare 用逗号分隔的 ids 和 countingBasis 获取 2–10 场完整授权赛事。每场含独立窗口与资格说明、相同口径的规模、已观察生命周期和三类群体分布。未提供的最终占比不补零。
+
+### 跨赛关联（Web #180）
+
+GET /api/admin/analytics/relations 接收 ids、countingBasis，最多 20 场。nodes/pairs 含对角与空并集语义，Web 利用同一份值展示对称矩阵、表格和不超过 190 条边的网络。仅在二者都获授权时点击读取 POST /api/admin/analytics/relations/participants，传矩阵完整选择 ids 数组，以及 leftId、rightId、snapshotToken、countingBasis、page、pageSize。

@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
+import { VerifiedTeamApplicationForm } from "@/components/teams/verified-team-application-form";
+import { readAPI, readOptionalAPI } from "@/lib/web-api";
+import { teamCompetitionOptionsSchema, teamDetailSchema } from "@/lib/contracts/teams";
 import { ApplicationForm } from "@/components/competitions/application-form";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
@@ -15,13 +18,15 @@ import { isCompetitionRegistrationAvailable } from "@/lib/competition-status";
 import { getCompetitionById } from "@/lib/web-data";
 
 export default async function CompetitionApplyPage({
-  params,
+  params, searchParams,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
+  const query = await searchParams;
+  const teamId = typeof query.teamId === "string" ? query.teamId : undefined;
   const session = await auth();
-  if (!session?.user?.id) redirect("/sign-in?callbackUrl=" + encodeURIComponent(`/competitions/${id}/apply`));
+  if (!session?.user?.id) redirect("/sign-in?callbackUrl=" + encodeURIComponent(`/competitions/${id}/apply` + (teamId ? "?teamId=" + encodeURIComponent(teamId) : "")));
   const competition = await getCompetitionById(id);
 
   if (!competition) {
@@ -42,6 +47,13 @@ export default async function CompetitionApplyPage({
     : null;
 
   const canApply = isCompetitionRegistrationAvailable(competition.status);
+  const options = competition.registrationMode === "team" && canApply && !teamId
+    ? teamCompetitionOptionsSchema.parse(await readAPI("/api/teams/competition-options"))
+    : null;
+  const verifiedRequired = options?.enabled && options.items.some(item => item.id === competition.id);
+  const teamPayload = teamId && canApply && competition.registrationMode === "team" ? await readOptionalAPI("/api/teams/" + encodeURIComponent(teamId)) : null;
+  const teamDetail = teamPayload ? teamDetailSchema.parse(teamPayload) : null;
+  const validTeam = teamDetail?.isCaptain && teamDetail.enabled && teamDetail.team.competitionId === competition.id && !["frozen", "dissolved"].includes(teamDetail.team.status);
 
 
   return (
@@ -81,7 +93,12 @@ export default async function CompetitionApplyPage({
               </CardContent>
             </Card>
           ) : (
-            <ApplicationForm competition={competition} />
+            teamId && competition.registrationMode === "team" ? validTeam && teamDetail ? <VerifiedTeamApplicationForm
+              competitionId={competition.id} team={{ id: teamDetail.team.id, name: teamDetail.team.name, version: teamDetail.team.version, selectedSubTrack: teamDetail.team.selectedSubTrack }}
+              members={teamDetail.members} advisorsRequired={competition.advisorsRequired ?? false} maxAdvisors={competition.maxAdvisors ?? 5}
+            /> : <div role="alert" className="space-y-3 rounded-xl border p-5"><p>队伍不存在、名单已冻结或你不是当前队长，不能在此提交。</p><Link className="underline" href="/me/teams">返回我的队伍</Link></div>
+              : verifiedRequired ? <div className="space-y-3 rounded-xl border p-5"><p>本比赛须使用已确认队伍报名。请先完成成员双审，再由队长从队伍详情确认名单并提交。</p><Link className="underline" href="/me/teams">选择或创建我的队伍</Link></div>
+              : <ApplicationForm competition={competition} />
           )}
         </div>
       </Section>

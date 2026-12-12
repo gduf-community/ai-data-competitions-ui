@@ -253,6 +253,7 @@ test("both real gallery pages preserve URL parsing, limits and rejection before 
       listAwardsForUser: async (...args: unknown[]) => { calls.push(args); return { ...data, userId: competitionId }; } },
     "@/lib/web-api": { WebApiError: Error },
     "@/components/marketing/award-gallery/competition": { AwardCompetition },
+    "@/components/marketing/award-gallery/search": { honorSearch: async () => ({ active: false }) },
     "@/components/marketing/award-gallery/user": { UserAwardGallery },
   };
   const routes: [string, typeof AwardCompetition | typeof UserAwardGallery, (string | number)[], Record<string, string>][] = [
@@ -397,6 +398,7 @@ test("year route rejects invalid or missing years while preserving genuine read 
     "next/navigation": { notFound: () => { throw missing; } },
     "@/lib/contracts/award-gallery": require("../src/lib/contracts/award-gallery"),
     "@/components/marketing/award-gallery/year": { AwardYear },
+    "@/components/marketing/award-gallery/search": { honorSearch: async () => ({ active: false }) },
     "@/lib/web-data": { listAwardCompetitionsByYear: async (year: number) => {
       reads.push(year);
       if (mode === "failed") throw failed;
@@ -461,9 +463,14 @@ test("shared detail URL has an overview return and labels the upload date withou
       if (mode === "failed") throw failed;
       return mode === "missing" ? null : { ...page.awards[0], competitionId, awardYear: 2029, createdAt: "2030-01-01T00:00:00Z" };
     } },
-  }) as { default: (props: { params: Promise<{ id: string }> }) => Promise<React.ReactElement> };
+  }) as { default: (props: { params: Promise<{ id: string }>; searchParams?: Promise<{ from?: string }> }) => Promise<React.ReactElement> };
   const html = renderToStaticMarkup(await Detail({ params: Promise.resolve({ id: competitionId }) }));
   assert.match(html, /href="\/awards"[^>]*>返回荣誉展示/);
+  const from = `/awards/year/2030/${competitionId}?q=abc&page=2`;
+  const returned = renderToStaticMarkup(await Detail({ params: Promise.resolve({ id: competitionId }), searchParams: Promise.resolve({ from }) }));
+  assert.ok(returned.includes(from.replace("&", "&amp;") + "#hit-" + competitionId));
+  const outside = renderToStaticMarkup(await Detail({ params: Promise.resolve({ id: competitionId }), searchParams: Promise.resolve({ from: "//example.invalid" }) }));
+  assert.doesNotMatch(outside, /example.invalid/);
   assert.match(html, /上传日期：/); assert.match(html, /年份：2029/);
   mode = "missing";
   await assert.rejects(Detail({ params: Promise.resolve({ id: competitionId }) }), error => error === missing);
@@ -490,10 +497,41 @@ test("detail renders each remaining qualified tier when the compatibility URL is
         ...page.awards[0], competitionId, createdAt: "2030-01-01T00:00:00Z", imageUrl: "",
         imageSources: [{ maxDimension, imageUrl: "/api/portal/assets?qualified=remaining" }],
       }) },
-    }) as { default: (props: { params: Promise<{ id: string }> }) => Promise<React.ReactElement> };
+    }) as { default: (props: { params: Promise<{ id: string }>; searchParams?: Promise<{ from?: string }> }) => Promise<React.ReactElement> };
     const html = renderToStaticMarkup(await Detail({ params: Promise.resolve({ id: competitionId }) }));
     assert.match(html, /<picture>/);
     assert.match(html, /src="\/api\/portal\/assets\?qualified=remaining"/);
     assert.doesNotMatch(html, /暂无图片/);
   }
+});
+
+test("honor search binds the route, preserves level filters and never requests an unfiltered gallery on invalid input", async () => {
+  const calls: string[] = [];
+  const { honorSearch } = evaluate("src/components/marketing/award-gallery/search.tsx", {
+    "next/link": link,
+    "@/components/shared/search-query-form": { SearchQueryForm: () => null },
+    "@/lib/web-api": { WebApiError: Error, readAPI: async (url: string) => {
+      calls.push(url);
+      return { items: [{ item: { id: competitionId, year: 2030, competitionId, currentTitle: "合成赛事",
+        competitionTitle: "历史赛名", names: ["核验成员"], awardLabel: "国家级一等奖", level: "一等奖", reviewComment: "私有标记" } }], total: 50 };
+    } },
+  }) as { honorSearch: (params: Record<string, string | string[]>, scope: { year: number; competition: string }) =>
+    Promise<{ active: boolean; panel: React.ReactElement }> };
+  const scope = { year: 2030, competition: competitionId };
+  assert.equal((await honorSearch({}, scope)).active, false);
+  for (const raw of [{ q: ["a", "b"] }, { mode: "regex" }, { q: "abc", year: "2029" }, { pageSize: "51" }] as Record<string, string | string[]>[]) {
+    assert.match(renderToStaticMarkup((await honorSearch(raw, scope)).panel), /role="alert"/);
+  }
+  assert.equal(calls.length, 0);
+  const { panel } = await honorSearch({ q: "ＡＢＣ", levels: "一等奖", page: "2" }, scope);
+  const params = new URL(calls[0], "https://synthetic.invalid").searchParams;
+  assert.equal(params.get("year"), "2030");
+  assert.equal(params.get("competitionId"), competitionId);
+  assert.equal(params.get("levels"), "一等奖");
+  assert.equal(params.get("q"), "abc");
+  const html = renderToStaticMarkup(panel);
+  assert.match(html, /核验成员/);
+  assert.match(html, /page=3/);
+  assert.match(html, /共匹配 50 份证书/);
+  assert.doesNotMatch(html, /私有标记/);
 });

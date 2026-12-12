@@ -10,7 +10,6 @@ import {
   Home,
   ImageIcon,
   LayoutDashboard,
-  ListFilter,
   Megaphone,
   Settings2,
   ShieldCheck,
@@ -65,12 +64,8 @@ const navGroups: Array<{ label: string; capability?: keyof SessionCapabilities; 
     label: "数据看板",
     capability: "canReadAnalytics",
     items: [
-      { title: "看板总览", url: "/admin/analytics", icon: Activity },
-      { title: "赛事分析", url: "/admin/analytics/competitions", icon: Trophy },
-      { title: "转化漏斗", url: "/admin/analytics/funnel", icon: ListFilter },
-      { title: "用户分析", url: "/admin/analytics/users", icon: Users },
+      { title: "赛事报名分析", url: "/admin/analytics", icon: Trophy },
       { title: "通知分析", url: "/admin/analytics/notifications", icon: Megaphone },
-      { title: "风险预警", url: "/admin/analytics/risk", icon: ShieldCheck },
     ],
   },
   {
@@ -90,6 +85,7 @@ const navGroups: Array<{ label: string; capability?: keyof SessionCapabilities; 
     label: "审核管理",
     capability: "canReadBusinessManagement",
     items: [
+      { title: "组队复审", url: "/admin/team-reviews", icon: Users },
       { title: "报名审核", url: "/admin/applications", icon: ClipboardCheck },
       { title: "经验文章审核", url: "/admin/experience-reviews", capability: "canReadRestrictedContentManagement", icon: BookOpenCheck },
     ],
