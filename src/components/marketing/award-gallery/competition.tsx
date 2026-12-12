@@ -14,10 +14,12 @@ const levelOff = `${levelChip} border-border bg-background text-muted-foreground
 
 export function AwardCompetition({
   data,
+  search,
   selectedLevels,
   excludedLevels,
 }: {
   data: AwardCompetitionCertificates;
+  search?: React.ReactNode;
   selectedLevels?: string[];
   excludedLevels?: string[];
 }) {
@@ -47,6 +49,7 @@ export function AwardCompetition({
       description="点击证书查看大图与获奖信息。"
       navigationKey={`${data.competitionId}:${data.page.previousCursor ?? ""}:${data.page.nextCursor ?? ""}`}
     >
+      {search}
       <div className="space-y-8">
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">

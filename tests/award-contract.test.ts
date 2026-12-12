@@ -154,6 +154,8 @@ test("我的奖状行契约：owner/member 角色、members 数组、日期与�
     id: randomUUID(),
     userId: randomUUID(),
     competitionId: randomUUID(),
+    competitionYear: null,
+    competitionHref: null,
     competitionTitle: "程序设计竞赛",
     awardScope: "国家级",
     awardLevel: "一等奖",
@@ -170,6 +172,7 @@ test("我的奖状行契约：owner/member 角色、members 数组、日期与�
     members: [memberRowFixture()],
   };
   assert.deepEqual(myAwardRowSchema.parse(ownerRow), ownerRow);
+  expectReject(myAwardRowSchema, { ...ownerRow, competitionHref: "https://example.invalid/" }, "competitionHref");
 
   const memberRow = myAwardRowSchema.parse({ ...ownerRow, role: "member", members: [] });
   assert.equal(memberRow.role, "member");
@@ -186,6 +189,8 @@ test("我的奖状行契约拒绝 role=admin、缺失 members 与非 UUID 主键
     id: randomUUID(),
     userId: randomUUID(),
     competitionId: randomUUID(),
+    competitionYear: null,
+    competitionHref: null,
     competitionTitle: "程序设计竞赛",
     awardScope: null,
     awardLevel: null,

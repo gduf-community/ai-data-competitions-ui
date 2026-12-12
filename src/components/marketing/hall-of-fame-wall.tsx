@@ -63,7 +63,7 @@ export function HallOfFamePersonCard({ member }: { member: PublicHallOfFameLevel
   );
 }
 
-export function HallOfFameWall({ levels }: { levels: PublicHallOfFameLevelDetail[] }) {
+export function HallOfFameWall({ levels, search }: { search?: React.ReactNode; levels: PublicHallOfFameLevelDetail[] }) {
   const byLevel = new Map(levels.map((level) => [level.level, level]));
   const totals = levels.reduce(
     (sum, { counts }) => ({
@@ -104,6 +104,7 @@ export function HallOfFameWall({ levels }: { levels: PublicHallOfFameLevelDetail
           </dl>
         </Card>
       </header>
+      {search}
 
       {totals.total === 0 ? (
         <p className="rounded-3xl border border-dashed border-border bg-card px-5 py-12 text-center text-base text-muted-foreground">

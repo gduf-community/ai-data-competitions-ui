@@ -83,6 +83,92 @@ try {
       }
     } finally { await context.close(); }
   }
+  // This fixture runs against the paired, disposable API browser harness only.
+  if (process.env.TEST_HONOR_BROWSER_FIXTURE === "1") {
+    for (const width of [360, 1440]) {
+      const context = await browser.newContext({ baseURL: origin, viewport: { width, height: 850 }, reducedMotion: "reduce" });
+      try {
+        const page = await context.newPage();
+        const errors = [];
+        page.on("pageerror", error => errors.push(error.message));
+        const link = name => page.getByRole("link", { name, exact: true }).first();
+        const input = page.locator('input[aria-label^="搜索"]').first();
+        const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        await page.goto("/awards");
+        await input.fill("星河");
+        await page.getByText(/共匹配 22 份证书/).waitFor();
+        assert.ok(await input.evaluate(element => document.activeElement === element));
+        await fits();
+        await link("仅看 2026 年").click();
+        await page.waitForURL(url => url.pathname === "/awards/year/2026");
+        await link("仅看本赛事").click();
+        await page.waitForURL(url => url.pathname.startsWith("/awards/year/2026/"));
+        await link("仅看一等奖").click();
+        await page.getByText(/共匹配 21 份证书/).waitFor();
+        await link("下一页").click();
+        await page.getByText(/第 2 页/).waitFor();
+        const previous = page.url();
+        await page.locator('li[id^="hit-"] h2').first().click();
+        await link("返回搜索结果").click();
+        await page.getByText(/第 2 页/).waitFor();
+        assert.equal(page.url().split("#")[0], previous);
+        await page.getByRole("button", { name: "清空搜索" }).click();
+        await page.waitForURL(url => !url.searchParams.has("q") && url.searchParams.get("levels") === "一等奖" && !url.searchParams.has("page"));
+        await link("重置全部").click();
+        await page.waitForURL(url => !url.search);
+        await input.fill("绝无此赛事");
+        await page.getByText(/没有匹配结果/).waitFor();
+        await fits();
+        await page.goto("/hall-of-fame");
+        await input.fill("星河人物");
+        await page.getByText(/共匹配 1 人/).waitFor();
+        await fits();
+        await page.goto("/sign-in");
+        await page.locator('input[type="email"]').fill(process.env.TEST_HONOR_EMAIL);
+        await page.locator('input[type="password"]').fill(process.env.TEST_HONOR_PASSWORD);
+        await page.locator('button[type="submit"]').first().click();
+        await page.waitForURL(url => url.pathname !== "/sign-in");
+        await page.goto("/me/achievements?status=rejected");
+        await page.getByText(/比赛资料暂不可用/).waitFor();
+        await fits();
+        await page.getByRole("button", { name: "查看证书与审核详情" }).press("Enter");
+        await page.getByRole("dialog").waitFor();
+        await page.keyboard.press("Escape");
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        const status = page.locator("#my-award-status");
+        await status.selectOption("pending");
+        await link("待审合成证书").click();
+        await page.getByText("浏览器数学测试0", { exact: true }).first().waitFor();
+        await page.goBack();
+        await link("待审合成证书").waitFor();
+        assert.equal(await status.inputValue(), "pending");
+        await fits();
+        assert.deepEqual(errors, []);
+        await page.goto("/admin/award-reviews");
+        await page.getByRole("button", { name: "已通过", exact: true }).click();
+        const cards = page.locator("span.truncate").filter({ hasText: "合成星河建模大赛" });
+        await cards.first().waitFor();
+        assert.equal(await cards.count(), width === 360 ? 3 : 9);
+        for (const name of ["选择比赛", "选择年份"]) {
+          const trigger = page.getByRole("combobox", { name, exact: true });
+          await trigger.press("Enter");
+          await page.locator("[cmdk-root]:focus").waitFor();
+          await page.keyboard.press("ArrowDown");
+          await page.keyboard.press("Enter");
+          await trigger.getByRole("button", { name: /^移除 / }).waitFor();
+          await page.keyboard.press("Escape");
+        }
+        await page.getByRole("button", { name: "待审核", exact: true }).click();
+        await page.getByRole("main").getByText("待审合成证书", { exact: true }).waitFor();
+        for (const name of ["选择比赛", "选择年份"]) {
+          assert.equal(await page.getByRole("combobox", { name, exact: true }).innerText(), name);
+        }
+        await fits();
+        assert.deepEqual(errors, []);
+        checks.push({ width, searchReturn: true, personalStatusRestored: true, adminKeyboardFilters: true });
+      } finally { await context.close(); }
+    }
+  }
   if (fixture?.galleryCompetitionId) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1800 }, javaScriptEnabled: false, extraHTTPHeaders: testHeaders() });
     try {

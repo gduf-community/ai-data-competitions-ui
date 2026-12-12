@@ -117,7 +117,7 @@ export function MultiSelectFilter({
         className="w-[var(--radix-popover-trigger-width)] p-0"
         align="start"
       >
-        <Command shouldFilter={false}>
+        <Command label={placeholder} tabIndex={0} shouldFilter={false}>
           <CommandList
             id={listId}
             className="max-h-80 overscroll-contain"
