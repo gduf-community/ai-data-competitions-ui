@@ -144,7 +144,28 @@ try {
         assert.equal(await status.inputValue(), "pending");
         await fits();
         assert.deepEqual(errors, []);
-        checks.push({ width, searchReturn: true, personalStatusRestored: true });
+        await page.goto("/admin/award-reviews");
+        await page.getByRole("button", { name: "已通过", exact: true }).click();
+        const cards = page.locator("span.truncate").filter({ hasText: "合成星河建模大赛" });
+        await cards.first().waitFor();
+        assert.equal(await cards.count(), width === 360 ? 3 : 9);
+        for (const name of ["选择比赛", "选择年份"]) {
+          const trigger = page.getByRole("combobox", { name, exact: true });
+          await trigger.press("Enter");
+          await page.locator("[cmdk-root]:focus").waitFor();
+          await page.keyboard.press("ArrowDown");
+          await page.keyboard.press("Enter");
+          await trigger.getByRole("button", { name: /^移除 / }).waitFor();
+          await page.keyboard.press("Escape");
+        }
+        await page.getByRole("button", { name: "待审核", exact: true }).click();
+        await page.getByRole("main").getByText("待审合成证书", { exact: true }).waitFor();
+        for (const name of ["选择比赛", "选择年份"]) {
+          assert.equal(await page.getByRole("combobox", { name, exact: true }).innerText(), name);
+        }
+        await fits();
+        assert.deepEqual(errors, []);
+        checks.push({ width, searchReturn: true, personalStatusRestored: true, adminKeyboardFilters: true });
       } finally { await context.close(); }
     }
   }
