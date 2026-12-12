@@ -1,4 +1,4 @@
-import type { ParticipationBasis } from "./analytics-types";
+import type { ParticipationBasis, TrendObservation } from "./analytics-types";
 
 export const participationTabs = ["overview", "trend", "distribution", "participants"] as const;
 export type ParticipationTab = typeof participationTabs[number];
@@ -46,4 +46,20 @@ export function analyticsDate(value: string | null | undefined) {
   if (!value) return "未知";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "未知" : date.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+}
+
+export function trendObservation(item: TrendObservation) {
+  if (item.status === "unavailable") return "不可计算";
+  if (item.status === "incomplete") return item.value == null ? "观察未完成" : "观察未完成，已观察 " + item.value + " 人";
+  return item.value == null ? "未知" : item.value + " 人";
+}
+
+export function participantDrilldown(query: URLSearchParams, filter: Record<string, string>, token: string) {
+  const target = participationQuery(query);
+  for (const key of ["countingBasis", "grade", "major", "college", "firstFrom", "firstTo", "registrationStatus", "populationGroup"]) {
+    if (typeof filter[key] === "string" && filter[key]) target.set(key, filter[key]);
+  }
+  target.set("tab", "participants");
+  target.set("snapshotToken", token);
+  return "?" + target;
 }

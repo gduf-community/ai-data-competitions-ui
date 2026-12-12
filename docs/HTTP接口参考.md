@@ -478,3 +478,7 @@ Auth.js 动态路由需按前文具体子路径使用，不可以把 catch-all �
 ## 荣誉详情与可选尺寸（#182/#64）
 
 公开首页、C/个人当前页和D可选返回imageSources，每条为maxDimension（320/960/1920处理上限，非实际宽度）与已校验imageUrl。旧imageUrl兼容，A/B仍无图片字段。兼容地址被当前资格过滤为空时，卡片和详情仍使用 DTO 中剩余的合格候选，不从对象 key 推导地址。`/api/awards/[id]`非法UUID/无公开记录404，真实数据库异常为Guard500；Web数据错误与图片占位分别处理。见[配对集成记录](./verification/issue-64.md)。
+
+### 赛事趋势（Web #155）
+
+GET /api/admin/analytics/competitions/:id/trend 只读取首次提交历史。daily 按上海日界返回新增、累计、可恢复的当前有效人数与下钻区间。lifecycle 只列已观察 τ、窗口累计 count 及可选最终比例 fraction。公开时间缺失时无法计算时滞。下钻沿用 snapshotToken 和 API 提供的 firstFrom（含）、firstTo（不含）。
