@@ -3,25 +3,16 @@ import * as React from "react"
 const MOBILE_BREAKPOINT = 768
 
 export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean>(
-    () => typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT
-  )
-
-  React.useEffect(() => {
-    const mql = typeof window !== "undefined" ? window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`) : null
-    const onChange = () => {
-      setIsMobile(typeof window !== "undefined" ? window.innerWidth < MOBILE_BREAKPOINT : false)
-    }
-
-    if (mql) {
-      mql.addEventListener("change", onChange)
-    }
-    return () => {
-      if (mql) {
-        mql.removeEventListener("change", onChange)
-      }
-    }
+  const subscribe = React.useCallback((notify: () => void) => {
+    const query = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
+    query.addEventListener("change", notify)
+    return () => query.removeEventListener("change", notify)
   }, [])
 
-  return isMobile
+  // The server and first hydration render must choose the same sidebar tree.
+  return React.useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`).matches,
+    () => false,
+  )
 }

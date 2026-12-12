@@ -1,5 +1,22 @@
 # Web HTTP 接口参考
 
+## 组队与报名
+
+| 方法和路径 | 用途 |
+| --- | --- |
+| GET /api/teams、/api/teams/competition-options、/api/teams/{id} | 分页摘要、可选赛事和详情，公开模式仅允许公开读取 |
+| POST /api/teams、PATCH /api/teams/{id} | 创建或更新队伍 |
+| GET、POST /api/teams/{id}/applications | 队长查看队列、本人发起申请 |
+| POST /api/teams/{id}/leave 或 /dissolve | 成员退出或队长解散 |
+| GET /api/me/teams、/api/me/team-applications | 本人队伍、申请与队长队列 |
+| POST /api/team-applications/{id}/cancel 或 /leader-review | 取消、初审 |
+| GET /api/admin/team-applications、POST /api/admin/team-applications/{id}/review | 授权范围内待审队列与单项复审 |
+| GET /api/me/team-notifications、POST /api/me/team-notifications/read | 最近 50 条私有通知、按本人通知 ID 标记已读 |
+
+登录态读写需要 trusted 模式，Public 不转发个人身份。申请和队伍命令按原对象版本提交，写操作沿用 CSRF 保护。同一提交重试复用 Idempotency-Key，输入变更生成新键。409 后刷新状态并保留本地输入，失败不得渲染为成功空列表。
+
+报名沿用 POST /api/applications 和 PUT /api/applications/{id}。已确认队伍使用 teamId、expectedTeamVersion 及表单内容，成员身份不可由客户端指定。区分 verified_team 和 legacy_manual 来源。报名详情、补交和管理审核看历史快照，当前账号资料修改不覆盖既有快照。
+
 ## API #162 第三阶段配套（2026-12-09）
 
 白名单表单通过 `POST /api/admin/security/actions` 创建 `{actionType:"allow_ip",targetType:"ip",targetValue,reason,ttlSeconds}`；响应 `{action}` 的 pending 仅表示待另一位管理员复核，不增加本地白名单。旧 `POST /api/admin/security/ip-whitelist` 也改为返回 `{action,pendingApproval:true}`，不再返回 `{item}` 或立即生效。默认/最大期限 24 小时，从创建时计，执行不延长；execute/rollback 仅支持 allow_ip/ip，分别要求 pending/success。本人自批 403、状态/到期冲突 409、未接执行器 501；必需审计失败不提交实际变更，JSON 正文实际流超过 1 MiB 拒绝。两仓配对交付，生产未操作，页面行为见[用户流程](./页面结构与用户流程.md)。
