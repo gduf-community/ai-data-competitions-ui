@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ParticipationTrend, TrendObservation } from "@/lib/admin/analytics-types";
 import { analyticsDate, analyticsNumber, analyticsRate, participantDrilldown, trendObservation } from "@/lib/admin/participation-query";
 import { ParticipationPanel, ParticipationProvenance, ParticipationReadState, useParticipationRead } from "./participation-shared";
 
 export function TrendView({ competitionId, query, canRead }: { competitionId: string; query: URLSearchParams; canRead: boolean }) {
+  const router = useRouter();
   const [relative, setRelative] = useState(false);
   const [group, setGroup] = useState("");
   const filters = new URLSearchParams(query);
@@ -19,12 +21,29 @@ export function TrendView({ competitionId, query, canRead }: { competitionId: st
   if (!data) return <ParticipationReadState {...read} />;
   const observations: [string, TrendObservation][] = [["公开后 24 小时", data.after24h], ["公开后 72 小时", data.after72h], ["截止前 24 小时新增", data.last24h]];
   const finalAvailable = data.lifecycle.some(row => row.fraction != null);
+  const timing = { unknown: "公开与窗口起点无法比较", early: "早于窗口起点", late: "晚于窗口起点", "on-time": "与窗口起点相同" };
   return <>
     <ParticipationProvenance data={data} />
     <ParticipationPanel title="首次提交与报名窗口">
-      <p>入口公开于 {analyticsDate(data.entryPublishedAt)}（{data.publicationSource ?? "缺少来源"}）</p>
-      <p>窗口 {analyticsDate(data.registrationStartAt)} 至 {analyticsDate(data.registrationEndAt)}（含截止时刻）。周期 {data.episodeId ?? "未知"} · 版本 {data.windowVersion ?? "未知"} {data.recalculated && "· 已按修订窗口重算"}</p>
-      <p className="text-sm text-muted-foreground">累计按首次可证实的提交计算，撤回和重提不重复增人。当前有效人数可下降。按北京时间分日，日桶含起点、不含下一日起点。</p>
+      <p>入口公开于 {analyticsDate(data.entryPublishedAt)}（{data.publicationSource ?? "缺少来源"}，{timing[data.publicationTiming]}）</p>
+      {!data.historyComplete && <p role="status">历史事件或窗口证据不完整，仅展示可证实的统计。</p>}
+      {data.availableWindows.length > 1 && <label className="block">报名窗口版本 <select className="max-w-full rounded-md border bg-background p-2"
+        value={data.availableWindows.findIndex(item => item.episodeId === data.episodeId && item.windowVersion === data.windowVersion)}
+        onChange={event => {
+          const selected = data.availableWindows[Number(event.target.value)];
+          const next = new URLSearchParams(query);
+          next.delete("snapshotToken");
+          next.set("tab", "trend");
+          next.set("episodeId", selected.episodeId);
+          next.set("windowVersion", String(selected.windowVersion));
+          router.push("?" + next);
+        }}>
+        {data.availableWindows.map((item, index) => <option key={item.episodeId + ":" + item.windowVersion} value={index}>
+          {analyticsDate(item.startAt)} 至 {analyticsDate(item.endAt)} · 版本 {item.windowVersion}
+        </option>)}
+      </select></label>}
+      <p className="break-words">窗口 {analyticsDate(data.registrationStartAt)} 至 {analyticsDate(data.registrationEndAt)}（含截止时刻）。周期 {data.episodeId ?? "未知"} · 版本 {data.windowVersion ?? "未知"} {data.recalculated && "· 已按修订窗口重算"}</p>
+      <p className="text-sm text-muted-foreground">窗口版本用于生命周期与截止指标，绝对时间轴按全赛展示。累计按首次可证实的提交计算，撤回和重提不重复增人。当前有效人数可下降。按北京时间分日，日桶含起点、不含下一日起点。</p>
       {!data.entryPublishedAt && <p role="status">入口公开时间未知，仅展示有证据的绝对提交时间，无法计算公开后时滞。</p>}
       <div className="grid gap-3 sm:grid-cols-3">{observations.map(([label, value]) => <div key={label} className="rounded-lg border p-3"><p className="text-sm">{label}</p><strong>{trendObservation(value)}</strong></div>)}</div>
       <p className="text-sm">公开前 {analyticsNumber(data.anomalies.beforePublication)} 人 · 窗口外 {analyticsNumber(data.anomalies.outsideWindow)} 人{data.anomalies.reversedWindow && " · 窗口时间无效"}</p>
@@ -51,7 +70,7 @@ export function TrendView({ competitionId, query, canRead }: { competitionId: st
           <tbody>{data.lifecycle.map(row => <tr key={row.tau} className="border-t"><th scope="row">{analyticsRate(row.tau)}</th><td>{row.count}</td>{finalAvailable && <td>{analyticsRate(row.fraction)}</td>}</tr>)}</tbody></>
           : <><thead><tr><th scope="col">日期</th><th scope="col">新增（人）</th><th scope="col">累计（人）</th><th scope="col">当前有效（人）</th></tr></thead>
             <tbody>{data.daily.map(row => <tr key={row.date} className="border-t"><th scope="row" className="py-2">{row.date}</th><td>{canRead && row.drilldownFilter ?
-              <Link className="underline" href={participantDrilldown(filters, row.drilldownFilter, data.snapshotToken)}>{row.added}</Link> : row.added}</td><td>{row.cumulative}</td><td>{analyticsNumber(row.effective)}</td></tr>)}</tbody></>}
+              <Link prefetch={false} className="underline" href={participantDrilldown(filters, row.drilldownFilter, data.snapshotToken)}>{row.added}</Link> : row.added}</td><td>{row.cumulative}</td><td>{analyticsNumber(row.effective)}</td></tr>)}</tbody></>}
       </table></div>
     </ParticipationPanel>
     <ParticipationPanel title="入口公开至首次提交的时滞">

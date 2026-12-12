@@ -66,6 +66,10 @@ test("composition and platform-rate drilldowns keep unknown cells and distinct g
   assert.equal(composition.has("populationGroup"), false);
   assert.equal(population.get("populationGroup"), "true");
   assert.equal(population.get("major"), "数学");
+  assert.equal(rosterQuery(population).get("major"), "数学");
+  assert.equal(participationQuery(population).has("major"), false);
+  assert.equal(participationQuery(population).has("grade"), false);
+  assert.equal(participationQuery(population).has("populationGroup"), false);
   assert.equal(population.get("snapshotToken"), composition.get("snapshotToken"));
 });
 

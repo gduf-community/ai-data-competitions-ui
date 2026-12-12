@@ -5,7 +5,7 @@ export type ParticipationTab = typeof participationTabs[number];
 export const participationBasisLabels: Record<ParticipationBasis, string> = {
   "current-effective": "当前有效（已提交 / 已通过）", "ever-submitted": "累计曾提交", approved: "当前审核通过", record: "指定报名状态",
 };
-const sharedKeys = ["countingBasis", "registrationStatus", "from", "to", "grade", "major", "college", "snapshotToken", "episodeId", "windowVersion"];
+const sharedKeys = ["countingBasis", "registrationStatus", "from", "to", "snapshotToken", "episodeId", "windowVersion"];
 const listKeys = ["q", "category", "year", "competitionStatus", "page", "pageSize", "sort"];
 export function participationQuery(input: URLSearchParams, list = false) {
   const result = new URLSearchParams();
@@ -70,7 +70,7 @@ export function groupLabel(value?: string | null) {
 
 export function rosterQuery(input: URLSearchParams) {
   const query = participationQuery(input);
-  for (const key of ["firstFrom", "firstTo", "populationGroup"]) {
+  for (const key of ["grade", "major", "college", "firstFrom", "firstTo", "populationGroup"]) {
     const value = input.get(key);
     if (value) query.set(key, value);
   }
