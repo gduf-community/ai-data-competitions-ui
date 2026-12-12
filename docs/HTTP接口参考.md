@@ -475,6 +475,12 @@ Auth.js 动态路由需按前文具体子路径使用，不可以把 catch-all �
 
 返回[文档入口](./README.md) · [页面与流程](./页面结构与用户流程.md) · [测试与验收](./测试与验收.md)。
 
+## 个人成果和荣誉检索（#23、#50）
+
+`GET /api/me/award-certificates` 只读当前账号的上传记录及已核验且审核通过的团队成果。`awards[]` 新增 `competitionYear` 和 `competitionHref`，链接只指向可用的站内比赛。缺失或不可用时两者均为 `null`，保留原证书和赛名。成员只读，审核备注仅对上传者返回。
+
+`GET /api/awards?search=1` 与 `GET /api/hall-of-fame?search=1` 采用[搜索协议](./搜索协议.md)。响应含 `items[{item, score, matchedFields}]`、`total` 和 `query`。证书另返回 `filters`，可按 `year`、`competitionId` 和多值 `levels` 或 `excludeLevels` 过滤，包含和排除不能混用。搜索结果不返回证书图片。非法参数返回 400，读取失败单独提示。未传 `search` 的名单和长廊合同不变。
+
 ## 荣誉详情与可选尺寸（#182/#64）
 
 公开首页、C/个人当前页和D可选返回imageSources，每条为maxDimension（320/960/1920处理上限，非实际宽度）与已校验imageUrl。旧imageUrl兼容，A/B仍无图片字段。兼容地址被当前资格过滤为空时，卡片和详情仍使用 DTO 中剩余的合格候选，不从对象 key 推导地址。`/api/awards/[id]`非法UUID/无公开记录404，真实数据库异常为Guard500；Web数据错误与图片占位分别处理。见[配对集成记录](./verification/issue-64.md)。
