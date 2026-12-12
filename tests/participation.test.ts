@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { permittedBrowserRequest } from "../src/lib/web-transport";
-import { rosterQuery, groupLabel, participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
+import { competitionSelection, rosterQuery, groupLabel, participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
 
 const base = "/api/admin/analytics/competitions";
 const competition = base + "/00000000-0000-4000-8000-000000000154";
-const reads = [base, competition + "/participants", competition + "/distribution", competition + "/trend", competition + "/overview"];
+const reads = [base, "/api/admin/analytics/compare", competition + "/participants", competition + "/distribution", competition + "/trend", competition + "/overview"];
 const writes = ["query", "detail", "export"].map(action => competition + "/participants/" + action);
 
 test("participation endpoints require trusted transport, exact paths and declared methods", () => {
@@ -76,4 +76,18 @@ test("roster keeps first-submission drilldown bounds and excludes name, opaque I
   assert.equal(query.get("snapshotToken"), "c");
   assert.equal(query.toString().includes("secret"), false);
   assert.equal(query.has("asOf"), false);
+});
+
+test("cross-competition selection validates all IDs, rejects duplicated or oversized inputs and omits private URL fields", () => {
+  const a = "00000000-0000-4000-8000-000000000154";
+  const b = "00000000-0000-4000-8000-000000000155";
+  const selection = (ids: string[], max = 10) => competitionSelection(new URLSearchParams({ ids: ids.join(","), name: "secret", countingBasis: "approved" }), max);
+  assert.equal(selection([a]).ready, false);
+  assert.equal(selection([a, a]).ready, false);
+  assert.equal(selection([a, "wrong"]).ready, false);
+  assert.equal(selection([a, b], 1).ready, false);
+  const valid = selection([a, b]);
+  assert.equal(valid.ready, true);
+  assert.equal(valid.query.get("countingBasis"), "approved");
+  assert.equal(valid.query.has("name"), false);
 });
