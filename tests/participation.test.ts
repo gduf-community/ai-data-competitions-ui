@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { permittedBrowserRequest } from "../src/lib/web-transport";
-import { competitionSelection, rosterQuery, groupLabel, participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
+import { pairKey, visibleNetworkPairs, competitionSelection, rosterQuery, groupLabel, participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
 
 const base = "/api/admin/analytics/competitions";
 const competition = base + "/00000000-0000-4000-8000-000000000154";
-const reads = [base, "/api/admin/analytics/compare", competition + "/participants", competition + "/distribution", competition + "/trend", competition + "/overview"];
+const reads = [base, "/api/admin/analytics/relations", "/api/admin/analytics/compare", competition + "/participants", competition + "/distribution", competition + "/trend", competition + "/overview"];
 const writes = ["query", "detail", "export"].map(action => competition + "/participants/" + action);
+writes.push("/api/admin/analytics/relations/participants");
 
 test("participation endpoints require trusted transport, exact paths and declared methods", () => {
   const web = new URL("https://example.invalid");
@@ -90,4 +91,17 @@ test("cross-competition selection validates all IDs, rejects duplicated or overs
   assert.equal(valid.ready, true);
   assert.equal(valid.query.get("countingBasis"), "approved");
   assert.equal(valid.query.has("name"), false);
+});
+
+test("symmetric relation lookup preserves empty unions and display thresholds never mutate matrix or diagonal values", () => {
+  const pair = { leftId: "a", rightId: "b", intersection: 2, union: 3, jaccard: 2/3, canReadParticipants: false };
+  const input = [pair, { ...pair, leftId: "b", intersection: 3, jaccard: 1 },
+    { ...pair, leftId: "c", rightId: "d", intersection: 0, union: 0, jaccard: null }];
+  assert.equal(pairKey("a", "b"), pairKey("b", "a"));
+  assert.deepEqual(visibleNetworkPairs(input, 2), [pair]);
+  assert.deepEqual(visibleNetworkPairs(input, 3), []);
+  assert.equal(input[1].jaccard, 1);
+  assert.equal(input[2].jaccard, null);
+  assert.equal(analyticsRate(input[2].jaccard), "不适用");
+  assert.equal(input.length, 3);
 });

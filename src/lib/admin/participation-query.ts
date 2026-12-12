@@ -1,4 +1,4 @@
-import type { ParticipationBasis, TrendObservation } from "./analytics-types";
+import type { ParticipationBasis, ParticipationPair, TrendObservation } from "./analytics-types";
 
 export const participationTabs = ["overview", "trend", "distribution", "participants"] as const;
 export type ParticipationTab = typeof participationTabs[number];
@@ -87,4 +87,11 @@ export function competitionSelection(input: Pick<URLSearchParams, "get">, max: n
   const error = invalidId ? "赛事标识无效。" : ids.length > max ? "最多选择 " + max + " 场比赛。" :
     new Set(ids.map(id => id.toLowerCase())).size !== ids.length ? "已选择重复赛事。" : null;
   return { ids, query, error, ready: !error && ids.length >= 2 };
+}
+
+export function pairKey(left: string, right: string) {
+  return left < right ? left + ":" + right : right + ":" + left;
+}
+export function visibleNetworkPairs(pairs: ParticipationPair[], threshold: number) {
+  return pairs.filter(pair => pair.leftId !== pair.rightId && pair.intersection >= threshold);
 }
