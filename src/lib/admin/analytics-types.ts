@@ -260,3 +260,22 @@ export interface ParticipationComparison extends ParticipationMetadata {
     distribution: Pick<ParticipationDistribution, "byGrade" | "byMajor" | "joint">;
   }>;
 }
+
+export interface ParticipationPair {
+  leftId: string;
+  rightId: string;
+  intersection: number;
+  union: number;
+  jaccard: number | null;
+  canReadParticipants: boolean;
+}
+export interface ParticipationRelations extends ParticipationMetadata {
+  nodes: Array<{ competitionId: string; title: string; count: number }>;
+  pairs: ParticipationPair[];
+}
+export interface RelatedRoster extends ParticipationMetadata {
+  participants: Array<Pick<ParticipationPerson, "name" | "grade" | "major" | "college">>;
+  total: number;
+  page: number;
+  pageSize: number;
+}

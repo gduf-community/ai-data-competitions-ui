@@ -42,7 +42,7 @@ export function ParticipationListView() {
   const params = useSearchParams(); const query = participationQuery(new URLSearchParams(params.toString()), true);
   const read = useParticipationRead<ParticipationList>(`/api/admin/analytics/competitions?${query}`);
   const data = read.data;
-  return <div className="space-y-6 px-4 lg:px-6"><PageHeader eyebrow="竞赛数据分析" title="赛事报名分析" description="以比赛为单位，分别查看报名记录、已识别学生、独立队伍与关联平台用户。" actions={<Link className="underline" href="/admin/analytics/compare">多赛事比较</Link>} />
+  return <div className="space-y-6 px-4 lg:px-6"><PageHeader eyebrow="竞赛数据分析" title="赛事报名分析" description="以比赛为单位，分别查看报名记录、已识别学生、独立队伍与关联平台用户。" actions={<><Link className="underline" href="/admin/analytics/compare">多赛事比较</Link><Link className="underline" href="/admin/analytics/relations">跨赛关联</Link></>} />
     <SharedFilters list /><ParticipationReadState {...read} />
     {data && <><ParticipationProvenance data={data} /><ParticipationPanel title={`授权赛事（${analyticsNumber(data.total)} 场）`}>
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">当前筛选内的赛事统计；未知队伍数不会替换为报名记录数。</caption><thead><tr>{["赛事", "报名窗口", "记录 / 人数", "独立队伍", "关联平台 / 通过人数", "平台学生报名率"].map(value => <th className="p-3" scope="col" key={value}>{value}</th>)}</tr></thead>

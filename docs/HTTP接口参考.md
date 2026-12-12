@@ -494,3 +494,7 @@ GET /api/admin/analytics/competitions/:id/distribution 返回 byGrade、byMajor 
 ### 多赛事比较（Web #179）
 
 GET /api/admin/analytics/compare 用逗号分隔的 ids 和 countingBasis 获取 2–10 场完整授权赛事。每场含独立窗口与资格说明、相同口径的规模、已观察生命周期和三类群体分布。未提供的最终占比不补零。
+
+### 跨赛关联（Web #180）
+
+GET /api/admin/analytics/relations 接收 ids、countingBasis，最多 20 场。nodes/pairs 含对角与空并集语义，Web 利用同一份值展示对称矩阵、表格和不超过 190 条边的网络。仅在二者都获授权时点击读取 POST /api/admin/analytics/relations/participants，传 leftId、rightId、snapshotToken、countingBasis、page、pageSize。
