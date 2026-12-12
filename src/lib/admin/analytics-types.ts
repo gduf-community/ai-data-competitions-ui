@@ -189,9 +189,12 @@ export interface TrendObservation {
   status: "complete" | "incomplete" | "unavailable";
 }
 export interface ParticipationTrend extends ParticipationMetadata {
+  availableWindows: Array<{ episodeId: string; windowVersion: number; startAt: string | null; endAt: string | null }>;
   entryPublishedAt: string | null;
   registrationStartAt: string | null;
   registrationEndAt: string | null;
+  publicationTiming: "unknown" | "early" | "late" | "on-time";
+  historyComplete: boolean;
   publicationSource: string | null;
   windowSource: string | null;
   recalculated: boolean;

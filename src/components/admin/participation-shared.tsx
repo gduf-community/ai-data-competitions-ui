@@ -35,7 +35,9 @@ export function useParticipationRead<T>(path: string | null, jsonBody?: string) 
     }).finally(() => clearTimeout(timer));
     return () => { request.current = null; controller.abort(); clearTimeout(timer); };
   }, [key, path, revision, session, jsonBody]);
+  // Returning to an earlier key must await a fresh authorization check, including reopened details.
   const current = state?.key === key && state.session === session ? state : null;
+  if (state && !current) setState(null);
   return { data: current?.data ?? null, error: session.status === "error" ? "无法确认当前会话，请刷新。" : session.status === "ready" && !identity ? analyticsErrorMessage(session.user ? 403 : 401) : current?.error ?? null,
     status: current?.status, loading: !!path && !current, refresh: () => { request.current?.abort(); setState(null); setRevision(value => value + 1); } };
 }

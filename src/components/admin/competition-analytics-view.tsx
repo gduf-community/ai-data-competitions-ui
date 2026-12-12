@@ -16,8 +16,11 @@ import { Input } from "@/components/ui/input";
 
 function SharedFilters({ list = false }: { list?: boolean }) {
   const params = useSearchParams(), router = useRouter(), pathname = usePathname();
+  const trend = !list && params.get("tab") === "trend";
   return <form key={params.toString()} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={event => {
-    event.preventDefault(); const next = participationQuery(new URLSearchParams(params.toString()), list);
+    event.preventDefault();
+    const input = new URLSearchParams(params.toString());
+    const next = !list && params.get("tab") === "participants" ? rosterQuery(input) : participationQuery(input, list);
     const fields = new FormData(event.currentTarget);
     for (const [key, value] of fields) { const text = String(value).trim(); if (text) next.set(key, ["from", "to"].includes(key) ? new Date(`${text}+08:00`).toISOString() : text); else next.delete(key); }
     if (next.has("registrationStatus") && next.get("registrationStatus") !== params.get("registrationStatus")) next.set("countingBasis", "record");
@@ -30,11 +33,12 @@ function SharedFilters({ list = false }: { list?: boolean }) {
       <label className="space-y-1 text-sm">类别<Input name="category" defaultValue={params.get("category") ?? ""} maxLength={120} /></label>
       <label className="space-y-1 text-sm">年份<Input name="year" type="number" min={1900} max={2200} defaultValue={params.get("year") ?? ""} /></label>
       <label className="space-y-1 text-sm">比赛状态<select className="h-9 w-full rounded-md border bg-background px-3" name="competitionStatus" defaultValue={params.get("competitionStatus") ?? ""}><option value="">全部</option>{competitionStatusValues.map(value => <option key={value} value={value}>{competitionStatusLabelMap[value]}</option>)}</select></label></>}
-    <label className="space-y-1 text-sm">人数口径<select className="h-9 w-full rounded-md border bg-background px-3" name="countingBasis" defaultValue={params.get("countingBasis") ?? "current-effective"}>{Object.entries(participationBasisLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-    <label className="space-y-1 text-sm">报名状态<select className="h-9 w-full rounded-md border bg-background px-3" name="registrationStatus" defaultValue={params.get("registrationStatus") ?? ""}><option value="">按人数口径</option>{Object.entries(registrationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    <label className="space-y-1 text-sm">人数口径<select className="h-9 w-full rounded-md border bg-background px-3" name="countingBasis" disabled={trend} defaultValue={trend ? "ever-submitted" : params.get("countingBasis") ?? "current-effective"}>{Object.entries(participationBasisLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    <label className="space-y-1 text-sm">报名状态<select className="h-9 w-full rounded-md border bg-background px-3" name="registrationStatus" disabled={trend} defaultValue={trend ? "" : params.get("registrationStatus") ?? ""}><option value="">按人数口径</option>{Object.entries(registrationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     <label className="space-y-1 text-sm">提交时间起（含）<Input name="from" type="datetime-local" defaultValue={analyticsDateInput(params.get("from"))} /></label>
     <label className="space-y-1 text-sm">提交时间止<Input name="to" type="datetime-local" defaultValue={analyticsDateInput(params.get("to"))} /></label>
     {list && <label className="space-y-1 text-sm">排序<select className="h-9 w-full rounded-md border bg-background px-3" name="sort" defaultValue={params.get("sort") ?? "deadline"}><option value="deadline">报名截止</option><option value="participants">已识别人数</option><option value="title">赛事名称</option></select></label>}
+    {trend && <p className="text-sm text-muted-foreground">趋势固定使用累计曾提交口径，切换标签后恢复原筛选。</p>}
     <Button type="submit" className="self-end">应用筛选</Button>
   </form>;
 }
@@ -70,9 +74,7 @@ export function ParticipationDetailView({ competitionId }: { competitionId: stri
   const params = useSearchParams(); const query = participationQuery(new URLSearchParams(params.toString()));
   const tab = participationTab(params.get("tab"));
   const overviewQuery = new URLSearchParams(query);
-  if (tab === "participants") {
-    for (const key of ["snapshotToken", "grade", "major", "college"]) overviewQuery.delete(key);
-  }
+  if (tab === "participants") overviewQuery.delete("snapshotToken");
   const read = useParticipationRead<ParticipationOverview>(`/api/admin/analytics/competitions/${encodeURIComponent(competitionId)}/overview?${overviewQuery}`);
   const data = read.data; const titles = { overview: "概况", trend: "趋势", distribution: "群体分布", participants: "参赛人员" };
   return <div className="space-y-6 px-4 lg:px-6"><PageHeader eyebrow="竞赛数据分析" title={data?.competition.title ?? "单赛分析"} description="所有标签共享比赛、状态、时间范围与统计口径。" actions={<Link className="underline" href="/admin/analytics">返回赛事列表</Link>} />

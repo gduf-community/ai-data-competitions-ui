@@ -19,9 +19,14 @@ export function ParticipantView({ competitionId, query, canExport }: {
   const [initialToken, setInitialToken] = useState<string>();
   const [selected, select] = useState<string | null>(null);
   const [pages, setPages] = useState<{ cursor: string }[]>([]);
+  const [previousQuery, setPreviousQuery] = useState(query.toString());
   const [exportState, setExportState] = useState<{ busy?: boolean; error?: string; status?: number }>({});
   const download = useRef<AbortController | null>(null);
-  useEffect(() => () => { download.current?.abort(); }, []);
+  if (previousQuery !== query.toString()) {
+    setPreviousQuery(query.toString());
+    setPages([]); setInitialToken(undefined); select(null); setExportState({});
+  }
+  useEffect(() => () => { download.current?.abort(); download.current = null; }, [previousQuery]);
   const prefix = `/api/admin/analytics/competitions/${competitionId}/participants`;
   const current = pages[pages.length - 1];
   const filters = { ...Object.fromEntries(query), ...(name && { name }), ...(initialToken && { snapshotToken: initialToken }) };
@@ -43,6 +48,7 @@ export function ParticipantView({ competitionId, query, canExport }: {
         method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...filters, snapshotToken }), signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       if (!response.ok) {
         setExportState({ status: response.status, error: analyticsErrorMessage(response.status) });
         return;
@@ -61,14 +67,14 @@ export function ParticipantView({ competitionId, query, canExport }: {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setExportState({});
     } catch {
-      setExportState({ error: "下载失败或超时，请稍后重试。" });
+      if (download.current === controller) setExportState({ error: "下载失败或超时，请稍后重试。" });
     } finally {
       clearTimeout(timer);
-      download.current = null;
+      if (download.current === controller) download.current = null;
     }
   }
   return <ParticipationPanel title="参赛人员">
-    <form autoComplete="off" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" onSubmit={event => {
+    <form key={previousQuery} autoComplete="off" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" onSubmit={event => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
       const next = new URLSearchParams(query);
@@ -123,7 +129,7 @@ export function ParticipantView({ competitionId, query, canExport }: {
         <Button variant="outline" onClick={() => select(null)}>关闭详情</Button>
         <ParticipationReadState {...detail} />
         {detail.data && <><h3 className="font-medium">{detail.data.participant.name ?? "姓名未知"} · 获授权的报名关联</h3>
-          <ul className="divide-y">{detail.data.relations.map(relation => <li className="py-3" key={relation.competitionId + relation.registrationNo + relation.role}>
+          <ul className="divide-y">{detail.data.relations.map(relation => <li className="py-3" key={JSON.stringify([relation.competitionId, relation.registrationNo, relation.role, relation.teamName])}>
             {relation.title} · {relation.registrationNo} · {roles[relation.role] ?? relation.role} · {relation.teamName ?? "队名未知"} · {registrationLabels[relation.status] ?? relation.status} · {analyticsDate(relation.submittedAt)}
           </li>)}</ul></>}
       </section>}

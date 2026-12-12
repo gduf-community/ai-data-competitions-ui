@@ -14,7 +14,8 @@ import { ParticipationPanel, ParticipationProvenance, ParticipationReadState, us
 function CommonParticipants({ data, pair }: { data: ParticipationRelations; pair: ParticipationPair }) {
   const [page, setPage] = useState(1);
   const read = useParticipationRead<RelatedRoster>(pair.canReadParticipants ? "/api/admin/analytics/relations/participants" : null, JSON.stringify({
-    leftId: pair.leftId, rightId: pair.rightId, page, pageSize: 20, snapshotToken: data.snapshotToken, countingBasis: data.countingBasis,
+    ids: data.nodes.map(node => node.competitionId), leftId: pair.leftId, rightId: pair.rightId,
+    page, pageSize: 20, snapshotToken: data.snapshotToken, countingBasis: data.countingBasis,
   }));
   if (!read.data) return <ParticipationReadState {...read} />;
   const { participants, total, pageSize } = read.data;
