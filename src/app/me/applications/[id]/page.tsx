@@ -194,7 +194,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             {application.teamName ? (
               <div>
                 <p className="text-xs text-muted-foreground">团队名称</p>
-                <p className="font-medium">{application.teamName}</p>
+                <p className="break-words font-medium">{application.teamName}</p>
               </div>
             ) : null}
             {application.teamMembers.length > 0 ? (

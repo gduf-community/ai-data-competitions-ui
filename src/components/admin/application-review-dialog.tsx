@@ -166,7 +166,7 @@ export function ApplicationReviewDialog({
               {detail.teamName && (
                 <div className="rounded-2xl border border-dashed border-border/70 bg-muted/40 p-4">
                   <p className="text-muted-foreground">团队名称</p>
-                  <p className="font-medium">{detail.teamName}</p>
+                  <p className="break-words font-medium">{detail.teamName}</p>
                 </div>
               )}
 

@@ -42,7 +42,7 @@ export function VerifiedTeamApplicationForm({ competitionId, team, members, advi
   return <section className="space-y-5 rounded-xl border bg-card p-5">
     <h2 className="text-xl font-semibold">{registrationId ? "修改已确认队伍的报名" : "确认队伍名单并报名"}</h2>
     <div className="space-y-2 rounded-lg bg-muted p-4 text-sm">
-      <p className="font-semibold">{team.name}{team.selectedSubTrack ? " · " + team.selectedSubTrack : ""}</p>
+      <p className="break-words font-semibold">{team.name}{team.selectedSubTrack ? " · " + team.selectedSubTrack : ""}</p>
       <p>成员来自本人入队确认，提交时由服务器保存资料快照；这里不能代填或修改身份信息。</p>
       <p>名单版本 {team.version}。{registrationId ? "补交保留原成员快照和历史修订。" : "正式提交后冻结队伍名单。"}</p>
       <ul className="space-y-1">{members.map((member, index) => <li key={index}>{member.name} · {member.role === "captain" ? "队长" : "正式成员"}</li>)}</ul>

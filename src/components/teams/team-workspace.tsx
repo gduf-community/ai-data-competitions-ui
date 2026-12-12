@@ -78,7 +78,7 @@ function ApplicationCard({ application, mode, enabled, refresh }: {
   const path = mode === "admin" ? "/api/admin/team-applications/" + encodeURIComponent(application.id) + "/review"
     : "/api/team-applications/" + encodeURIComponent(application.id) + "/leader-review";
   return <article className="min-w-0 space-y-3 rounded-xl border bg-card p-5">
-    <div className="flex flex-wrap justify-between gap-2"><h3 className="break-words font-semibold">{application.applicantName} · {application.teamName}</h3>
+    <div className="flex flex-wrap justify-between gap-2"><h3 className="min-w-0 break-words font-semibold">{application.applicantName} · {application.teamName}</h3>
       <span className="text-sm">{teamApplicationStatusLabels[application.status]}</span></div>
     <p className="break-words text-sm text-muted-foreground">{application.competitionTitle} · {formatTeamTime(application.createdAt)}</p>
     <p className="whitespace-pre-wrap break-words text-sm">{application.message || "未填写申请说明"}</p>

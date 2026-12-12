@@ -21,13 +21,22 @@ if (!fixture) throw new Error("The disposable fixture did not become ready.");
 const origin = new URL(fixture.origin);
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname), "Only loopback test origins are accepted.");
 assert.match(fixture.competitionId, /^[0-9a-f-]{36}$/i);
+assert.match(fixture.individualCompetitionId, /^[0-9a-f-]{36}$/i);
+assert.match(fixture.captainStudentNo, /^[A-Za-z0-9]{9}$/);
 for (const role of ["captain", "member", "reviewer"]) assert.ok(typeof fixture[role] === "string" && fixture[role].endsWith("@example.invalid"), "Only explicit synthetic accounts are accepted.");
 assert.ok(typeof fixture.password === "string" && fixture.password.length >= 8);
 let browser, step = "launch";
 const contexts = [], errors = [], checks = [];
 const check = async (name, run) => { step = name; await run(); checks.push(name); console.log("[PASS] " + name); };
 const responseFor = (page, path, method) => page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === method);
-const noOverflow = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "The 360px page must not overflow horizontally.");
+const noOverflow = async page => {
+  const geometry = await page.evaluate(() => ({
+    viewport: innerWidth, document: document.documentElement.scrollWidth,
+    overflowing: [...document.querySelectorAll("body *")].filter(node => node.getBoundingClientRect().right > innerWidth + 1)
+      .slice(0, 8).map(node => ({ tag: node.tagName, className: String(node.className), right: Math.round(node.getBoundingClientRect().right) })),
+  }));
+  assert.ok(geometry.document <= geometry.viewport + 1, "The 360px page must not overflow horizontally: " + JSON.stringify(geometry));
+};
 const get = async (context, path) => {
   const response = await context.request.get(new URL(path, origin).href);
   assert.equal(response.status(), 200, "A fixture read must succeed.");
@@ -58,15 +67,18 @@ try {
     });
   }
   const captain = pages.captain, member = pages.member, reviewer = pages.reviewer;
-  let teamId, teamName = "浏览器合成队伍";
-  await check("captain creates a team at 360px", async () => {
+  let teamId;
+  const teamName = "浏览器合成长名称-" + "TeamName".repeat(8);
+  const applicationMessage = "保留的合成申请说明".repeat(60) + "LongApplicationToken".repeat(30);
+  const rejectionReason = "请补充合成技能说明".repeat(40) + "ReviewReason".repeat(20);
+  await check("captain creates a long-name team by keyboard Enter at 360px", async () => {
     await captain.page.getByLabel("比赛", { exact: true }).selectOption(fixture.competitionId);
     await captain.page.getByLabel("队伍名称", { exact: true }).fill(teamName);
     await captain.page.getByLabel("人数上限（含队长）", { exact: true }).fill("3");
     await captain.page.getByLabel("队伍简介", { exact: true }).fill("浏览器合成简介");
     await captain.page.getByLabel("招募要求", { exact: true }).fill("一起完成合成任务");
     const pending = responseFor(captain.page, "/api/teams", "POST");
-    await captain.page.getByRole("button", { name: "创建队伍", exact: true }).click();
+    await captain.page.getByLabel("队伍名称", { exact: true }).press("Enter");
     const response = await pending; assert.equal(response.status(), 200);
     teamId = (await response.json()).teamId;
     await captain.page.waitForURL(url => url.pathname === "/teams/" + teamId);
@@ -97,7 +109,7 @@ try {
     await noOverflow(page);
   });
   await member.page.goto(new URL(teamPath, origin).href);
-  await member.page.getByLabel("申请加入", { exact: true }).fill("保留的合成申请说明");
+  await member.page.getByLabel("申请加入", { exact: true }).fill(applicationMessage);
   await check("a stale team version refreshes while preserving the join draft", async () => {
     await captain.page.getByRole("button", { name: "修改招募信息", exact: true }).click();
     await captain.page.getByLabel("队伍简介", { exact: true }).fill("更新后的合成简介");
@@ -108,7 +120,7 @@ try {
     await member.page.getByRole("button", { name: "提交入队申请", exact: true }).click();
     assert.equal((await pending).status(), 409);
     await member.page.getByText("更新后的合成简介", { exact: true }).waitFor();
-    assert.equal(await member.page.getByLabel("申请加入", { exact: true }).inputValue(), "保留的合成申请说明");
+    assert.equal(await member.page.getByLabel("申请加入", { exact: true }).inputValue(), applicationMessage);
   });
   await check("applicant submits cancels and opens a fresh attempt", async () => {
     let pending = responseFor(member.page, "/api/teams/" + teamId + "/applications", "POST");
@@ -124,9 +136,29 @@ try {
     assert.equal((await pending).status(), 200);
     await noOverflow(member.page);
   });
+  await check("leader rejection reaches the applicant with its long reason and permits a new attempt", async () => {
+    await captain.page.reload();
+    const card = captain.page.getByRole("article").filter({ has: captain.page.getByRole("button", { name: "驳回申请", exact: true }) }).first();
+    await card.getByLabel("审核说明（驳回必填）", { exact: true }).fill(rejectionReason);
+    const pending = captain.page.waitForResponse(response => /\/api\/team-applications\/[^/]+\/leader-review$/.test(new URL(response.url()).pathname) && response.request().method() === "POST");
+    await card.getByRole("button", { name: "驳回申请", exact: true }).click();
+    assert.equal((await pending).status(), 200);
+    await member.page.reload();
+    await member.page.getByText(rejectionReason, { exact: true }).waitFor();
+    await noOverflow(member.page);
+    const rejected = await get(member.context, "/api/teams/" + teamId);
+    assert.equal(rejected.applications.filter(item => item.status === "rejected_by_leader").length, 1);
+    await member.page.getByLabel("申请加入", { exact: true }).fill(applicationMessage);
+    const fresh = responseFor(member.page, "/api/teams/" + teamId + "/applications", "POST");
+    await member.page.getByRole("button", { name: "提交入队申请", exact: true }).click();
+    assert.equal((await fresh).status(), 200);
+    await noOverflow(member.page);
+  });
   await check("leader approval does not create a formal member", async () => {
     await captain.page.reload();
     const pending = captain.page.waitForResponse(response => /\/api\/team-applications\/[^/]+\/leader-review$/.test(new URL(response.url()).pathname) && response.request().method() === "POST");
+    await captain.page.getByRole("button", { name: "通过初审", exact: true }).waitFor();
+    await noOverflow(captain.page);
     await captain.page.getByRole("button", { name: "通过初审", exact: true }).click();
     assert.equal((await pending).status(), 200);
     const data = await get(captain.context, "/api/teams/" + teamId);
@@ -163,6 +195,7 @@ try {
     await captain.page.reload();
     await captain.page.getByRole("link", { name: "确认名单并正式报名", exact: true }).click();
     await captain.page.getByRole("heading", { name: "确认队伍名单并报名", exact: true }).waitFor();
+    await noOverflow(captain.page);
     assert.equal(await captain.page.getByLabel("姓名", { exact: true }).count(), 0);
     await captain.page.getByLabel("报名说明", { exact: true }).fill("浏览器正式报名");
     const pending = responseFor(captain.page, "/api/applications", "POST");
@@ -209,11 +242,39 @@ try {
     assert.deepEqual(data.application.teamMembers.map(item => item.name), submittedRoster);
     await noOverflow(captain.page);
   });
+  await check("individual registration still submits through the original mobile form", async () => {
+    await captain.page.goto(new URL("/competitions/" + fixture.individualCompetitionId + "/apply", origin).href);
+    await captain.page.getByText("收集校内报名信息", { exact: true }).waitFor();
+    await captain.page.waitForLoadState("networkidle");
+    const fields = { applicantName: "合成个人报名者", studentId: fixture.captainStudentNo, college: "合成学院", major: "数学", grade: "2026", phone: "13800009999", email: fixture.captain };
+    for (const [name, value] of Object.entries(fields)) {
+      const input = captain.page.locator('input[name="' + name + '"]');
+      if (!(await input.inputValue()).trim()) await input.fill(value);
+    }
+    await captain.page.getByLabel("备注（选填）", { exact: true }).fill("个人报名移动端兼容回归");
+    await noOverflow(captain.page);
+    const pending = responseFor(captain.page, "/api/applications", "POST");
+    await captain.page.getByRole("button", { name: "提交报名", exact: true }).click();
+    const response = await pending; assert.equal(response.status(), 201);
+    const body = response.request().postDataJSON();
+    assert.equal(body.mode, "individual"); assert.equal("teamId" in body, false);
+    assert.equal(body.studentId, fixture.captainStudentNo);
+    const registration = (await response.json()).application.id;
+    await captain.page.goto(new URL("/me/applications/" + registration, origin).href);
+    const data = await get(captain.context, "/api/me/applications/" + registration);
+    await captain.page.getByRole("main").getByText(data.application.applicantName, { exact: true }).first().waitFor();
+    assert.equal(data.application.mode, "individual");
+    assert.equal(data.application.teamId ?? null, null);
+    assert.equal(data.application.membershipSource, "legacy_manual");
+    assert.equal(data.application.revisionNo, 1);
+    assert.equal((await get(captain.context, "/api/teams/" + teamId)).team.status, "frozen");
+    await noOverflow(captain.page);
+  });
   assert.deepEqual(errors, [], "No uncaught browser or hydration errors are allowed.");
   console.log(JSON.stringify({ result: "PASS", viewport: { width: 360, height: 900 }, checks: checks.length, realWebApi: true, syntheticData: true }));
 } catch (error) {
   let message = error instanceof Error ? error.message : String(error);
-  for (const value of [fixture.password, fixture.captain, fixture.member, fixture.reviewer]) message = message.replaceAll(value, "[synthetic credential]");
+  for (const value of [fixture.password, fixture.captain, fixture.member, fixture.reviewer, fixture.captainStudentNo]) message = message.replaceAll(value, "[synthetic credential]");
   console.error("[FAIL] " + step + ": " + message);
   process.exitCode = 1;
 } finally {
