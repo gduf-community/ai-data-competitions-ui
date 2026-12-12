@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
 
-export function useParticipationRead<T>(path: string | null) {
+export function useParticipationRead<T>(path: string | null, jsonBody?: string) {
   const session = usePortalSession();
   const identity = session.status === "ready" && session.user?.capabilities.canReadAnalytics
     ? JSON.stringify([session.user.id, session.user.roles, session.user.scopedCompetitionIds, session.user.capabilities]) : null;
-  const key = identity && path ? `${identity}:${path}` : null;
+  const key = identity && path ? `${identity}:${path}:${jsonBody ?? ""}` : null;
   const [state, setState] = useState<{ session: typeof session; key: string; data?: T; status?: number; error?: string } | null>(null);
   const [revision, setRevision] = useState(0);
   const request = useRef<AbortController | null>(null);
@@ -21,7 +21,9 @@ export function useParticipationRead<T>(path: string | null) {
     if (!key || !path) return;
     const controller = new AbortController(); request.current = controller;
     const timer = setTimeout(() => controller.abort(), 30_000);
-    void requestJSON<T>(path, { cache: "no-store", signal: controller.signal }).then(data => {
+    void requestJSON<T>(path, { cache: "no-store", signal: controller.signal,
+      ...(jsonBody ? { method: "POST", body: jsonBody, headers: { "Content-Type": "application/json" } } : {}),
+    }).then(data => {
       if (!controller.signal.aborted) setState({ session, key, data });
     }).catch((error: unknown) => {
       if (request.current !== controller) return;
@@ -32,7 +34,7 @@ export function useParticipationRead<T>(path: string | null) {
       setState({ session, key, status, error: analyticsErrorMessage(status) });
     }).finally(() => clearTimeout(timer));
     return () => { request.current = null; controller.abort(); clearTimeout(timer); };
-  }, [key, path, revision, session]);
+  }, [key, path, revision, session, jsonBody]);
   const current = state?.key === key && state.session === session ? state : null;
   return { data: current?.data ?? null, error: session.status === "error" ? "无法确认当前会话，请刷新。" : session.status === "ready" && !identity ? analyticsErrorMessage(session.user ? 403 : 401) : current?.error ?? null,
     status: current?.status, loading: !!path && !current, refresh: () => { request.current?.abort(); setState(null); setRevision(value => value + 1); } };

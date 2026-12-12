@@ -3,11 +3,12 @@
 import { type ReactNode } from "react";
 import { ParticipationPanel, ParticipationProvenance, ParticipationReadState, coverageLabels, useParticipationRead } from "./participation-shared";
 import { DistributionView } from "./participation-distribution";
+import { ParticipantView } from "./participation-roster";
 import { TrendView } from "./participation-trend";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ParticipationList, ParticipationOverview } from "@/lib/admin/analytics-types";
-import { analyticsDateInput, analyticsDuration, registrationLabels, analyticsDate, analyticsNumber, analyticsRate, participationBasisLabels, participationQuery, participationTab, participationTabs } from "@/lib/admin/participation-query";
+import { rosterQuery, analyticsDateInput, analyticsDuration, registrationLabels, analyticsDate, analyticsNumber, analyticsRate, participationBasisLabels, participationQuery, participationTab, participationTabs } from "@/lib/admin/participation-query";
 import { competitionStatusLabelMap, competitionStatusValues } from "@/lib/competition-status";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -68,10 +69,16 @@ export function ParticipationOverviewPanel({ data }: { data: ParticipationOvervi
 export function ParticipationDetailView({ competitionId }: { competitionId: string }) {
   const params = useSearchParams(); const query = participationQuery(new URLSearchParams(params.toString()));
   const tab = participationTab(params.get("tab"));
-  const read = useParticipationRead<ParticipationOverview>(`/api/admin/analytics/competitions/${encodeURIComponent(competitionId)}/overview?${query}`);
+  const overviewQuery = new URLSearchParams(query);
+  if (tab === "participants") {
+    for (const key of ["snapshotToken", "grade", "major", "college"]) overviewQuery.delete(key);
+  }
+  const read = useParticipationRead<ParticipationOverview>(`/api/admin/analytics/competitions/${encodeURIComponent(competitionId)}/overview?${overviewQuery}`);
   const data = read.data; const titles = { overview: "概况", trend: "趋势", distribution: "群体分布", participants: "参赛人员" };
   return <div className="space-y-6 px-4 lg:px-6"><PageHeader eyebrow="竞赛数据分析" title={data?.competition.title ?? "单赛分析"} description="所有标签共享比赛、状态、时间范围与统计口径。" actions={<Link className="underline" href="/admin/analytics">返回赛事列表</Link>} />
-    <SharedFilters /><nav className="flex flex-wrap gap-3" aria-label="单赛分析标签">{participationTabs.map(value => { const next = new URLSearchParams(query); next.set("tab", value); return <Link key={value} aria-current={tab === value ? "page" : undefined} className={`rounded-md border px-4 py-2 ${tab === value ? "bg-primary text-primary-foreground" : ""}`} href={`?${next}`}>{titles[value]}</Link>; })}</nav>
-    <ParticipationReadState {...read} />{data && <>{tab === "distribution" ? <DistributionView competitionId={competitionId} query={query} canRead={data.capabilities.canReadParticipants} /> : tab === "trend" ? <TrendView competitionId={competitionId} query={query} canRead={data.capabilities.canReadParticipants} /> : tab === "overview" ? <><ParticipationProvenance data={data} /><ParticipationOverviewPanel data={data} /></> : <ParticipationPanel title={titles[tab]}><p>该标签由对应专项交付，尚未提供可用数据。</p></ParticipationPanel>}</>}
+    <SharedFilters /><nav className="flex flex-wrap gap-3" aria-label="单赛分析标签">{participationTabs.map(value => { const next = new URLSearchParams(query); next.delete("snapshotToken"); next.set("tab", value); return <Link key={value} aria-current={tab === value ? "page" : undefined} className={`rounded-md border px-4 py-2 ${tab === value ? "bg-primary text-primary-foreground" : ""}`} href={`?${next}`}>{titles[value]}</Link>; })}</nav>
+    <ParticipationReadState {...read} />{data && <>{tab === "distribution" ? <DistributionView competitionId={competitionId} query={query} canRead={data.capabilities.canReadParticipants} /> : tab === "trend" ? <TrendView competitionId={competitionId} query={query} canRead={data.capabilities.canReadParticipants} /> : tab === "overview" ? <><ParticipationProvenance data={data} /><ParticipationOverviewPanel data={data} /></> : data.capabilities.canReadParticipants
+      ? <ParticipantView key={competitionId} competitionId={competitionId} query={rosterQuery(new URLSearchParams(params.toString()))} canExport={data.capabilities.canExportParticipants} />
+      : <ParticipationPanel title="参赛人员"><p role="status">当前仅有聚合统计权限，无法查看或导出人员。</p></ParticipationPanel>}</>}
   </div>;
 }

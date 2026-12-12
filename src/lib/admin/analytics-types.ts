@@ -223,3 +223,30 @@ export interface ParticipationDistribution extends ParticipationMetadata {
   byMajor: ParticipationGroup[];
   joint: ParticipationGroup[];
 }
+
+export interface ParticipationPerson {
+  participantId: string;
+  name: string | null;
+  grade: string | null;
+  major: string | null;
+  college: string | null;
+  firstSubmittedAt: string | null;
+  roles: string[];
+  statuses: string[];
+  teamNames: string[];
+  platformLinked: boolean;
+  relationCount: number;
+}
+export interface ParticipationRoster extends ParticipationMetadata {
+  participants: ParticipationPerson[];
+  total: number;
+  nextCursor: string | null;
+  unresolvedMemberRecordCount: number;
+}
+export interface ParticipationDetail {
+  participant: ParticipationPerson;
+  relations: Array<{
+    registrationNo: string; competitionId: string; title: string;
+    role: string; status: string; teamName: string | null; submittedAt: string | null;
+  }>;
+}

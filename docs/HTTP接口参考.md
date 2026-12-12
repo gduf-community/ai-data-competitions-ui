@@ -486,3 +486,7 @@ GET /api/admin/analytics/competitions/:id/trend 只读取首次提交历史。da
 ### 群体分布（Web #177）
 
 GET /api/admin/analytics/competitions/:id/distribution 返回 byGrade、byMajor 和 joint。构成读取 count 和 share，平台率读取 rateNumerator、populationCount 和 platformParticipationRate。当前平台总体使用 current-profile，分母为零显示不适用。只在独立读取能力有效时传递 drilldownFilter 和 snapshotToken，平台率下钻附 populationGroup=true。
+
+### 参赛人员（Web #178）
+
+以 /api/admin/analytics/competitions/:id/participants 为前缀。GET 供不含姓名的列表；页面用 POST /query 传相同平铺筛选、精确姓名和 cursor，默认每页 20 人。POST /detail 带 participantId、snapshotToken 与原筛选，POST /export 携带筛选和快照，仅下载 API 审计通过的 XLSX。姓名、参与者标识和游标不进入页面 URL。403 清除人员，409 从概况重新下钻，413 缩小范围，429、503 不自动重试。
