@@ -229,8 +229,8 @@ export default function AdminHomePage() {
               </Link>
             </Button>
             <Button asChild variant="outline" className="justify-between">
-              <Link href="/admin/analytics/risk">
-                查看风险预警
+              <Link href="/admin/analytics">
+                查看赛事报名分析
                 <ArrowRight className="size-4" />
               </Link>
             </Button>
