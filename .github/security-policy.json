@@ -778,7 +778,7 @@
           "name": "team BFF permits only declared trusted methods and forwards idempotency without browser authority"
         }
       ],
-      "sha256": "3d60c50967de931ad971c84f5272cd7642cfcdb2b57a12c072de121846deef39",
+      "sha256": "8aa6e72eb02e710182f1664c30d0aa125acd279028bace31a34873468f006adc",
       "scope": "Team flow 2026-12-12. Local 360px regression using a disposable fixture and browser contexts, without production endpoints."
     }
   ],

@@ -144,7 +144,7 @@ try {
     await card.getByRole("button", { name: "驳回申请", exact: true }).click();
     assert.equal((await pending).status(), 200);
     await member.page.reload();
-    await member.page.getByText(rejectionReason, { exact: true }).waitFor();
+    await member.page.getByRole("listitem").getByText(rejectionReason, { exact: true }).waitFor();
     await noOverflow(member.page);
     const rejected = await get(member.context, "/api/teams/" + teamId);
     assert.equal(rejected.applications.filter(item => item.status === "rejected_by_leader").length, 1);
