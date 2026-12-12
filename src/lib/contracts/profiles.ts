@@ -75,6 +75,8 @@ export const awardMembersResponseSchema = z.object({
 });
 
 export const myAwardRowSchema = z.object({
+  competitionHref: z.string().regex(/^\/competitions\/[0-9a-f-]{36}$/).nullable(),
+  competitionYear: z.number().int().nullable(),
   id: z.string().uuid(),
   userId: z.string().uuid(),
   competitionId: z.string().min(1), // 历史比赛编号非 UUID（后端 varchar(64)），仅要求非空。

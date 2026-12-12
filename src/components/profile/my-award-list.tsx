@@ -2,8 +2,9 @@
 
 import { AWARD_LEVEL_MAX_LENGTH, AWARD_LEVEL_TEXT_MAX_LENGTH } from "@/lib/contracts/profiles";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CircleAlert, ImageIcon, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "@/lib/i18n/toast";
 
@@ -64,12 +65,22 @@ const statusConfig: Record<
   rejected: { label: "已驳回", variant: "destructive" },
 };
 
+function statusDisplay(status: string) {
+  return Object.prototype.hasOwnProperty.call(statusConfig, status)
+    ? statusConfig[status]
+    : { label: "状态待确认", variant: "secondary" as const };
+}
+
 interface MyAwardListProps {
   awards: MyAwardRow[];
 }
 
 export function MyAwardList({ awards }: MyAwardListProps) {
   const router = useRouter();
+  const statuses = useSearchParams().getAll("status");
+  const status = statuses.length === 1 && Object.prototype.hasOwnProperty.call(statusConfig, statuses[0]) ? statuses[0] : "all";
+  const [detailAward, setDetailAward] = useState<MyAwardRow | null>(null);
+  const visibleAwards = awards.filter(award => status === "all" || award.status === status);
   const [showUpload, setShowUpload] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -361,20 +372,34 @@ export function MyAwardList({ awards }: MyAwardListProps) {
         </Button>
       </div>
 
-      {awards.length === 0 ? (
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="my-award-status" className="text-sm">审核状态</label>
+        <select id="my-award-status" value={status} onChange={event => {
+          const value = event.target.value;
+          const url = new URL(window.location.href);
+          if (value === "all") url.searchParams.delete("status");
+          else url.searchParams.set("status", value);
+          window.history.replaceState(null, "", url);
+        }} className="min-h-11 rounded-md border bg-background px-3 text-sm">
+          <option value="all">全部状态</option>
+          <option value="pending">待审核</option><option value="approved">已通过</option><option value="rejected">已驳回</option>
+        </select>
+        <p role="status" className="text-sm text-muted-foreground">显示 {visibleAwards.length} / {awards.length} 份</p>
+      </div>
+      {visibleAwards.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
             <ImageIcon className="size-10 text-muted-foreground/40" />
-            <p className="text-sm font-medium">暂无奖状</p>
+            <p className="text-sm font-medium">{awards.length ? "没有符合该状态的奖状" : "暂无奖状"}</p>
             <p className="text-xs text-muted-foreground">
-              比赛报名成功后，可在这里补充获奖证书。
+              {awards.length ? "请选择其他审核状态，或切换到全部状态。" : "比赛报名成功后，可在这里补充获奖证书。"}
             </p>
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {awards.map((award) => {
-            const config = statusConfig[award.status] ?? statusConfig.pending;
+          {visibleAwards.map((award) => {
+            const config = statusDisplay(award.status);
             const isDeleting = deletingId === award.id;
             return (
               <Card key={award.id} className="overflow-hidden">
@@ -385,10 +410,9 @@ export function MyAwardList({ awards }: MyAwardListProps) {
                   imgClassName="object-cover"
                 />
                 <CardContent className="mt-auto space-y-2 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium">
-                      {award.competitionTitle}
-                    </span>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    {award.competitionHref ? <Link href={award.competitionHref} className="min-w-0 break-words text-sm font-medium underline underline-offset-4">{award.competitionTitle}</Link>
+                      : <span className="min-w-0 break-words text-sm font-medium">{award.competitionTitle}</span>}
                     <Badge variant={config.variant}>{config.label}</Badge>
                   </div>
                   {displayAwardLevel(award) || award.awardYear != null ? (
@@ -400,11 +424,13 @@ export function MyAwardList({ awards }: MyAwardListProps) {
                       ) : null}
                       {award.awardYear != null ? (
                         <p className="text-xs text-muted-foreground">
-                          年份：{award.awardYear}
+                          获奖年份：{award.awardYear}
                         </p>
                       ) : null}
                     </div>
                   ) : null}
+                  {award.competitionYear !== null ? <p className="text-xs text-muted-foreground">比赛年份：{award.competitionYear}</p> : null}
+                  {!award.competitionHref ? <p className="text-xs text-muted-foreground">比赛资料暂不可用，历史奖状仍保留。</p> : null}
                   {award.reviewComment ? (
                     <p className="text-xs text-slate-500">
                       审核备注：{award.reviewComment}
@@ -420,9 +446,10 @@ export function MyAwardList({ awards }: MyAwardListProps) {
                     </p>
                   ) : null}
                   <p className="text-xs text-muted-foreground">
-                    {new Date(award.createdAt).toLocaleDateString("zh-CN")}
+                    上传日期：{new Date(award.createdAt).toLocaleDateString("zh-CN")}
                   </p>
 
+                  <Button variant="outline" size="sm" className="w-full" onClick={() => setDetailAward(award)}>查看证书与审核详情</Button>
                   {award.role === "owner" ? (
                     <div className="space-y-2">
                       <Button
@@ -453,6 +480,19 @@ export function MyAwardList({ awards }: MyAwardListProps) {
         </div>
       )}
 
+      <Dialog open={detailAward !== null} onOpenChange={open => { if (!open) setDetailAward(null); }}>
+        <DialogContent scrollable className="sm:max-w-2xl">
+          <DialogHeader><DialogTitle>证书与审核详情</DialogTitle></DialogHeader>
+          {detailAward ? <div className="min-w-0 space-y-3 break-words">
+            <p className="font-medium">{detailAward.competitionTitle}</p>
+            <DirectUploadImage src={detailAward.imageLargeUrl || detailAward.imageUrl} alt={`${detailAward.competitionTitle} 证书`} className="aspect-[4/3]" imgClassName="object-contain" />
+            <p>{statusDisplay(detailAward.status).label} · {displayAwardLevel(detailAward)}</p>
+            <p className="text-sm">比赛年份：{detailAward.competitionYear ?? "暂无资料"} · 获奖年份：{detailAward.awardYear ?? "未填写"} · 上传日期：{new Date(detailAward.createdAt).toLocaleDateString("zh-CN")}</p>
+            {detailAward.role === "owner" ? <p className="text-sm">审核备注：{detailAward.reviewComment || "暂无审核备注"}</p> : null}
+            {detailAward.competitionHref ? <Link href={detailAward.competitionHref} className="underline">查看比赛</Link> : <p>比赛资料暂不可用</p>}
+          </div> : null}
+        </DialogContent>
+      </Dialog>
       <Dialog open={showUpload} onOpenChange={setShowUpload}>
         <DialogContent scrollable className="sm:max-w-md">
           <DialogHeader>

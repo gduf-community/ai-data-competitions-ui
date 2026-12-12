@@ -494,7 +494,7 @@
     },
     {
       "entry": "src/app/read/clubs/[slug]/[contentId]/route.ts",
-      "sha256": "69388ddb1f5ff246f3c34e627ad3c5ba0be63b0f0cc11f6a81764ef741fd6f72",
+      "sha256": "6a46dffb6498a32406e2de7f89b9314b5e591fc064a69d6dced0e220ea9290fb",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/clubs/[slug]/[contentId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -519,11 +519,12 @@
           "file": "tests/read-routes.test.mjs",
           "name": "readable club route returns real 200, 404 and 503"
         }
-      ]
+      ],
+      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged."
     },
     {
       "entry": "src/app/read/competitions/[id]/route.ts",
-      "sha256": "1a7c6a4e08b9ce69c70d6ccbbf08fa3d36faadf5ec582dd189bb511ffe4b72d7",
+      "sha256": "822ae6048d98c37950faf63cf0924bc3f98221c3c2c60a604b050351d0aaa692",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/[id]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -548,11 +549,12 @@
           "file": "tests/read-routes.test.mjs",
           "name": "readable competition route returns real 200, 404 and 503"
         }
-      ]
+      ],
+      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged."
     },
     {
       "entry": "src/app/read/competitions/route.ts",
-      "sha256": "ba721efb67a9f311b6f3c9e6348b0d2f60efec12c0c801847148247df0a9fc73",
+      "sha256": "192effeee9aae4c29047941fb344f805e5a0416427d1be25007c221195d21413",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -581,11 +583,12 @@
           "file": "tests/read-routes.test.mjs",
           "name": "readable list route returns real 404 for invalid and out-of-range pages"
         }
-      ]
+      ],
+      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged."
     },
     {
       "entry": "src/app/read/notifications/route.ts",
-      "sha256": "0c88b9a3212e30583b5c18112f1cb00c704daf1d8f7465d132d541ecf7f8d5c5",
+      "sha256": "3d30773e58ae2a381316e9e8787f2bd7c02e9b13225d9982d2053cf1f45748bb",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\n2026-12-10 final review repair: same-name attachment row identities and legacy visibility are retained; notification pages respect the existing API offset bound, including empty results; qualified image candidates remain usable when the compatibility URL is empty. Actual before/after and paired verification are separate evidence, not independent approval.",
       "handlers": {
         "GET": {
@@ -624,11 +627,12 @@
           "name": "readable notice route returns an empty bookmarked page to page one",
           "sha256": "f05a4f27235bbfc38b4efd77de8d63c8cbb8ac57cc046cd750d09c0645ef9839"
         }
-      ]
+      ],
+      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged."
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/[postId]/route.ts",
-      "sha256": "55040c649c40afc27b8c67632260f7e046d900391a1d6c8c4503fec80ba19f30",
+      "sha256": "8d903161d20b9048f94de35d6b94a909c3919f308cf1c512510a60a5238cc8a0",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/[postId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -653,11 +657,12 @@
           "file": "tests/read-routes.test.mjs",
           "name": "readable experience route returns real 200, 404 and 503"
         }
-      ]
+      ],
+      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged."
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/route.ts",
-      "sha256": "9d9608c6be8b5f802ab7cb877373702ae6a348a8cd08da0727f7cdb452e67ae4",
+      "sha256": "f666f802bb9333014690b002ba0ca156c9abd6ffeddf005c166cd4cc09a4c9d0",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -682,7 +687,8 @@
           "file": "tests/read-routes.test.mjs",
           "name": "readable experience list returns real 200, 404 and 503"
         }
-      ]
+      ],
+      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged."
     },
     {
       "entry": "public/read-copy.js",
