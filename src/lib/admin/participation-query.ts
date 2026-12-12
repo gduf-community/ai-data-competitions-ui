@@ -76,3 +76,15 @@ export function rosterQuery(input: URLSearchParams) {
   }
   return query;
 }
+
+export function competitionSelection(input: Pick<URLSearchParams, "get">, max: number) {
+  const ids = input.get("ids")?.split(",").filter(Boolean) ?? [];
+  const query = new URLSearchParams();
+  const basis = input.get("countingBasis");
+  query.set("countingBasis", basis === "approved" || basis === "ever-submitted" ? basis : "current-effective");
+  if (ids.length) query.set("ids", ids.join(","));
+  const invalidId = ids.some(id => !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id));
+  const error = invalidId ? "赛事标识无效。" : ids.length > max ? "最多选择 " + max + " 场比赛。" :
+    new Set(ids.map(id => id.toLowerCase())).size !== ids.length ? "已选择重复赛事。" : null;
+  return { ids, query, error, ready: !error && ids.length >= 2 };
+}

@@ -250,3 +250,13 @@ export interface ParticipationDetail {
     role: string; status: string; teamName: string | null; submittedAt: string | null;
   }>;
 }
+
+export interface ParticipationComparison extends ParticipationMetadata {
+  competitions: Array<ParticipationCompetition & {
+    targetAudience: string | null;
+    eligibility: string | null;
+    coverage: ParticipationMetadata["coverage"];
+    lifecycle: ParticipationTrend["lifecycle"];
+    distribution: Pick<ParticipationDistribution, "byGrade" | "byMajor" | "joint">;
+  }>;
+}

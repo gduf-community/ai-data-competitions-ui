@@ -490,3 +490,7 @@ GET /api/admin/analytics/competitions/:id/distribution 返回 byGrade、byMajor 
 ### 参赛人员（Web #178）
 
 以 /api/admin/analytics/competitions/:id/participants 为前缀。GET 供不含姓名的列表；页面用 POST /query 传相同平铺筛选、精确姓名和 cursor，默认每页 20 人。POST /detail 带 participantId、snapshotToken 与原筛选，POST /export 携带筛选和快照，仅下载 API 审计通过的 XLSX。姓名、参与者标识和游标不进入页面 URL。403 清除人员，409 从概况重新下钻，413 缩小范围，429、503 不自动重试。
+
+### 多赛事比较（Web #179）
+
+GET /api/admin/analytics/compare 用逗号分隔的 ids 和 countingBasis 获取 2–10 场完整授权赛事。每场含独立窗口与资格说明、相同口径的规模、已观察生命周期和三类群体分布。未提供的最终占比不补零。
