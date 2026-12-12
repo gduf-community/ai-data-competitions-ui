@@ -5,7 +5,7 @@ import { NewNavbar } from "@/components/marketing/new-navbar";
 import { NewFooter } from "@/components/marketing/new-footer";
 import { TeamCard } from "@/components/teams/team-card";
 import { TeamDetailActions } from "@/components/teams/team-workspace";
-import { teamDetailSchema, teamApplicationStatusLabels, formatTeamTime, type TeamApplication } from "@/lib/contracts/teams";
+import { teamDetailSchema, formatTeamLog, formatTeamTime } from "@/lib/contracts/teams";
 import { readOptionalAPI } from "@/lib/web-api";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export default async function TeamPage({ params, searchParams }: {
     {detail.logs.length ? <section className="space-y-3 rounded-xl border p-5"><h2 className="font-semibold">审核与操作记录（最近 100 条）</h2>
       <ol className="space-y-4">{detail.logs.map(log => <li key={log.id} className="break-words border-b pb-3 text-sm last:border-0">
         <p>{log.actorName} · {formatTeamTime(log.createdAt)}</p>
-        <p>{teamApplicationStatusLabels[log.toStatus as TeamApplication["status"]] ?? ({ create: "创建队伍", update: "修改招募", leave: "退出队伍", dissolve: "解散队伍" }[log.action] ?? "队伍状态已更新")}</p>
+        <p>{formatTeamLog(log)}</p>
         {log.reason ? <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{log.reason}</p> : null}
       </li>)}</ol>
     </section> : null}

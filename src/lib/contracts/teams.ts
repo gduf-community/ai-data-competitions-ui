@@ -23,6 +23,16 @@ export const teamLogSchema = z.object({
   id: z.string(), applicationId: z.string().nullable(), action: z.string(), fromStatus: z.string().nullable(),
   toStatus: z.string().nullable(), reason: z.string().nullable(), actorName: z.string(), createdAt: z.string(),
 });
+const teamActionLabels: Record<string, string> = {
+  "team.create": "创建队伍", "team.update": "修改招募", "membership.leave": "退出队伍",
+  "team.dissolve": "解散队伍", "registration.freeze": "报名名单已冻结",
+};
+
+export function formatTeamLog(log: Pick<z.infer<typeof teamLogSchema>, "action" | "toStatus">) {
+  const status = teamApplicationStatuses.find(value => value === log.toStatus);
+  return status ? teamApplicationStatusLabels[status] : teamActionLabels[log.action] ?? "队伍状态已更新";
+}
+
 export const teamListSchema = z.object({
   items: z.array(teamSummarySchema), total: z.number().int().nonnegative(), page: z.number().int().positive(),
   pageSize: z.number().int().positive(), enabled: z.boolean(),

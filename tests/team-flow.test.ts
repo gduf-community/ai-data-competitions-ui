@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TeamCard } from "../src/components/teams/team-card";
-import { teamSummarySchema, teamListSchema, teamReviewListSchema, createTeamSchema, formatTeamTime } from "../src/lib/contracts/teams";
+import { teamSummarySchema, teamListSchema, teamReviewListSchema, createTeamSchema, formatTeamLog, formatTeamTime } from "../src/lib/contracts/teams";
 import { useIsMobile } from "../src/hooks/use-mobile";
 import { createTeamCommand } from "../src/hooks/use-team-command";
 import { HttpRequestError } from "../src/lib/http-client";
@@ -14,6 +14,15 @@ const teamId = "11111111-1111-4111-8111-111111111111";
 const team = { id: teamId, competitionId: "22222222-2222-4222-8222-222222222222", competitionTitle: "合成比赛",
   selectedSubTrack: "建模", name: "合成队伍", description: "简介", recruitmentText: "寻找队友", capacity: 3, memberCount: 2,
   status: "recruiting" as const, version: 4, createdAt: "2026-12-12T00:00:00.000Z" };
+
+test("team logs display the recorded actions and application decisions", () => {
+  for (const [action, label] of [["team.create", "创建队伍"], ["team.update", "修改招募"], ["membership.leave", "退出队伍"],
+    ["team.dissolve", "解散队伍"], ["registration.freeze", "报名名单已冻结"]]) {
+    assert.equal(formatTeamLog({ action, toStatus: null }), label);
+  }
+  assert.equal(formatTeamLog({ action: "admin_approve", toStatus: "approved" }), "已确认加入");
+  assert.equal(formatTeamLog({ action: "unknown", toStatus: null }), "队伍状态已更新");
+});
 
 test("team public projection strips identity markers before cards or hydration", () => {
   const projected = teamSummarySchema.parse({ ...team, studentId: "PRIVATE-STUDENT", phone: "PRIVATE-PHONE", captainUserId: "PRIVATE-USER", applications: [{ message: "PRIVATE-REASON" }] });
