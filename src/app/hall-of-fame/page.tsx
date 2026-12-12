@@ -1,3 +1,4 @@
+import { honorSearch, type HonorParams } from "@/components/marketing/award-gallery/search";
 import Link from "next/link";
 
 import { HallOfFameWall } from "@/components/marketing/hall-of-fame-wall";
@@ -11,10 +12,14 @@ import {
 } from "@/lib/hall-of-fame";
 import { getHallOfFameEntries, getHallOfFameLevelDetail } from "@/lib/web-data";
 
-export default async function HallOfFamePage() {
+export default async function HallOfFamePage({ searchParams }: { searchParams: Promise<HonorParams> }) {
+  const search = await honorSearch(await searchParams, { hall: true });
+  if (search.active) return <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">
+    <h1 className="mb-6 text-3xl font-semibold">名人堂搜索</h1>{search.panel}
+  </main>;
   if (isHallOfFameHierarchyEnabled()) {
     const levels = await Promise.all(HALL_OF_FAME_LEVEL_ORDER.map(getHallOfFameLevelDetail));
-    return <HallOfFameWall levels={levels.filter((level) => level !== null)} />;
+    return <HallOfFameWall search={search.panel} levels={levels.filter((level) => level !== null)} />;
   }
 
   const entries = await getHallOfFameEntries();
@@ -27,6 +32,7 @@ export default async function HallOfFamePage() {
           认识在竞赛中取得出色成绩的同学，了解他们的获奖经历。
         </p>
       </header>
+      {search.panel}
       {entries.length > 0 ? (
         <ul className="grid gap-4 sm:grid-cols-2">
           {entries.map((entry) => {

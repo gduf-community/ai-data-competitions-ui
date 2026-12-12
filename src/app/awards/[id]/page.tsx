@@ -12,12 +12,16 @@ import { getVisibleAwardById } from "@/lib/web-data";
 
 interface AwardDetailPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
 }
 
 export default async function AwardDetailPage({
-  params,
+  params, searchParams,
 }: AwardDetailPageProps) {
   const { id } = await params;
+  const { from } = (await searchParams) ?? {};
+  const returnTo = typeof from === "string" && /^\/awards(?:\/year\/[1-9]\d{3}(?:\/[0-9a-f-]{36})?)?\?[^#\\]+$/.test(from)
+    ? `${from}#hit-${encodeURIComponent(id)}` : "/awards";
   const award = await getVisibleAwardById(id);
 
   if (!award) {
@@ -30,7 +34,7 @@ export default async function AwardDetailPage({
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-14 md:px-6 md:pt-8">
         <div className="space-y-6">
           <nav aria-label="荣誉导航" className="text-sm text-muted-foreground">
-            <Link href="/awards" className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary">返回荣誉展示</Link>
+            <Link href={returnTo} className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{returnTo === "/awards" ? "返回荣誉展示" : "返回搜索结果"}</Link>
           </nav>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_360px]">
             <Card className="overflow-hidden border-border bg-card shadow-sm">

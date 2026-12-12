@@ -6,7 +6,7 @@ import { GalleryAction, GalleryCompetitionCard, GalleryFrame } from "./frame";
 import { AwardCount } from "./motion";
 import { AwardYearToc } from "./year-toc";
 
-export function AwardOverview({ data }: { data: AwardYearSummaries }) {
+export function AwardOverview({ data, search }: { search?: React.ReactNode; data: AwardYearSummaries }) {
   const years = [...data.years].sort((a, b) => a.year - b.year);
   const counts = [
     { value: data.totals.certificateCount, unit: "份", label: "获奖证书" },
@@ -30,6 +30,7 @@ export function AwardOverview({ data }: { data: AwardYearSummaries }) {
   );
   return (
     <GalleryFrame stage={0} title="荣誉展示" description="按年份和比赛查看已公开的获奖证书。" summary={summary}>
+      {search}
       {data.years.length === 0 && (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           暂无已通过审核的获奖证书。

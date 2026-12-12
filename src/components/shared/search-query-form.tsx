@@ -8,7 +8,7 @@ import { parseSearchQuery, serializeSearchQuery, type SearchQuery } from "@/lib/
 import { createSearchSubmission } from "@/lib/search-input";
 
 // A canonical URL replaces the keyed form; carry only the short-lived focus intent.
-let pendingClearFocus: { path: string; expires: number } | undefined;
+let pendingSearchFocus: { path: string; q: string; expires: number } | undefined;
 
 export function SearchQueryForm({ path, query, parameters = "", placeholder, status = "all", statuses = [], allowRegex = false }: {
   path: string; query: SearchQuery; parameters?: string; placeholder: string;
@@ -21,9 +21,9 @@ export function SearchQueryForm({ path, query, parameters = "", placeholder, sta
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (pendingClearFocus?.path === path && !query.q) {
-      if (pendingClearFocus.expires > Date.now()) input.current?.focus();
-      pendingClearFocus = undefined;
+    if (pendingSearchFocus?.path === path && pendingSearchFocus.q === query.q) {
+      if (pendingSearchFocus.expires > Date.now()) input.current?.focus();
+      pendingSearchFocus = undefined;
     }
   }, [path, query.q]);
   const navigate = useCallback((value: string, history: "push" | "replace", mode = query.mode, nextStatus = status) => {
@@ -32,16 +32,20 @@ export function SearchQueryForm({ path, query, parameters = "", placeholder, sta
       const params = serializeSearchQuery(next, new URLSearchParams(parameters));
       params.delete("status");
       if (nextStatus !== "all") params.set("status", nextStatus);
-      const href = path + (params.size ? "?" + params : "") + window.location.hash;
+      const hash = window.location.hash.startsWith("#hit-") ? "" : window.location.hash;
+      const href = path + (params.size ? "?" + params : "") + hash;
       setError(undefined);
       if (href === window.location.pathname + window.location.search + window.location.hash) return;
+      if (history === "replace" && document.activeElement?.getAttribute("data-search-path") === path) {
+        pendingSearchFocus = { path, q: next.q, expires: Date.now() + 5000 };
+      }
       startTransition(() => router[history](href, { scroll: false }));
     } catch (error) { setError(error instanceof Error ? error.message : "无效的搜索内容。"); }
   }, [path, parameters, query.mode, query.pageSize, router, status, allowRegex]);
   const submission = useMemo(() => createSearchSubmission(navigate), [navigate]);
   useEffect(() => () => submission.cancel(), [submission]);
   return <form aria-busy={pending} className="flex flex-wrap gap-3 rounded-xl border p-4" onSubmit={event => { event.preventDefault(); submission.change(draft); submission.submit(); }}>
-    <div className="min-w-48 flex-1"><Input ref={input} aria-label={placeholder} value={draft} maxLength={query.mode === "regex" ? 128 : 256} placeholder={placeholder}
+    <div className="min-w-48 flex-1"><Input ref={input} data-search-path={path} aria-label={placeholder} value={draft} maxLength={query.mode === "regex" ? 128 : 256} placeholder={placeholder}
       onChange={event => { setDraft(event.target.value); submission.change(event.target.value); }}
       onCompositionStart={() => submission.compositionStart()}
       onCompositionEnd={event => submission.compositionEnd(event.currentTarget.value)}
@@ -55,7 +59,7 @@ export function SearchQueryForm({ path, query, parameters = "", placeholder, sta
       <SelectContent><SelectItem value="all">全部状态</SelectItem>{statuses.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select>
       : null}
     <Button type="submit" loading={pending}>搜索</Button>
-    <Button type="button" variant="outline" onClick={() => { if (query.q || query.page > 1) pendingClearFocus = { path, expires: Date.now() + 5000 }; setDraft(""); submission.clear(); input.current?.focus(); }}>清空搜索</Button>
+    <Button type="button" variant="outline" onClick={() => { if (query.q || query.page > 1) pendingSearchFocus = { path, q: "", expires: Date.now() + 5000 }; setDraft(""); submission.clear(); input.current?.focus(); }}>清空搜索</Button>
     <span role="status" className="basis-full text-sm">{error ?? (pending ? "正在更新搜索结果…" : "")}</span>
     {query.mode === "regex" ? <p className="basis-full text-sm">区分大小写，保留原始空格。支持字面文本、^/$、点、字符集合及0至16次有界重复；不支持分组、范围、无界重复或自定义flags。</p> : null}
   </form>;
