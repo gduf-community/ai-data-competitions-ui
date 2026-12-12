@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { User, FileSpreadsheet, Trophy, Award, BookOpen } from "lucide-react";
+import { User, FileSpreadsheet, Trophy, Award, BookOpen, Users } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const menuItems = [
   { href: "/me/profile", label: "我的信息", icon: User },
+  { href: "/me/teams", label: "我的队伍", icon: Users },
   { href: "/me/applications", label: "我的报名", icon: FileSpreadsheet },
   { href: "/me/achievements", label: "我的证书", icon: Award },
   { href: "/me/experiences", label: "经验文章", icon: BookOpen },

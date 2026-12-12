@@ -23,7 +23,7 @@ export function privateNoStoreHeaders() {
 export function permittedPublicServerRead(pathname: string) {
   const url = new URL(pathname, "http://web.invalid");
   const path = url.pathname;
-  return path === "/api/competitions" || path === "/api/homepage" || path === "/api/hall-of-fame" || path === "/api/awards" || path === "/api/notices/published" ||
+  return path === "/api/teams" || path === "/api/teams/competition-options" || /^\/api\/teams\/[0-9a-f-]{36}$/.test(path) || path === "/api/competitions" || path === "/api/homepage" || path === "/api/hall-of-fame" || path === "/api/awards" || path === "/api/notices/published" ||
     /^\/api\/portal\/competitions\/[^/]+$/.test(path) ||
     /^\/api\/competitions\/[^/]+\/(showcase|official-link)$/.test(path) ||
     /^\/api\/awards\/[^/]+$/.test(path) ||
@@ -38,6 +38,16 @@ const AWARD_UUID = z.regexes.uuid().source.slice(1, -1);
 const HOF_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const ANALYTICS_UUID = HOF_UUID;
 const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolean }> = [
+  { path: /^\/api\/teams$/, methods: ["GET", "HEAD", "POST"] },
+  { path: /^\/api\/teams\/competition-options$/, methods: ["GET", "HEAD"] },
+  { path: new RegExp(`^/api/teams/${AWARD_UUID}$`), methods: ["GET", "HEAD", "PATCH"] },
+  { path: new RegExp(`^/api/teams/${AWARD_UUID}/applications$`), methods: ["GET", "HEAD", "POST"] },
+  { path: new RegExp(`^/api/teams/${AWARD_UUID}/(?:leave|dissolve)$`), methods: ["POST"] },
+  { path: /^\/api\/me\/(?:teams|team-applications|team-notifications)$/, methods: ["GET", "HEAD"] },
+  { path: /^\/api\/me\/team-notifications\/read$/, methods: ["POST"] },
+  { path: new RegExp(`^/api/team-applications/${AWARD_UUID}/(?:cancel|leader-review)$`), methods: ["POST"] },
+  { path: /^\/api\/admin\/team-applications$/, methods: ["GET", "HEAD"] },
+  { path: new RegExp(`^/api/admin/team-applications/${AWARD_UUID}/review$`), methods: ["POST"] },
   { path: /^\/api\/notices\/published$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/portal\/assets$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/portal\/competitions\/[A-Za-z0-9_-]+\/attachments\/[A-Za-z0-9_-]+$/, methods: ["GET", "HEAD"], public: true },
@@ -123,7 +133,7 @@ export function hasBrowserApiCapability(request: Request, config: TransportConfi
   }
   return true;
 }
-const forwarded = ["accept", "accept-language", "content-type", "origin", "referer", "user-agent", "range", "if-range", "last-event-id", "x-csrf-token", "x-auth-return-redirect"];
+const forwarded = ["accept", "accept-language", "content-type", "origin", "referer", "user-agent", "range", "if-range", "last-event-id", "x-csrf-token", "x-auth-return-redirect", "idempotency-key"];
 export function forwardedHeaders(incoming: Headers, config: TransportConfig) {
   const outgoing = new Headers();
   for (const name of forwarded) { const value = incoming.get(name); if (value) outgoing.set(name, value); }

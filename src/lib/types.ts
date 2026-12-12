@@ -78,6 +78,10 @@ export interface Competition {
 }
 
 export interface ApplicationRecord {
+  teamId?: string | null;
+  teamVersion?: number | null;
+  membershipSource?: "legacy_manual" | "verified_team";
+  revisionNo?: number;
   id: string;
   competitionId: string;
   competitionTitle: string;

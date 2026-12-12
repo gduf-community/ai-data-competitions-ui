@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 
 const navLinks = [
   { href: "/competitions", label: "比赛列表" },
+  { href: "/teams", label: "队伍广场" },
   { href: "/awards", label: "荣誉展示" },
   { href: "/clubs", label: "五大社团" },
   { href: "/hall-of-fame", label: "名人堂" },
