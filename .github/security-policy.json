@@ -87,7 +87,7 @@
     },
     {
       "entry": "src/app/api/[...path]/route.ts",
-      "sha256": "42f364f78fe5cb0bd5a86bb1c310012dfe61e04047b15c17ce618b0a96fe69ca",
+      "sha256": "f986a4484627587fa29c2af595b898a5650c66939b24d294dc2218185c557666",
       "handlers": {
         "GET": {
           "controls": {
@@ -252,7 +252,7 @@
     },
     {
       "entry": "src/proxy.ts",
-      "sha256": "a804d52a20c27281a95bee5d6d880aa0f7e687a97b37676946504dbc2ec4a205",
+      "sha256": "0fc1210498df40afca183d6275ac4d06a38bcfe03e0f77a213e75f8932f1865a",
       "handlers": {
         "proxy": {
           "controls": {
@@ -498,7 +498,7 @@
     },
     {
       "entry": "src/app/read/clubs/[slug]/[contentId]/route.ts",
-      "sha256": "c1c03304a4a8d774d6c61ac600960da5eef846c80527d0e8608633100597d26d",
+      "sha256": "130c08974c2c8203ae4d33bfb90cdf767aeac7d938faa4e26b77aec83e43777c",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/clubs/[slug]/[contentId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -527,7 +527,7 @@
     },
     {
       "entry": "src/app/read/competitions/[id]/route.ts",
-      "sha256": "67dc585aaef776c3f2161ca6e41e040a82dde7ee67b45cb6e2273a7c7d107ff2",
+      "sha256": "96f5caa32c3793adabd061daa6a4a0364e3099ff2828d31bce4bfb025cd581be",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/[id]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -556,7 +556,7 @@
     },
     {
       "entry": "src/app/read/competitions/route.ts",
-      "sha256": "2bdd8bb62aa0cb837bd6f292a9834bc6279d1895a75af5f9655c052d26674431",
+      "sha256": "2bd73ccf8ad99041442f48e36a8f79c46faf240cb45368017d2beae0481d1172",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -589,7 +589,7 @@
     },
     {
       "entry": "src/app/read/notifications/route.ts",
-      "sha256": "29a5fed1b43bf6aa26ec347f2a1db03a1707973c8af796f49df32766ed76d78c",
+      "sha256": "8f10f3d1d211554c1221ab715fc92ab6a974b8e46ff5717af57644bd4962d275",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\n2026-12-10 final review repair: same-name attachment row identities and legacy visibility are retained; notification pages respect the existing API offset bound, including empty results; qualified image candidates remain usable when the compatibility URL is empty. Actual before/after and paired verification are separate evidence, not independent approval.",
       "handlers": {
         "GET": {
@@ -632,7 +632,7 @@
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/[postId]/route.ts",
-      "sha256": "cede805c03d6b60c0613688665bba0dcf25359ef8258be2fc4171944d86a05b0",
+      "sha256": "69da4ae172b54e5d5dad508039d7cff0c3ce99ae04b7f0727ce35273d59b8513",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/[postId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {
@@ -661,7 +661,7 @@
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/route.ts",
-      "sha256": "7cce4a0dcd147224bcfb2b06e18779ac702a0ca14f0996df5f3f1c8c755e3908",
+      "sha256": "15cc5c547e265abcedd5f07eb73743732570f905956649629edd809dfecea80e",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.",
       "handlers": {
         "GET": {

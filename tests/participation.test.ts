@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { permittedBrowserRequest } from "../src/lib/web-transport";
-import { groupLabel, participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
+import { rosterQuery, groupLabel, participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
 
 const base = "/api/admin/analytics/competitions";
 const competition = base + "/00000000-0000-4000-8000-000000000154";
-const reads = [base, competition + "/distribution", competition + "/trend", competition + "/overview"];
-const writes: string[] = [];
+const reads = [base, competition + "/participants", competition + "/distribution", competition + "/trend", competition + "/overview"];
+const writes = ["query", "detail", "export"].map(action => competition + "/participants/" + action);
 
 test("participation endpoints require trusted transport, exact paths and declared methods", () => {
   const web = new URL("https://example.invalid");
@@ -66,4 +66,14 @@ test("composition and platform-rate drilldowns keep unknown cells and distinct g
   assert.equal(population.get("populationGroup"), "true");
   assert.equal(population.get("major"), "数学");
   assert.equal(population.get("snapshotToken"), composition.get("snapshotToken"));
+});
+
+test("roster keeps first-submission drilldown bounds and excludes name, opaque IDs and cursors from navigable state", () => {
+  const query = rosterQuery(new URLSearchParams("firstFrom=a&firstTo=b&snapshotToken=c&populationGroup=true&name=secret&participantId=secret&cursor=secret&asOf=old"));
+  assert.equal(query.get("firstFrom"), "a");
+  assert.equal(query.get("firstTo"), "b");
+  assert.equal(query.get("populationGroup"), "true");
+  assert.equal(query.get("snapshotToken"), "c");
+  assert.equal(query.toString().includes("secret"), false);
+  assert.equal(query.has("asOf"), false);
 });
