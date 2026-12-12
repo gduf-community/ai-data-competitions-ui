@@ -63,3 +63,7 @@ export function participantDrilldown(query: URLSearchParams, filter: Record<stri
   target.set("snapshotToken", token);
   return "?" + target;
 }
+
+export function groupLabel(value?: string | null) {
+  return !value || value === "unknown" ? "未知" : value;
+}

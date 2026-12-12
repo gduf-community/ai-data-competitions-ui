@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { permittedBrowserRequest } from "../src/lib/web-transport";
-import { participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
+import { groupLabel, participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
 
 const base = "/api/admin/analytics/competitions";
 const competition = base + "/00000000-0000-4000-8000-000000000154";
-const reads = [base, competition + "/trend", competition + "/overview"];
+const reads = [base, competition + "/distribution", competition + "/trend", competition + "/overview"];
 const writes: string[] = [];
 
 test("participation endpoints require trusted transport, exact paths and declared methods", () => {
@@ -55,4 +55,15 @@ test("trend distinguishes incomplete from zero and drills into exact first-time 
   assert.equal(drill.get("countingBasis"), "ever-submitted");
   assert.equal(drill.get("snapshotToken"), "opaque-snapshot");
   assert.equal(drill.toString().includes("hidden"), false);
+});
+
+test("composition and platform-rate drilldowns keep unknown cells and distinct grouping sources", () => {
+  const filters = { grade: "unknown", major: "数学" };
+  const composition = new URLSearchParams(participantDrilldown(new URLSearchParams(), filters, "sample"));
+  const population = new URLSearchParams(participantDrilldown(new URLSearchParams(), { ...filters, populationGroup: "true" }, "sample"));
+  assert.equal(groupLabel(composition.get("grade")), "未知");
+  assert.equal(composition.has("populationGroup"), false);
+  assert.equal(population.get("populationGroup"), "true");
+  assert.equal(population.get("major"), "数学");
+  assert.equal(population.get("snapshotToken"), composition.get("snapshotToken"));
 });
