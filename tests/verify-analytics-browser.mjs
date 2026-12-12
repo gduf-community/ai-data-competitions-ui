@@ -14,7 +14,7 @@ if (!api || !isAbsolute(api) || !executablePath || !isAbsolute(executablePath) |
 const directory = await mkdtemp(join(tmpdir(), "analytics-browser-"));
 const fixture = join(directory, "fixture.json"), done = join(directory, "done");
 const child = spawn(process.execPath, [
-  "--import", "tsx", "--test", "--test-name-pattern", "^analytics browser verification fixture$", "tests/runtime/security-http.test.ts",
+  "--import", "tsx", "--test", "--test-name-pattern", "^analytics browser verification fixture$", "tests/runtime/participation-http.ts",
 ], {
   cwd: api, windowsHide: true, stdio: "ignore", env: { ...process.env, TEST_WEB_DIRECTORY: process.cwd(),
     TEST_BROWSER_DONE_FILE: done, TEST_ANALYTICS_BROWSER_FIXTURE: fixture },
@@ -48,17 +48,16 @@ try {
   const checkWidth = async () => assert.ok(await page.evaluate(() =>
     document.documentElement.scrollWidth <= window.innerWidth + 1), "Page should scroll long tables locally.");
   let failures = 0, privateRequests = 0, privateURLs = 0;
-  page.on("pageerror", () => failures++);
+  page.on("pageerror", error => {
+    failures++;
+    console.log("Browser exception", error.message.match(/Minified React error #\d+/)?.[0] ?? "uncaught error");
+  });
   page.on("request", request => {
     const url = new URL(request.url());
     if (url.pathname.includes("/participants")) privateRequests++;
-    if (url.pathname.startsWith("/api/admin/analytics/") && (url.searchParams.has("name") || url.searchParams.has("participantId") || url.searchParams.has("cursor")
-      || url.href.includes(student))) privateURLs++;
-  });
-  page.on("response", response => {
-    if (response.status() >= 400 && response.url().startsWith(origin + "/api/admin/analytics/")) {
-      console.log("Analytics HTTP status", response.status(), new URL(response.url()).pathname.split("/").at(-1));
-    }
+    if ((url.pathname.startsWith("/api/admin/analytics/") || url.pathname.startsWith("/admin/analytics")) &&
+      (url.searchParams.has("name") || url.searchParams.has("participantId") || url.searchParams.has("cursor"))) privateURLs++;
+    if (url.href.includes(student) || (url.pathname === "/api/security/events/client" && request.postData()?.includes(student))) privateURLs++;
   });
   await page.goto(origin + "/sign-in");
   await page.getByLabel("邮箱", { exact: true }).fill("browser-admin@example.invalid");
@@ -114,9 +113,9 @@ try {
   assert.equal(group.get("grade"), "2024");
   assert.equal(group.get("major"), "数学");
   await page.getByLabel("姓名（精确匹配）").fill(student);
-  const asked = page.waitForResponse(response => response.url().endsWith("/participants/query"));
-  await button("筛选人员").click();
-  const response = await asked;
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/participants/query")), button("筛选人员").click(),
+  ]);
   assert.equal(response.status(), 200);
   assert.equal(response.request().method(), "POST");
   const filter = response.request().postDataJSON();
@@ -124,16 +123,15 @@ try {
   await roster.getByRole("button").first().click();
   await page.getByRole("heading", { name: /获授权的报名关联/ }).waitFor();
   assert.equal(await page.locator('section[aria-live="polite"] li').count(), 2);
-  const download = page.waitForEvent("download");
-  const exported = page.waitForResponse(response => response.url().endsWith("/participants/export"));
-  await button("导出当前筛选的学生").click();
-  const fileResponse = await exported;
+  const [file, fileResponse] = await Promise.all([
+    page.waitForEvent("download"), page.waitForResponse(response => response.url().endsWith("/participants/export")),
+    button("导出当前筛选的学生").click(),
+  ]);
   assert.equal(fileResponse.status(), 200);
   const fileFilter = fileResponse.request().postDataJSON();
   for (const field of ["name", "snapshotToken", "grade", "major", "populationGroup", "countingBasis"]) {
     assert.ok(fileFilter[field] === filter[field], "Export must preserve " + field);
   }
-  const file = await download;
   assert.equal(await file.failure(), null);
   assert.equal((await readFile(await file.path())).subarray(0, 4).toString("hex"), "504b0304");
   await file.delete();
@@ -142,6 +140,10 @@ try {
     await button("导出当前筛选的学生").click();
     await page.getByRole("alert").filter({ hasText: message }).waitFor();
   }
+  await page.route("**/participants/export", route => route.fulfill({ status: 409, json: {} }), { times: 1 });
+  await button("导出当前筛选的学生").click();
+  await page.getByRole("alert").filter({ hasText: "统计快照已变化" }).waitFor();
+  assert.equal(await roster.count(), 0);
   assert.equal(privateURLs, 0);
   console.log("Passed 375px dark layout, joint groups, rate numerator, private search, detail and XLSX.");
 
@@ -193,17 +195,18 @@ try {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
   await page.route(hold, async route => { await pending; await route.continue().catch(() => {}); }, { times: 1 });
-  const held = page.waitForRequest(request => hold(new URL(request.url())));
-  await page.getByLabel("赛事名称").fill("held");
-  await button("应用筛选").click();
-  const deferred = await held;
-  const cancelled = page.waitForEvent("requestfailed", request => request === deferred);
-  await page.getByLabel("赛事名称").fill("no-such-competition");
-  await button("应用筛选").click();
-  await page.getByText("当前筛选没有赛事，请调整条件。").waitFor();
-  assert.equal(await item(one).count(), 0);
-  release();
-  await cancelled;
+  await page.locator('input[name="q"]').fill("held");
+  const [deferred] = await Promise.all([
+    page.waitForRequest(request => hold(new URL(request.url()))), button("应用筛选").click(),
+  ]);
+  await page.locator('input[name="q"]').fill("no-such-competition");
+  await Promise.all([
+    page.waitForEvent("requestfailed", request => request === deferred),
+    button("应用筛选").click().then(async () => {
+      await page.getByText("当前筛选没有赛事，请调整条件。").waitFor();
+      assert.equal(await item(one).count(), 0);
+    }).finally(release),
+  ]);
   await page.reload();
   await page.getByText("当前筛选没有赛事，请调整条件。").waitFor();
   console.log("Passed injected 429/503, retry, in-flight filter change and empty result refresh.");
@@ -221,9 +224,10 @@ try {
     return update.status;
   }, csrf.value);
   assert.ok(status >= 200 && status < 300, "The disposable administrator must lose access.");
-  const forbidden = page.waitForResponse(response => response.url().endsWith("/participants/detail"));
-  await roster.getByRole("button").first().click();
-  assert.equal((await forbidden).status(), 403);
+  const [forbidden] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/participants/detail")), roster.getByRole("button").first().click(),
+  ]);
+  assert.equal(forbidden.status(), 403);
   await page.getByRole("alert").filter({ hasText: "旧结果已清除" }).waitFor();
   assert.equal(await roster.count(), 0);
   const beforeReload = privateRequests;
@@ -235,8 +239,8 @@ try {
   assert.equal(failures, 0);
   console.log("Passed real revocation, private result removal and aggregate-only reload in Chromium " + browser.version());
 } finally {
-  await browser?.close().catch(() => {});
   await writeFile(done, "done\n");
+  await browser?.close().catch(() => {});
   const code = await Promise.race([exited, delay(45_000, -2, { ref: false })]);
   if (code === -2) {
     child.kill();

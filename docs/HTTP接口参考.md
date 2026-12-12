@@ -481,7 +481,7 @@ Auth.js 动态路由需按前文具体子路径使用，不可以把 catch-all �
 
 ### 赛事趋势（Web #155）
 
-GET /api/admin/analytics/competitions/:id/trend 只读取首次提交历史。daily 按上海日界返回新增、累计、可恢复的当前有效人数与下钻区间。lifecycle 只列已观察 τ、窗口累计 count 及可选最终比例 fraction。公开时间缺失时无法计算时滞。下钻沿用 snapshotToken 和 API 提供的 firstFrom（含）、firstTo（不含）。
+GET /api/admin/analytics/competitions/:id/trend 只读取首次提交历史。daily 按上海日界返回新增、累计、可恢复的当前有效人数与下钻区间。lifecycle 只列已观察 τ、窗口累计 count 及可选最终比例 fraction。公开时间缺失时无法计算时滞。availableWindows 列明可选窗口，选定版本时同时传 episodeId 和 windowVersion。下钻沿用 snapshotToken 和 API 提供的 firstFrom（含）、firstTo（不含）。
 
 ### 群体分布（Web #177）
 
@@ -497,4 +497,4 @@ GET /api/admin/analytics/compare 用逗号分隔的 ids 和 countingBasis 获取
 
 ### 跨赛关联（Web #180）
 
-GET /api/admin/analytics/relations 接收 ids、countingBasis，最多 20 场。nodes/pairs 含对角与空并集语义，Web 利用同一份值展示对称矩阵、表格和不超过 190 条边的网络。仅在二者都获授权时点击读取 POST /api/admin/analytics/relations/participants，传 leftId、rightId、snapshotToken、countingBasis、page、pageSize。
+GET /api/admin/analytics/relations 接收 ids、countingBasis，最多 20 场。nodes/pairs 含对角与空并集语义，Web 利用同一份值展示对称矩阵、表格和不超过 190 条边的网络。仅在二者都获授权时点击读取 POST /api/admin/analytics/relations/participants，传矩阵完整选择 ids 数组，以及 leftId、rightId、snapshotToken、countingBasis、page、pageSize。
