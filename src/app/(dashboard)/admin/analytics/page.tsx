@@ -1,7 +1,5 @@
-"use client";
-
-import { AdminAnalyticsDashboardView } from "@/components/admin/analytics-dashboard-view";
-
+import { Suspense } from "react";
+import { ParticipationListView } from "@/components/admin/competition-analytics-view";
 export default function AdminAnalyticsOverviewPage() {
-  return <AdminAnalyticsDashboardView activeTab="overview" />;
+  return <Suspense fallback={<p role="status">正在恢复赛事筛选…</p>}><ParticipationListView /></Suspense>;
 }

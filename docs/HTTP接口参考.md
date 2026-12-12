@@ -253,7 +253,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 
 报名批审先完整预检，再按最多25项事务、逐项savepoint执行。HTTP503 `COMMIT_UNCERTAIN` 仅报告 `confirmedUpdated`，其余提交状态需要重新读取核对；Web自动刷新、清空选择并拒绝自动重放。报名列表换页/筛选清空选择，加载或错误时禁用选择和批审，批审自身同步锁防双击；读取失败展示error/retry，不把旧页显示成当前页。
 
-分析六个标签由[同一layout](<../src/app/(dashboard)/admin/analytics/layout.tsx>)持有一份当前授权范围快照。门户身份复验期间隐藏旧内容；确认仍为同一用户/角色/比赛范围后复用，身份或范围变化取消旧请求并重取。手动刷新错误独立显示，不把失败当空统计；离开该layout后不持有跨用户的公共缓存。
+竞赛分析使用独立的 competition-participation-v1 接口。GET /api/admin/analytics/competitions 返回 competitions、total、page、pageSize，GET /api/admin/analytics/competitions/:id/overview 返回相同的 competition 和独立人员读取/导出能力。列表提供 q、category、year、competitionStatus、sort、page、pageSize（默认 20，最多 100）。共享 countingBasis、registrationStatus、from、to；状态、窗口与分母均按服务端快照解释。页面只显示最新身份和请求的结果，403 清空，409 需重读，429/503 提示重试。旧 GET /api/admin/analytics 只由通知分析消费。
 
 通用后台搜索 target 仅为 users/questions/notices/events。对应可筛选字段分别是 status；status/competition_id；status/priority/competition_id；event_type/user_id。敏感字段搜索/明文可见性仍由 API 当前权限控制，数据字段和允许筛选字段不是同一集合，不增加公共 URL 分享。
 

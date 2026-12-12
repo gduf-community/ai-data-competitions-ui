@@ -36,6 +36,7 @@ export function permittedPublicServerRead(pathname: string) {
 // API 使用 z.uuid()；复用其公开正则，移除首尾锚点后嵌入已有锚定路径。
 const AWARD_UUID = z.regexes.uuid().source.slice(1, -1);
 const HOF_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const ANALYTICS_UUID = HOF_UUID;
 const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolean }> = [
   { path: /^\/api\/notices\/published$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/portal\/assets$/, methods: ["GET", "HEAD"], public: true },
@@ -75,6 +76,8 @@ const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolea
   { path: /^\/api\/me\/clubs\/[A-Za-z0-9_-]+\/contents\/[A-Za-z0-9_-]+\/(?:submit|withdraw|offline)$/, methods: ["POST"] },
   { path: /^\/api\/security\/events\/client$/, methods: ["POST"] },
   { path: /^\/api\/admin\/(?:dashboard|search|analytics|users|award-certificates|experience-posts|clubs)$/, methods: ["GET", "HEAD"] },
+  { path: /^\/api\/admin\/analytics\/competitions$/, methods: ["GET", "HEAD"] },
+  { path: new RegExp(`^/api/admin/analytics/competitions/${ANALYTICS_UUID}/overview$`), methods: ["GET", "HEAD"] },
   { path: /^\/api\/admin\/(?:competitions|applications|notices|hall-of-fame)$/, methods: ["GET", "HEAD", "POST"] },
   { path: /^\/api\/admin\/competitions\/[A-Za-z0-9_-]+$/, methods: ["GET", "HEAD", "PATCH", "DELETE"] },
   { path: /^\/api\/admin\/(?:users|award-certificates|notices)\/[A-Za-z0-9_-]+$/, methods: ["PATCH", "DELETE"] },

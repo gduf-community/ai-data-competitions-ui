@@ -126,3 +126,60 @@ export interface AdminAnalyticsPayload {
   notifications: AdminAnalyticsNotificationsSection;
   risk: AdminAnalyticsRiskSection;
 }
+
+// competition-participation-v1 is a separate contract from the legacy notification dashboard.
+export type ParticipationBasis = "current-effective" | "ever-submitted" | "approved" | "record";
+export type AnalyticsDataStatus = "complete" | "partial" | "unavailable" | "notApplicable";
+export interface ParticipationMetadata {
+  metricVersion: string;
+  asOf: string;
+  dataThrough: string | null;
+  timezone: "Asia/Shanghai";
+  countingBasis: ParticipationBasis;
+  statusScope: string[];
+  snapshotToken: string;
+  episodeId?: string | null;
+  windowVersion?: number | null;
+  populationAsOf?: string | null;
+  cohort?: string;
+  populationBasis?: "current-profile";
+  coverage: { identity: AnalyticsDataStatus; history: AnalyticsDataStatus; demographics: "complete" | "partial" | "unavailable" };
+  dataStatus: AnalyticsDataStatus;
+}
+export interface ParticipationCounts {
+  recordCount: number;
+  teamRegistrationRecordCount: number;
+  teamCount: number | null;
+  participantCount: number;
+  platformParticipantCount: number;
+  approvedParticipantCount: number;
+  unresolvedMemberRecordCount: number;
+}
+export interface ParticipationCompetition {
+  competitionId: string;
+  title: string;
+  category: string;
+  competitionYear: number;
+  competitionStatus: string;
+  registrationMode: string;
+  registrationStartAt: string | null;
+  registrationEndAt: string | null;
+  entryPublishedAt: string | null;
+  episodeId: string | null;
+  windowVersion: number | null;
+  counts: ParticipationCounts;
+  teamCoverage: "complete" | "partial" | "notApplicable";
+  platformParticipationRate: number | null;
+  populationCount: number;
+  rateNumerator: number;
+}
+export interface ParticipationList extends ParticipationMetadata {
+  competitions: ParticipationCompetition[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+export interface ParticipationOverview extends ParticipationMetadata {
+  competition: ParticipationCompetition;
+  capabilities: { canReadParticipants: boolean; canExportParticipants: boolean };
+}

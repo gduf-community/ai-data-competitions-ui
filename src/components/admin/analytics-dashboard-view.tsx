@@ -228,7 +228,7 @@ function AnalyticsTabs({ activeKey }: { activeKey: AdminAnalyticsTabKey }) {
   return (
     <div className="overflow-x-auto pb-1">
       <div className="flex min-w-max gap-2">
-        {Object.entries(sectionMeta).map(([key, tab]) => (
+        {Object.entries(sectionMeta).filter(([key]) => key === "notifications").map(([key, tab]) => (
           <Button
             key={key}
             asChild
@@ -854,7 +854,7 @@ export function AdminAnalyticsDashboardView({ activeTab }: { activeTab: AdminAna
           }
         />
 
-        <AnalyticsTabs activeKey={activeTab} />
+        <Link className="underline" href="/admin/analytics">赛事报名分析</Link><AnalyticsTabs activeKey={activeTab} />
 
         {error ? <Card><CardContent className="py-10 text-sm" role="alert">{error} <Button onClick={() => void refreshAnalytics()}>重试</Button></CardContent></Card> : loading || !payload ? (
           <Card>
