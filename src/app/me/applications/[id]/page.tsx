@@ -111,6 +111,10 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
         description={`${application.submittedAt} · ${modeLabel}`}
       />
 
+      {application.mode === "team" ? <div className="rounded-xl border p-4 text-sm">
+        <p>成员来源：{application.membershipSource === "verified_team" ? "本人申请并经双审确认（队长为创建者）" : "队长代填，不代表成员本人确认"} · 报名修订 {application.revisionNo ?? 1}</p>
+        {application.teamId ? <Link className="inline-flex min-h-11 items-center underline" href={"/teams/" + encodeURIComponent(application.teamId)}>查看队伍与成员确认记录</Link> : null}
+      </div> : null}
       {application.readOnly ? (
         <Card className="border-border/70 bg-muted/30">
           <CardContent className="py-4 text-sm text-muted-foreground">

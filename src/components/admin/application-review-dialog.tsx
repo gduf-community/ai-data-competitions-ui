@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "@/lib/i18n/toast";
 
 import { fetchWithCsrf } from "@/lib/security/csrf-client";
@@ -161,6 +162,7 @@ export function ApplicationReviewDialog({
                 </div>
               ) : null}
 
+              {detail.mode === "team" ? <div className="rounded-xl border p-4 text-sm"><p>成员来源：{detail.membershipSource === "verified_team" ? "本人申请并经双审确认（队长为创建者）" : "队长代填，不代表成员本人确认"} · 报名修订 {detail.revisionNo ?? 1}</p>{detail.teamId ? <Link className="inline-flex min-h-11 items-center underline" href={"/teams/" + encodeURIComponent(detail.teamId)}>查看成员确认记录</Link> : null}</div> : null}
               {detail.teamName && (
                 <div className="rounded-2xl border border-dashed border-border/70 bg-muted/40 p-4">
                   <p className="text-muted-foreground">团队名称</p>

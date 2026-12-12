@@ -18,6 +18,10 @@ export interface ApplicationDetailForReview extends ApplicationRecord {
 }
 
 export interface ApplicationForEdit {
+  teamId?: string | null;
+  teamVersion?: number | null;
+  membershipSource?: "legacy_manual" | "verified_team";
+  revisionNo?: number;
   id: string;
   competitionId: string;
   competitionTitle: string;
