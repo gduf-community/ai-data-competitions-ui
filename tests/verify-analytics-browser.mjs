@@ -65,7 +65,8 @@ try {
   await button("登录").click();
   await page.waitForURL(url => !url.pathname.includes("sign-in"));
 
-  await page.goto(base);
+  // The shared browser fixture also creates open competitions that can push the empty event off page one.
+  await page.goto(base + "?competitionStatus=finished");
   const item = id => page.locator('a[href*="/competitions/' + id + '?"]');
   await item(one).waitFor();
   for (const [id, count] of [[one, 1], [empty, 0]]) {
