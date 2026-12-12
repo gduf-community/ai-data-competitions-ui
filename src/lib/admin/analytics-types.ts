@@ -207,3 +207,19 @@ export interface ParticipationTrend extends ParticipationMetadata {
     groups?: Array<{ label: string; sampleSize: number; medianHours: number | null }>;
   };
 }
+
+export interface ParticipationGroup {
+  grade?: string;
+  major?: string;
+  count: number;
+  share: number | null;
+  rateNumerator: number;
+  populationCount: number;
+  platformParticipationRate: number | null;
+  drilldownFilter?: Record<string, string>;
+}
+export interface ParticipationDistribution extends ParticipationMetadata {
+  byGrade: ParticipationGroup[];
+  byMajor: ParticipationGroup[];
+  joint: ParticipationGroup[];
+}

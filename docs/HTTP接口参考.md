@@ -482,3 +482,7 @@ Auth.js 动态路由需按前文具体子路径使用，不可以把 catch-all �
 ### 赛事趋势（Web #155）
 
 GET /api/admin/analytics/competitions/:id/trend 只读取首次提交历史。daily 按上海日界返回新增、累计、可恢复的当前有效人数与下钻区间。lifecycle 只列已观察 τ、窗口累计 count 及可选最终比例 fraction。公开时间缺失时无法计算时滞。下钻沿用 snapshotToken 和 API 提供的 firstFrom（含）、firstTo（不含）。
+
+### 群体分布（Web #177）
+
+GET /api/admin/analytics/competitions/:id/distribution 返回 byGrade、byMajor 和 joint。构成读取 count 和 share，平台率读取 rateNumerator、populationCount 和 platformParticipationRate。当前平台总体使用 current-profile，分母为零显示不适用。只在独立读取能力有效时传递 drilldownFilter 和 snapshotToken，平台率下钻附 populationGroup=true。

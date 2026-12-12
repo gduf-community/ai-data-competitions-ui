@@ -2,6 +2,7 @@
 
 import { type ReactNode } from "react";
 import { ParticipationPanel, ParticipationProvenance, ParticipationReadState, coverageLabels, useParticipationRead } from "./participation-shared";
+import { DistributionView } from "./participation-distribution";
 import { TrendView } from "./participation-trend";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -18,6 +19,8 @@ function SharedFilters({ list = false }: { list?: boolean }) {
     event.preventDefault(); const next = participationQuery(new URLSearchParams(params.toString()), list);
     const fields = new FormData(event.currentTarget);
     for (const [key, value] of fields) { const text = String(value).trim(); if (text) next.set(key, ["from", "to"].includes(key) ? new Date(`${text}+08:00`).toISOString() : text); else next.delete(key); }
+    if (next.has("registrationStatus") && next.get("registrationStatus") !== params.get("registrationStatus")) next.set("countingBasis", "record");
+    if (next.get("countingBasis") !== "record") next.delete("registrationStatus");
     next.delete("page"); next.delete("snapshotToken"); next.delete("asOf");
     const tab = params.get("tab"); if (!list && tab) next.set("tab", tab);
     router.push(`${pathname}?${next}`);
@@ -69,6 +72,6 @@ export function ParticipationDetailView({ competitionId }: { competitionId: stri
   const data = read.data; const titles = { overview: "概况", trend: "趋势", distribution: "群体分布", participants: "参赛人员" };
   return <div className="space-y-6 px-4 lg:px-6"><PageHeader eyebrow="竞赛数据分析" title={data?.competition.title ?? "单赛分析"} description="所有标签共享比赛、状态、时间范围与统计口径。" actions={<Link className="underline" href="/admin/analytics">返回赛事列表</Link>} />
     <SharedFilters /><nav className="flex flex-wrap gap-3" aria-label="单赛分析标签">{participationTabs.map(value => { const next = new URLSearchParams(query); next.set("tab", value); return <Link key={value} aria-current={tab === value ? "page" : undefined} className={`rounded-md border px-4 py-2 ${tab === value ? "bg-primary text-primary-foreground" : ""}`} href={`?${next}`}>{titles[value]}</Link>; })}</nav>
-    <ParticipationReadState {...read} />{data && <>{tab === "trend" ? <TrendView competitionId={competitionId} query={query} canRead={data.capabilities.canReadParticipants} /> : tab === "overview" ? <><ParticipationProvenance data={data} /><ParticipationOverviewPanel data={data} /></> : <ParticipationPanel title={titles[tab]}><p>该标签由对应专项交付，尚未提供可用数据。</p></ParticipationPanel>}</>}
+    <ParticipationReadState {...read} />{data && <>{tab === "distribution" ? <DistributionView competitionId={competitionId} query={query} canRead={data.capabilities.canReadParticipants} /> : tab === "trend" ? <TrendView competitionId={competitionId} query={query} canRead={data.capabilities.canReadParticipants} /> : tab === "overview" ? <><ParticipationProvenance data={data} /><ParticipationOverviewPanel data={data} /></> : <ParticipationPanel title={titles[tab]}><p>该标签由对应专项交付，尚未提供可用数据。</p></ParticipationPanel>}</>}
   </div>;
 }
