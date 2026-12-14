@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePortalSession } from "@/components/notifications/notice-popup";
 import { HttpRequestError, isAbortError, requestJSON } from "@/lib/http-client";
-import type { ParticipationMetadata } from "@/lib/admin/analytics-types";
-import { analyticsDate, analyticsErrorMessage, participationBasisLabels, registrationLabels } from "@/lib/admin/participation-query";
+import type { ParticipationMetadata, ParticipationTrend } from "@/lib/admin/analytics-types";
+import { analyticsDate, analyticsErrorMessage, analyticsRate, participationBasisLabels, registrationLabels } from "@/lib/admin/participation-query";
+import { cn } from "@/lib/utils";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
@@ -40,6 +42,43 @@ export function useParticipationRead<T>(path: string | null, jsonBody?: string) 
   if (state && !current) setState(null);
   return { data: current?.data ?? null, error: session.status === "error" ? "无法确认当前会话，请刷新。" : session.status === "ready" && !identity ? analyticsErrorMessage(session.user ? 403 : 401) : current?.error ?? null,
     status: current?.status, loading: !!path && !current, refresh: () => { request.current?.abort(); setState(null); setRevision(value => value + 1); } };
+}
+
+export function ParticipationTable({ className, ...props }: React.ComponentProps<typeof Table>) {
+  return (
+    <Table
+      className={cn("caption-top text-left tabular-nums [&_td]:whitespace-normal [&_th]:whitespace-normal", className)}
+      {...props}
+    />
+  );
+}
+
+export function LifecycleTable({ caption, rows, fractionLabel }: {
+  caption: string;
+  rows: ParticipationTrend["lifecycle"];
+  fractionLabel?: string;
+}) {
+  return (
+    <ParticipationTable>
+      <caption>{caption}</caption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">进度 τ</TableHead>
+          <TableHead scope="col">窗口累计（人）</TableHead>
+          {fractionLabel && <TableHead scope="col">{fractionLabel}</TableHead>}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map(row => (
+          <TableRow key={row.tau}>
+            <TableHead scope="row">{analyticsRate(row.tau)}</TableHead>
+            <TableCell>{row.count}</TableCell>
+            {fractionLabel && <TableCell>{analyticsRate(row.fraction)}</TableCell>}
+          </TableRow>
+        ))}
+      </TableBody>
+    </ParticipationTable>
+  );
 }
 
 export function ParticipationPanel({ title, children }: { title: string; children: ReactNode }) {

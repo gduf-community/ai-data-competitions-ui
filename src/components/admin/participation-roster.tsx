@@ -1,5 +1,6 @@
 "use client";
 
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { analyticsDate, analyticsErrorMessage, groupLabel, registrationLabels } 
 import { fetchWithCsrf } from "@/lib/security/csrf-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ParticipationPanel, ParticipationProvenance, ParticipationReadState, useParticipationRead } from "./participation-shared";
+import { ParticipationTable, ParticipationPanel, ParticipationProvenance, ParticipationReadState, useParticipationRead } from "./participation-shared";
 
 const roles: Record<string, string> = { applicant: "申请人", leader: "队长", member: "队员", individual: "个人" };
 export function ParticipantView({ competitionId, query, canExport }: {
@@ -107,17 +108,17 @@ export function ParticipantView({ competitionId, query, canExport }: {
       {canExport && <p className="text-sm text-muted-foreground">每分钟最多 10 次，最多 500 人、扫描 10,000 条报名。超限时请缩小筛选范围。</p>}
       {exportState.error && <p role="alert">{exportState.error}</p>}
       {!data.participants.length ? <p role="status">当前条件下没有可识别的学生。</p> :
-        <div className="overflow-x-auto"><table className="w-full min-w-[50rem] text-left text-sm"><caption>每名学生在本赛只占一行，选择姓名查看全部获授权关联。</caption>
-          <thead><tr>{["姓名", "学院 / 专业 / 年级", "首次提交", "角色与队伍", "状态", "关联"].map(label => <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead>
-          <tbody>{data.participants.map(person => <tr key={person.participantId} className="border-t">
-            <th scope="row" className="p-2"><button className="underline" aria-expanded={selected === person.participantId} onClick={() => select(selected === person.participantId ? null : person.participantId)}>{person.name ?? "姓名未知"}</button></th>
-            <td className="p-2">{[person.college, person.major, person.grade].map(groupLabel).join(" / ")}</td>
-            <td className="p-2">{analyticsDate(person.firstSubmittedAt)}</td>
-            <td className="p-2">{person.roles.map(role => roles[role] ?? role).join("、")} · {person.teamNames.join("、") || "未提供队名"}</td>
-            <td className="p-2">{person.statuses.map(status => registrationLabels[status] ?? status).join("、")}</td>
-            <td className="p-2">{person.platformLinked ? "已关联平台" : "未关联平台"} · {person.relationCount} 条</td>
-          </tr>)}</tbody>
-        </table></div>}
+        <ParticipationTable className="min-w-[50rem]"><caption>每名学生在本赛只占一行，选择姓名查看全部获授权关联。</caption>
+          <TableHeader><TableRow>{["姓名", "学院 / 专业 / 年级", "首次提交", "角色与队伍", "状态", "关联"].map(label => <TableHead key={label} scope="col">{label}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{data.participants.map(person => <TableRow key={person.participantId}>
+            <TableHead scope="row"><Button variant="link" className="h-auto whitespace-normal p-0 text-left" aria-expanded={selected === person.participantId} onClick={() => select(selected === person.participantId ? null : person.participantId)}>{person.name ?? "姓名未知"}</Button></TableHead>
+            <TableCell>{[person.college, person.major, person.grade].map(groupLabel).join(" / ")}</TableCell>
+            <TableCell>{analyticsDate(person.firstSubmittedAt)}</TableCell>
+            <TableCell>{person.roles.map(role => roles[role] ?? role).join("、")} · {person.teamNames.join("、") || "未提供队名"}</TableCell>
+            <TableCell>{person.statuses.map(status => registrationLabels[status] ?? status).join("、")}</TableCell>
+            <TableCell>{person.platformLinked ? "已关联平台" : "未关联平台"} · {person.relationCount} 条</TableCell>
+          </TableRow>)}</TableBody>
+        </ParticipationTable>}
       <nav aria-label="人员分页" className="flex flex-wrap items-center gap-3">
         <Button variant="outline" disabled={!pages.length || exportState.busy} onClick={() => { select(null); setPages(pages.slice(0, -1)); }}>上一页</Button>
         <span>第 {pages.length + 1} 页</span>

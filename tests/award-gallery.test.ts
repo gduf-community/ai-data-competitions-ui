@@ -9,6 +9,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as awardGallery from "../src/lib/award-gallery";
 import type { AwardCompetitionCertificates, AwardUserCertificates } from "../src/lib/contracts/award-gallery";
 import { permittedBrowserRequest } from "../src/lib/web-transport";
+import { Button } from "../src/components/ui/button";
+import { buildAwardPictureSources } from "../src/components/marketing/certificate-card";
 import { AwardCompetition } from "../src/components/marketing/award-gallery/competition";
 import { AwardOverview } from "../src/components/marketing/award-gallery/overview";
 import { AwardYear } from "../src/components/marketing/award-gallery/year";
@@ -71,7 +73,7 @@ test("overview year directory ascends, scrolls without hashes and marks the curr
     ],
   } }));
   assert.match(html, /aria-label="获奖年份目录"/);
-  assert.match(html, /<button type="button"/);
+  assert.match(html, /<button\b[^>]*\btype="button"/);
   assert.doesNotMatch(html, /href="#award-year-/);
   assert.match(html, /id="award-year-2030"/);
   assert.match(html, /id="award-year-2029"/);
@@ -309,19 +311,25 @@ test("new public server reads remain precise and are not browser capabilities", 
 
 test("data error retry refreshes server data before resetting its boundary", () => {
   const actions: string[] = [];
-  const ErrorPage = (evaluate("src/app/awards/error.tsx", {
+  const { PageLoadError } = evaluate("src/components/shared/page-load-error.tsx", {
     react: { useTransition: () => [false, (callback: () => void) => callback()] },
     "next/navigation": { useRouter: () => ({ refresh: () => actions.push("refresh") }) },
-    "next/link": link,
-  }) as { default: (props: { reset: () => void }) => React.ReactElement }).default;
-  const tree = ErrorPage({ reset: () => actions.push("reset") });
+  }) as { PageLoadError: (props: { reset: () => void }) => React.ReactElement };
   function clickRetry(node: React.ReactNode): boolean {
     if (!React.isValidElement<{ children?: React.ReactNode; onClick?: () => void }>(node)) return false;
-    if (node.type === "button") { node.props.onClick!(); return true; }
+    if (node.type === PageLoadError) return clickRetry(PageLoadError(node.props as { reset: () => void }));
+    if (node.type === Button && node.props.onClick) { node.props.onClick(); return true; }
     return React.Children.toArray(node.props.children).some(clickRetry);
   }
-  assert.equal(clickRetry(tree), true);
-  assert.deepEqual(actions, ["refresh", "reset"]);
+  for (const file of ["awards", "hall-of-fame", "profile/[id]", "me/achievements"]) {
+    const ErrorPage = (evaluate(`src/app/${file}/error.tsx`, {
+      "@/components/shared/page-load-error": { PageLoadError },
+      "next/link": link,
+    }) as { default: (props: { reset: () => void }) => React.ReactElement }).default;
+    actions.length = 0;
+    assert.equal(clickRetry(ErrorPage({ reset: () => actions.push("reset") })), true, file);
+    assert.deepEqual(actions, ["refresh", "reset"], file);
+  }
 });
 
 test("overview keeps zero counts visible and does not sum repeated competitions across years", () => {
@@ -346,6 +354,35 @@ test("overview keeps zero counts visible and does not sum repeated competitions 
   for (const [year, id] of [[2029, competitionId], [2030, competitionId], [2030, otherId]]) assert.ok(html.includes(`href="/awards/year/${year}/${id}"`));
 });
 
+test("the year directory keeps the first visible year across partial observer updates and a jump to the top", () => {
+  const active: number[] = [];
+  const sections = [2024, 2025, 2026].map(year => ({ getAttribute: () => String(year) }));
+  type Entry = { target: typeof sections[number]; isIntersecting: boolean };
+  let notify: (entries: Entry[]) => void;
+  class Observer {
+    constructor(callback: typeof notify) { notify = callback; }
+    observe() {}
+    disconnect() {}
+  }
+  const { AwardYearToc } = evaluate("src/components/marketing/award-gallery/year-toc.tsx", {
+    react: { useState: (value: number) => [value, (next: number) => active.push(next)], useEffect: (effect: () => void) => effect() },
+  }, {
+    IntersectionObserver: Observer,
+    document: { getElementById: (id: string) => sections.find(section => id === "award-year-" + section.getAttribute()) },
+  }) as { AwardYearToc: (props: { years: Array<{ year: number; competitionCount: number }> }) => React.ReactElement };
+  AwardYearToc({ years: [2024, 2025, 2026].map(year => ({ year, competitionCount: 2 })) });
+  const entry = (index: number, isIntersecting: boolean) => ({ target: sections[index], isIntersecting });
+  notify!([entry(0, true)]);
+  notify!([entry(1, true)]);
+  assert.equal(active.at(-1), 2024);
+  notify!([entry(0, false)]);
+  assert.equal(active.at(-1), 2025);
+  notify!([entry(1, false), entry(2, true)]);
+  assert.equal(active.at(-1), 2026);
+  notify!([entry(0, true), entry(2, false)]);
+  assert.equal(active.at(-1), 2024);
+});
+
 test("overview year buttons still scroll when IntersectionObserver is unavailable", () => {
   const effects: Array<() => unknown> = [];
   const scrolled: unknown[] = [];
@@ -360,7 +397,7 @@ test("overview year buttons still scroll when IntersectionObserver is unavailabl
   assert.doesNotThrow(() => effects.forEach(effect => effect()));
   function clickYear(node: React.ReactNode): boolean {
     if (!React.isValidElement<{ children?: React.ReactNode; onClick?: () => void }>(node)) return false;
-    if (node.type === "button") { node.props.onClick!(); return true; }
+    if (node.type === Button) { node.props.onClick!(); return true; }
     return React.Children.toArray(node.props.children).some(clickYear);
   }
   assert.equal(clickYear(tree), true);
@@ -437,6 +474,33 @@ test("all 24 C images are discoverable in SSR without raising priority", () => {
   assert.equal((html.match(/<img /g) ?? []).length, 24);
   assert.equal((html.match(/loading="lazy"/g) ?? []).length, 24);
   assert.doesNotMatch(html, /fetchpriority="high"|rel="preload"/i);
+});
+
+test("personal gallery defers images after the fourth across groups and keeps personal page links", () => {
+  const awards = Array.from({ length: 6 }, (_, index) => ({
+    ...page.awards[0], id: `fixture-${index}`, level: index < 3 ? "一等奖" : "二等奖",
+  }));
+  const data: AwardUserCertificates = {
+    userId: competitionId, userName: "合成用户", certificateCount: 30, filteredCertificateCount: 30,
+    levels: ["一等奖", "二等奖"].map(level => ({ level, certificateCount: 15 })),
+    awards, page: { limit: 24, pageNumber: 2, pageCount: 2 },
+  };
+  const html = renderToStaticMarkup(React.createElement(UserAwardGallery, { data }));
+  assert.equal((html.match(/<img /g) ?? []).length, 4);
+  assert.equal((html.match(/href="\/awards\/fixture-/g) ?? []).length, 6);
+  assert.ok(html.includes(`action="/profile/${competitionId}/awards"`));
+  assert.doesNotMatch(html, /查看相关比赛|cursor=/);
+});
+
+test("desktop gallery sources never overstate pixel density in a four-column PageMain", () => {
+  const sources = ([320, 960, 1920] as const).map(maxDimension => ({ maxDimension, imageUrl: `/certificate-${maxDimension}` }));
+  const desktop = buildAwardPictureSources(sources, "gallery")?.at(-1);
+  assert.ok(desktop);
+  const slot = 296; // Four columns inside the 1280px container, with 24px padding and 16px gaps.
+  const densities = desktop.srcSet.split(", ").map(entry => Number.parseFloat(entry.split(" ")[1]));
+  for (const [i, { maxDimension }] of sources.entries()) {
+    assert.ok(densities[i] <= maxDimension / slot, `${maxDimension}px is advertised as ${densities[i]}x for a ${slot}px slot`);
+  }
 });
 
 test("gallery accepts only bounded existing image tiers and keeps legacy responses valid", () => {

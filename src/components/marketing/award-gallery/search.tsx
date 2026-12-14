@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { z } from "zod";
+import { EmptyState } from "@/components/shared/empty-state";
+import { ListPagination } from "@/components/shared/list-pagination";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { SearchQueryForm } from "@/components/shared/search-query-form";
 import { galleryHref, parseAwardLevelFilters } from "@/lib/award-gallery";
 import { isHallOfFameHierarchyEnabled } from "@/lib/hall-of-fame";
@@ -28,7 +32,7 @@ export async function honorSearch(raw: HonorParams, scope: { year?: number; comp
   }
   const levels = parseAwardLevelFilters(raw.levels);
   const excluded = parseAwardLevelFilters(raw.excludeLevels);
-  const reset = <Link href={path} className="inline-flex min-h-11 items-center underline">重置全部</Link>;
+  const reset = <Button asChild variant="link" className="min-h-11 px-0"><Link href={path}>重置全部</Link></Button>;
   let query;
   try {
     query = parseSearchQuery(params);
@@ -77,38 +81,42 @@ export async function honorSearch(raw: HonorParams, scope: { year?: number; comp
     {form}
     <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
       <p role="status" aria-live="polite">共匹配 {data.total} {scope.hall ? "人" : "份证书"} · 本页 {data.items.length} 条</p>
-      {filters.size > 0 && <Link href={href(1, path, new URLSearchParams())} className="break-words rounded-full border px-3 py-2">
-        {levels ? "仅看" : "排除"} {(levels ?? excluded)?.join("、")} ×
-      </Link>}
-    </div>
-    {!data.items.length && <p className="rounded-xl border border-dashed p-6">没有匹配结果，请修改关键词或清除筛选。 {reset}</p>}
-    <ul className="grid gap-4 sm:grid-cols-2">
-      {data.items.map(({ item }) => <li key={item.id} id={`hit-${item.id}`} className="min-w-0 scroll-mt-24 space-y-2 rounded-xl border bg-card p-4 break-words">
-        {"names" in item ? <>
-          <Link href={`/awards/${item.id}?from=${encodeURIComponent(href(query.page))}`} prefetch={false}
-            className="block space-y-2 rounded-sm focus-visible:outline-2 focus-visible:outline-primary">
-            <h2 className="font-semibold">{item.competitionTitle}</h2>
-            {item.currentTitle !== item.competitionTitle && <p className="text-sm text-muted-foreground">现名 {item.currentTitle}</p>}
-            <p className="text-sm text-primary">{item.year} 年 · {item.awardLabel}</p>
-            <p className="text-sm">{item.names.join("、")}</p>
+      {filters.size > 0 && (
+        <Button asChild variant="outline" className="h-auto max-w-full rounded-full whitespace-normal [overflow-wrap:anywhere]">
+          <Link href={href(1, path, new URLSearchParams())}>
+            {levels ? "仅看" : "排除"} {(levels ?? excluded)?.join("、")} ×
           </Link>
-          <div className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
-            {!scope.year && <Link className="inline-flex min-h-11 items-center underline" href={href(1, galleryHref({ year: item.year }))}>仅看 {item.year} 年</Link>}
-            {!scope.competition && <Link className="inline-flex min-h-11 items-center underline" href={href(1, galleryHref({ year: item.year, competition: item.competitionId }))}>仅看本赛事</Link>}
-            {!filters.size && <Link className="inline-flex min-h-11 items-center underline" href={href(1, path, new URLSearchParams({ levels: item.level }))}>仅看{item.level}</Link>}
-          </div>
-        </> : <Link href={isHallOfFameHierarchyEnabled() ? `/hall-of-fame/people/${item.userId}` : `/profile/${item.userId}`}
-          prefetch={false} className="block space-y-2">
-          <h2 className="font-semibold">{item.name}</h2>
-          <p className="text-sm text-primary">{[item.tag, item.college].filter(Boolean).join(" · ")}</p>
-          {item.bio && <p className="line-clamp-3 text-sm text-muted-foreground">{item.bio}</p>}
-        </Link>}
-      </li>)}
+        </Button>
+      )}
+    </div>
+    {!data.items.length && <EmptyState title="没有匹配结果" description="请修改关键词或清除筛选。" action={reset} />}
+    <ul className="grid gap-4 sm:grid-cols-2">
+      {data.items.map(({ item }) => <Card asChild key={item.id} className="min-w-0 gap-2 p-4 break-words">
+        <li id={`hit-${item.id}`}>
+          {"names" in item ? <>
+            <Link href={`/awards/${item.id}?from=${encodeURIComponent(href(query.page))}`} prefetch={false}
+              className="block space-y-2 rounded-sm focus-visible:outline-2 focus-visible:outline-primary">
+              <h2 className="font-semibold">{item.competitionTitle}</h2>
+              {item.currentTitle !== item.competitionTitle && <p className="text-sm text-muted-foreground">现名 {item.currentTitle}</p>}
+              <p className="text-sm text-primary dark:text-secondary-foreground">{item.year} 年 · {item.awardLabel}</p>
+              <p className="text-sm">{item.names.join("、")}</p>
+            </Link>
+            <div className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+              {!scope.year && <Link className="inline-flex min-h-11 items-center underline" href={href(1, galleryHref({ year: item.year }))}>仅看 {item.year} 年</Link>}
+              {!scope.competition && <Link className="inline-flex min-h-11 items-center underline" href={href(1, galleryHref({ year: item.year, competition: item.competitionId }))}>仅看本赛事</Link>}
+              {!filters.size && <Link className="inline-flex min-h-11 items-center underline" href={href(1, path, new URLSearchParams({ levels: item.level }))}>仅看{item.level}</Link>}
+            </div>
+          </> : <Link href={isHallOfFameHierarchyEnabled() ? `/hall-of-fame/people/${item.userId}` : `/profile/${item.userId}`}
+            prefetch={false} className="block space-y-2">
+            <h2 className="font-semibold">{item.name}</h2>
+            <p className="text-sm text-primary dark:text-secondary-foreground">{[item.tag, item.college].filter(Boolean).join(" · ")}</p>
+            {item.bio && <p className="line-clamp-3 text-sm text-muted-foreground">{item.bio}</p>}
+          </Link>}
+        </li>
+      </Card>)}
     </ul>
-    <nav aria-label="搜索结果分页" className="mt-6 flex flex-wrap items-center gap-5 text-sm">
-      {query.page > 1 && <Link className="inline-flex min-h-11 items-center underline" href={href(Math.min(query.page - 1, pages))}>上一页</Link>}
-      <span>第 {query.page} 页 / 共 {pages} 页</span>
-      {query.page < pages && <Link className="inline-flex min-h-11 items-center underline" href={href(query.page + 1)}>下一页</Link>}
-    </nav>
+    <div className="mt-6">
+      <ListPagination label="搜索结果分页" page={query.page} pages={pages} href={page => href(Math.min(page, pages))} />
+    </div>
   </> };
 }

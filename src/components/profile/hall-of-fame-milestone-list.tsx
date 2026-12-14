@@ -3,6 +3,8 @@ import { ArrowLeft, Award, BookOpen, Calendar, History } from "lucide-react";
 
 import { userAwardsHref } from "@/components/marketing/award-gallery/user";
 import { CertificateCard } from "@/components/marketing/certificate-card";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shared/empty-state";
 import { LazyFillImage } from "@/components/shared/lazy-fill-image";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -71,21 +73,17 @@ export function HallOfFameMilestoneList({
   return (
     <section className="space-y-4" aria-labelledby="hof-milestones-heading">
       <div className="flex items-center gap-2">
-        <History className="size-5 text-slate-700" />
+        <History className="size-5 text-foreground" />
         <h2
           id="hof-milestones-heading"
-          className="text-lg font-semibold text-slate-950"
+          className="text-lg font-semibold text-foreground"
         >
           入选与等级调整经历
         </h2>
       </div>
 
       {!milestones || milestones.length === 0 ? (
-        <Card className="border-dashed border-slate-300 bg-white/86">
-          <CardContent className="p-6 text-center">
-            <p className="text-sm text-slate-500">入选与等级调整履历待补录</p>
-          </CardContent>
-        </Card>
+        <EmptyState title="入选与等级调整履历待补录" />
       ) : (
         <ol className="space-y-3">
           {milestones.map((item) => {
@@ -93,26 +91,22 @@ export function HallOfFameMilestoneList({
               item.eventType === "promoted" ? "调整年份" : "入选年份";
             return (
               <li key={item.id}>
-                <Card className="border-slate-200/70 bg-white/92 shadow-sm">
+                <Card className="py-0 shadow-sm">
                   <CardContent className="space-y-2.5 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge
-                          variant="secondary"
-                          className={
-                            item.eventType === "promoted"
-                              ? "rounded-full bg-indigo-50 text-indigo-700 hover:bg-indigo-50"
-                              : "rounded-full bg-amber-50 text-amber-800 hover:bg-amber-50"
-                          }
+                          variant={item.eventType === "promoted" ? "secondary" : "outline"}
+                          className="rounded-full"
                         >
                           {HALL_OF_FAME_MILESTONE_TYPE_LABELS[item.eventType]}
                         </Badge>
-                        <span className="text-sm font-semibold text-slate-950">
+                        <span className="text-sm font-semibold text-foreground">
                           {formatMilestoneTransition(item)}
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="size-3.5" />
                           取得成绩年份：{item.achievementYear} 年
@@ -124,7 +118,7 @@ export function HallOfFameMilestoneList({
                       </div>
                     </div>
 
-                    <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
+                    <p className="whitespace-pre-wrap break-words text-sm leading-6 text-foreground">
                       {item.reason}
                     </p>
                   </CardContent>
@@ -151,20 +145,16 @@ export function ProfileAwardsSection({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Award className="size-5 text-slate-700" />
-          <h2 className="text-lg font-semibold text-slate-950">获奖证书</h2>
+          <Award className="size-5 text-foreground" />
+          <h2 className="text-lg font-semibold text-foreground">获奖证书</h2>
           {total > 0 ? (
-            <span className="text-sm text-slate-500">共 {total} 份</span>
+            <span className="text-sm text-muted-foreground">共 {total} 份</span>
           ) : null}
         </div>
         {total > 0 ? (
-          <Link
-            href={userAwardsHref(userId)}
-            prefetch={false}
-            className="inline-flex min-h-9 items-center rounded-full border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-          >
-            详情
-          </Link>
+          <Button asChild variant="outline">
+            <Link href={userAwardsHref(userId)} prefetch={false}>详情</Link>
+          </Button>
         ) : null}
       </div>
 
@@ -180,11 +170,7 @@ export function ProfileAwardsSection({
           ))}
         </div>
       ) : (
-        <Card className="border-dashed border-slate-300 bg-white/86">
-          <CardContent className="p-8 text-center">
-            <p className="text-sm text-slate-500">暂无公开获奖证书</p>
-          </CardContent>
-        </Card>
+        <EmptyState title="暂无公开获奖证书" />
       )}
     </div>
   );
@@ -226,15 +212,11 @@ export function PublicProfileContent({
 
   return (
     <div className="space-y-10">
-      <Link
-        href="/hall-of-fame"
-        className="inline-flex items-center gap-1.5 rounded-md text-sm text-slate-500 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-      >
-        <ArrowLeft className="size-4" />
-        返回名人堂
-      </Link>
+      <Button asChild variant="ghost">
+        <Link href="/hall-of-fame"><ArrowLeft />返回名人堂</Link>
+      </Button>
 
-      <Card className="border-slate-200/70 bg-white/92 shadow-sm">
+      <Card className="py-0 shadow-sm">
         <CardContent className="flex flex-col items-center gap-6 p-6 text-center sm:flex-row sm:items-start sm:p-8 sm:text-left">
           <div className="relative aspect-[3/4] w-28 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-gradient-to-br from-blue-50 to-indigo-100 sm:w-32">
             {safePortraitSrc ? (
@@ -255,22 +237,18 @@ export function PublicProfileContent({
 
           <div className="min-w-0 flex-1 space-y-2.5">
             <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <h1 className="break-words text-2xl font-bold text-slate-950">
+              <h1 className="break-words text-2xl font-bold text-foreground">
                 {displayName}
               </h1>
               {profile.hallOfFame.level ? (
-                <Badge className="rounded-full bg-slate-900 text-white hover:bg-slate-900">
+                <Badge className="rounded-full">
                   {getHallOfFameLevelMeta(profile.hallOfFame.level).name}
                 </Badge>
               ) : null}
               {profile.hallOfFame.memberStatus ? (
                 <Badge
-                  variant="outline"
-                  className={
-                    profile.hallOfFame.memberStatus === "serving"
-                      ? "rounded-full border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "rounded-full border-slate-200 bg-slate-100 text-slate-700"
-                  }
+                  variant={profile.hallOfFame.memberStatus === "serving" ? "secondary" : "outline"}
+                  className="rounded-full"
                 >
                   {HALL_OF_FAME_MEMBER_STATUS_LABELS[profile.hallOfFame.memberStatus]}
                 </Badge>
@@ -278,7 +256,7 @@ export function PublicProfileContent({
             </div>
 
             {academicMeta ? (
-              <p className="break-words text-sm text-slate-500">
+              <p className="break-words text-sm text-muted-foreground">
                 {academicMeta}
               </p>
             ) : null}
@@ -286,7 +264,7 @@ export function PublicProfileContent({
             {profile.hallOfFame.tag ? (
               <Badge
                 variant="secondary"
-                className="max-w-full whitespace-normal rounded-full bg-amber-50 text-amber-800 hover:bg-amber-50"
+                className="max-w-full whitespace-normal rounded-full"
               >
                 <Award className="mr-1 size-3 shrink-0" />
                 <span className="break-words">{profile.hallOfFame.tag}</span>
@@ -294,7 +272,7 @@ export function PublicProfileContent({
             ) : null}
 
             {profile.hallOfFame.bio ? (
-              <p className="max-w-2xl whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">
+              <p className="max-w-2xl whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">
                 {profile.hallOfFame.bio}
               </p>
             ) : null}
@@ -309,15 +287,12 @@ export function PublicProfileContent({
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BookOpen className="size-5 text-slate-700" />
-            <h2 className="text-lg font-semibold text-slate-950">经验展示</h2>
+            <BookOpen className="size-5 text-foreground" />
+            <h2 className="text-lg font-semibold text-foreground">经验展示</h2>
           </div>
-          <Link
-            href={`/read/profiles/${encodeURIComponent(profile.id)}/experiences`}
-            className="text-sm text-slate-600 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-          >
-            简洁阅读
-          </Link>
+          <Button asChild variant="link" className="px-0">
+            <Link href={`/read/profiles/${encodeURIComponent(profile.id)}/experiences`}>简洁阅读</Link>
+          </Button>
         </div>
 
         {profile.experiencePosts.length > 0 ? (
@@ -326,27 +301,27 @@ export function PublicProfileContent({
               <Link
                 key={post.id}
                 href={`/profile/${encodeURIComponent(profile.id)}/experiences/${encodeURIComponent(post.id)}`}
-                className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <Card className="h-full border-slate-200/70 bg-white/92 shadow-sm transition-shadow hover:shadow-md">
+                <Card className="h-full py-0 shadow-sm transition-shadow hover:shadow-md">
                   <CardContent className="flex flex-col gap-3 p-5">
-                    <h3 className="break-words text-base font-semibold text-slate-950">
+                    <h3 className="break-words text-base font-semibold text-foreground">
                       {post.title}
                     </h3>
                     {post.awardLevel ? (
                       <Badge
                         variant="secondary"
-                        className="w-fit rounded-full bg-blue-50 text-blue-700 hover:bg-blue-50"
+                        className="rounded-full"
                       >
                         {post.awardLevel}
                       </Badge>
                     ) : null}
                     {post.competitionTitle ? (
-                      <p className="text-sm text-slate-500">
+                      <p className="text-sm text-muted-foreground">
                         {post.competitionTitle}
                       </p>
                     ) : null}
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-muted-foreground">
                       发布于 {post.publishedAt}
                     </p>
                   </CardContent>
@@ -355,11 +330,7 @@ export function PublicProfileContent({
             ))}
           </div>
         ) : (
-          <Card className="border-dashed border-slate-300 bg-white/86">
-            <CardContent className="p-8 text-center">
-              <p className="text-sm text-slate-500">暂无经验文章</p>
-            </CardContent>
-          </Card>
+          <EmptyState title="暂无经验文章" />
         )}
       </div>
     </div>

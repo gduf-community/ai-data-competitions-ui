@@ -21,13 +21,16 @@ interface CertificateCardProps {
   nearViewport?: boolean;
 }
 
+// PageMain at max-w-7xl, less horizontal padding and three gaps across four columns.
+const desktopGallerySlot = (1280 - 2 * 24 - 3 * 16) / 4;
+
 /** Density labels use the scene's CSS long-edge bound, never an invented intrinsic width. */
 export function buildAwardPictureSources(sources: AwardShowcaseRow["imageSources"], layout: "gallery" | "featured" | "detail") {
   const candidates = sources?.filter(source => source.imageUrl);
   if (!candidates?.length) return undefined;
   // Existing 4:3 slots and grid breakpoints; bounds include the 16px-root max-width/padding/gaps.
   const bounds = layout === "gallery"
-    ? [["(max-width: 352px)", 320], ["(max-width: 512px)", 480], ["(max-width: 639px)", 608], ["(max-width: 1023px)", 480], ["(max-width: 1279px)", 400], ["(min-width: 0px)", 264]] as const
+    ? [["(max-width: 352px)", 320], ["(max-width: 512px)", 480], ["(max-width: 639px)", 608], ["(max-width: 1023px)", 480], ["(max-width: 1279px)", 400], ["(min-width: 0px)", desktopGallerySlot]] as const
     : layout === "featured"
       ? [["(max-width: 639px)", 300], ["(max-width: 687px)", 320], ["(max-width: 767px)", 360], ["(max-width: 1023px)", 320], ["(max-width: 1375px)", 320], ["(min-width: 0px)", 328]] as const
       : [["(max-width: 352px)", 320], ["(max-width: 512px)", 480], ["(max-width: 767px)", 736], ["(max-width: 1007px)", 960], ["(max-width: 1023px)", 992], ["(min-width: 0px)", 720]] as const;
@@ -65,7 +68,7 @@ export function CertificateCard({ award, variant = "gallery", level, nearViewpor
             sourceSets={buildAwardPictureSources(award.imageSources, variant)}
             fallbackSrc={award.imageSources?.find(source => source.maxDimension === 960)?.imageUrl}
             alt={featured ? award.competitionTitle : `${award.competitionTitle} ${level ?? ""} ${members}获奖证书`}
-            sizes={featured ? "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" : "(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 270px"}
+            sizes={featured ? "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" : `(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, ${desktopGallerySlot}px`}
             className="object-contain"
             fallbackText="奖状图片暂不可用"
             fallbackClassName="px-4 text-center"

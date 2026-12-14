@@ -405,12 +405,21 @@ html {
     top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
   }
 
+  :root {
+    --portal-nav-space: calc(6rem + env(safe-area-inset-top, 0px));
+  }
+
+  /* Keep client navigation and in-page links below the fixed portal bar. */
+  html:has(.safe-nav-spacer) {
+    scroll-padding-top: var(--portal-nav-space);
+  }
+
   .safe-nav-spacer {
-    height: calc(6rem + env(safe-area-inset-top, 0px));
+    height: var(--portal-nav-space);
   }
 
   .safe-nav-pt {
-    padding-top: calc(6rem + env(safe-area-inset-top, 0px));
+    padding-top: var(--portal-nav-space);
   }
 
   .safe-nav-pt-lg {

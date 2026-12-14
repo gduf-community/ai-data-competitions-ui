@@ -1,5 +1,7 @@
 "use client";
 
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { NativeSelect } from "@/components/ui/select";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,7 +11,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CompetitionSelection } from "./participation-comparison";
-import { ParticipationPanel, ParticipationProvenance, ParticipationReadState, useParticipationRead } from "./participation-shared";
+import { ParticipationTable, ParticipationPanel, ParticipationProvenance, ParticipationReadState, useParticipationRead } from "./participation-shared";
 
 function CommonParticipants({ data, pair }: { data: ParticipationRelations; pair: ParticipationPair }) {
   const [page, setPage] = useState(1);
@@ -20,11 +22,11 @@ function CommonParticipants({ data, pair }: { data: ParticipationRelations; pair
   if (!read.data) return <ParticipationReadState {...read} />;
   const { participants, total, pageSize } = read.data;
   return <section aria-live="polite" className="rounded-md border p-4">
-    <table className="w-full text-left text-sm"><caption>两场赛事均授权可见的共同人员，共 {total} 人</caption>
-      <thead><tr>{["姓名", "学院", "专业", "年级"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-      <tbody>{participants.map((person, i) => <tr className="border-t" key={i}><th className="py-2" scope="row">{person.name ?? "姓名未知"}</th>
-        <td>{groupLabel(person.college)}</td><td>{groupLabel(person.major)}</td><td>{groupLabel(person.grade)}</td></tr>)}</tbody>
-    </table>
+    <ParticipationTable><caption>两场赛事均授权可见的共同人员，共 {total} 人</caption>
+      <TableHeader><TableRow>{["姓名", "学院", "专业", "年级"].map(label => <TableHead key={label} scope="col">{label}</TableHead>)}</TableRow></TableHeader>
+      <TableBody>{participants.map((person, i) => <TableRow key={i}><TableHead className="py-2" scope="row">{person.name ?? "姓名未知"}</TableHead>
+        <TableCell>{groupLabel(person.college)}</TableCell><TableCell>{groupLabel(person.major)}</TableCell><TableCell>{groupLabel(person.grade)}</TableCell></TableRow>)}</TableBody>
+    </ParticipationTable>
     <nav aria-label="共同人员分页" className="mt-3 flex gap-3">
       <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</Button><span>第 {page} 页</span>
       <Button disabled={page * pageSize >= total} onClick={() => setPage(page + 1)}>下一页</Button>
@@ -50,35 +52,33 @@ function RelationResults({ data, threshold, onThreshold }: {
     <ParticipationProvenance data={data} />
     <ParticipationPanel title="共同人数与 Jaccard 矩阵">
       <p className="text-sm">单元格依次显示共同平台学生人数和交并比。两赛均无人时交并比不适用，未注册或身份不明的成员不参与跨赛匹配。</p>
-      <div className="max-h-[32rem] overflow-auto">
-        <table className="w-full text-left text-sm tabular-nums"><caption>行与列均为已选比赛，交并比为交集除以并集。</caption>
-          <thead className="sticky top-0 z-10 bg-muted"><tr><th scope="col" className="p-3">赛事（人数）</th>
-            {data.nodes.map(node => <th className="min-w-32 p-3" key={node.competitionId} scope="col">{node.title}</th>)}</tr></thead>
-          <tbody>{data.nodes.map(node => <tr key={node.competitionId} className="border-t">
-            <th scope="row" className="sticky left-0 min-w-36 bg-background p-3">{node.title}（{node.count}）</th>
+      <ParticipationTable containerClassName="max-h-[32rem] overflow-auto"><caption>行与列均为已选比赛，交并比为交集除以并集。</caption>
+          <TableHeader className="sticky top-0 z-10 bg-muted"><TableRow><TableHead scope="col" className="p-3">赛事（人数）</TableHead>
+            {data.nodes.map(node => <TableHead className="min-w-32 p-3" key={node.competitionId} scope="col">{node.title}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{data.nodes.map(node => <TableRow key={node.competitionId}>
+            <TableHead scope="row" className="sticky left-0 min-w-36 bg-background p-3">{node.title}（{node.count}）</TableHead>
             {data.nodes.map(other => {
               const pair = found.get(pairKey(node.competitionId, other.competitionId));
-              return <td className="p-3" key={other.competitionId}>{pair ? <>{pair.intersection} 人<br />{analyticsRate(pair.jaccard)}</> : "数据缺失"}</td>;
+              return <TableCell className="p-3" key={other.competitionId}>{pair ? <>{pair.intersection} 人<br />{analyticsRate(pair.jaccard)}</> : "数据缺失"}</TableCell>;
             })}
-          </tr>)}</tbody>
-        </table>
-      </div>
+          </TableRow>)}</TableBody>
+        </ParticipationTable>
     </ParticipationPanel>
     <ParticipationPanel title="共同报名表">
-      <label>查看指定比赛的关联 <select className="max-w-full rounded-md border bg-background p-2" value={focus} onChange={event => { setFocus(event.target.value); setSelected(""); }}>
+      <label>查看指定比赛的关联 <NativeSelect value={focus} onChange={event => { setFocus(event.target.value); setSelected(""); }}>
         <option value="">全部已选比赛</option>{data.nodes.map(node => <option key={node.competitionId} value={node.competitionId}>{node.title}</option>)}
-      </select></label>
-      <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-left text-sm"><caption>仅列不同比赛组合，含零交集。</caption>
-        <thead><tr>{["赛事组合", "共同人数", "并集人数", "Jaccard", "人员"].map(label => <th scope="col" key={label} className="p-2">{label}</th>)}</tr></thead>
-        <tbody>{pairs.map(pair => {
+      </NativeSelect></label>
+      <ParticipationTable className="min-w-[32rem]"><caption>仅列不同比赛组合，含零交集。</caption>
+        <TableHeader><TableRow>{["赛事组合", "共同人数", "并集人数", "Jaccard", "人员"].map(label => <TableHead scope="col" key={label}>{label}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>{pairs.map(pair => {
           const key = pairKey(pair.leftId, pair.rightId);
-          return <tr key={key} className="border-t"><th scope="row" className="p-2">{title(pair.leftId)} × {title(pair.rightId)}</th>
-            <td>{pair.intersection}</td><td>{pair.union}</td><td>{analyticsRate(pair.jaccard)}</td>
-            <td>{pair.canReadParticipants && pair.intersection > 0 ? <button className="underline" aria-expanded={selected === key} onClick={() => setSelected(selected === key ? "" : key)}>
-              {selected === key ? "关闭名单" : "查看共同人员"}</button> : "—"}</td>
-          </tr>;
-        })}</tbody>
-      </table></div>
+          return <TableRow key={key}><TableHead scope="row">{title(pair.leftId)} × {title(pair.rightId)}</TableHead>
+            <TableCell>{pair.intersection}</TableCell><TableCell>{pair.union}</TableCell><TableCell>{analyticsRate(pair.jaccard)}</TableCell>
+            <TableCell>{pair.canReadParticipants && pair.intersection > 0 ? <Button variant="link" className="h-auto whitespace-normal p-0 text-left" aria-expanded={selected === key} onClick={() => setSelected(selected === key ? "" : key)}>
+              {selected === key ? "关闭名单" : "查看共同人员"}</Button> : "—"}</TableCell>
+          </TableRow>;
+        })}</TableBody>
+      </ParticipationTable>
       {active && <><h3>{title(active.leftId)} 与 {title(active.rightId)} 的共同人员</h3><CommonParticipants key={selected} data={data} pair={active} /></>}
     </ParticipationPanel>
     <ParticipationPanel title="赛事关联网络">
@@ -114,7 +114,7 @@ export function ParticipationRelationsView() {
   const threshold = Number.isInteger(raw) && raw >= 1 && raw <= 10000000 ? raw : 1;
   const read = useParticipationRead<ParticipationRelations>(ready ? "/api/admin/analytics/relations?" + query : null);
   return <div className="space-y-6 px-4 lg:px-6">
-    <PageHeader eyebrow="竞赛数据分析" title="跨赛关联" description="在授权范围内查看平台学生的共同报名情况。" actions={<Link className="underline" href="/admin/analytics">返回单赛分析</Link>} />
+    <PageHeader eyebrow="竞赛数据分析" title="跨赛关联" description="在授权范围内查看平台学生的共同报名情况。" actions={<Button asChild variant="outline"><Link href="/admin/analytics">返回单赛分析</Link></Button>} />
     <CompetitionSelection max={20} />
     <ParticipationReadState {...read} />
     {read.data && <RelationResults key={query.toString()} data={read.data} threshold={threshold} onThreshold={value => {

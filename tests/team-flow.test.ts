@@ -33,6 +33,16 @@ test("team public projection strips identity markers before cards or hydration",
   assert.match(html, /\/teams\/11111111-1111-4111-8111-111111111111/);
 });
 
+test("team cards keep article semantics, status and the return filters in detail links", () => {
+  const filters = new URLSearchParams({ selectedSubTrack: "建模", recruiting: "1", page: "2" }).toString();
+  for (const [status, label] of [["recruiting", "招募中"], ["frozen", "报名名单已冻结"]] as const) {
+    const html = renderToStaticMarkup(createElement(TeamCard, { team: { ...team, status }, filters }));
+    assert.match(html, /<article\b[^>]*data-slot="card"/);
+    assert.ok(html.includes(`href="/teams/${teamId}?${filters.replaceAll("&", "&amp;")}"`));
+    assert.ok(html.includes(label));
+  }
+});
+
 test("team DTO readers distinguish malformed responses from genuine empty pages", () => {
   assert.equal(teamListSchema.safeParse({ items: [], total: 0, page: 1, pageSize: 20, enabled: false }).success, true);
   assert.equal(teamReviewListSchema.safeParse({ items: [], total: 0, page: 1, pageSize: 20, enabled: false, permissionCheckedAt: "now" }).success, true);

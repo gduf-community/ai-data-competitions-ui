@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LifecycleTable } from "../src/components/admin/participation-shared";
+import { GroupTable } from "../src/components/admin/participation-distribution";
 import { permittedBrowserRequest } from "../src/lib/web-transport";
 import { pairKey, visibleNetworkPairs, competitionSelection, rosterQuery, groupLabel, participantDrilldown, trendObservation, analyticsDateInput, analyticsDuration, analyticsErrorMessage, analyticsNumber, analyticsRate, participationQuery, participationTab } from "../src/lib/admin/participation-query";
 
@@ -108,4 +112,34 @@ test("symmetric relation lookup preserves empty unions and display thresholds ne
   assert.equal(input[2].jaccard, null);
   assert.equal(analyticsRate(input[2].jaccard), "不适用");
   assert.equal(input.length, 3);
+});
+
+test("group distribution keeps a single scroll container, sticky headers and scoped cells", () => {
+  const html = renderToStaticMarkup(createElement(GroupTable, {
+    title: "年级 × 专业", joint: true, rates: true,
+    rows: [{ grade: "2026", major: "统计学", count: 0, share: null, rateNumerator: 0, populationCount: 0, platformParticipationRate: null }],
+  }));
+  assert.equal((html.match(/data-slot="table-container"/g) ?? []).length, 1);
+  assert.match(html, /<div[^>]*max-h-96[^>]*overflow-auto[^>]*><table/);
+  assert.match(html, /<thead[^>]*sticky top-0/);
+  assert.match(html, /<th\b[^>]*scope="col"[^>]*>专业/);
+  assert.match(html, /<th\b[^>]*scope="row"[^>]*>2026/);
+  assert.match(html, /统计学/);
+  assert.match(html, /不适用/);
+  assert.doesNotMatch(html, /href=/);
+});
+
+test("lifecycle tables distinguish a hidden fraction from a visible but unavailable value", () => {
+  const rows = [{ tau: 0.5, count: 3, fraction: null }];
+  const render = (fractionLabel?: string) => renderToStaticMarkup(createElement(LifecycleTable, {
+    caption: "合成比赛的已观察进度", rows, fractionLabel,
+  }));
+  const single = render();
+  assert.match(single, /<th[^>]+scope="row"[^>]*>50\.0%<\/th>/);
+  assert.doesNotMatch(single, /最终比例|不适用/);
+  assert.equal((single.match(/<td\b/g) ?? []).length, 1);
+  const comparison = render("最终比例 F");
+  assert.match(comparison, /最终比例 F/);
+  assert.match(comparison, /不适用/);
+  assert.equal((comparison.match(/<td\b/g) ?? []).length, 2);
 });

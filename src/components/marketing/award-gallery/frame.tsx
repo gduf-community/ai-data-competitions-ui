@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PageMain } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { galleryHref } from "@/lib/award-gallery";
@@ -19,7 +20,8 @@ interface GalleryFrameProps {
 export function GalleryFrame({ stage, year, title, description, navigationKey = title, summary, children }: GalleryFrameProps) {
   const stages = ["年度总览", "年度比赛", "获奖证书"];
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-14 md:px-6 md:pt-8">
+    <PageMain>
+      <AwardGalleryHeading title={title} description={description} navigationKey={navigationKey} summary={summary} />
       <nav aria-label="荣誉展示页面层级" className="mb-5">
         <ol className="grid grid-cols-3 gap-3 sm:flex sm:gap-6">
           {stages.map((label, index) => {
@@ -30,7 +32,7 @@ export function GalleryFrame({ stage, year, title, description, navigationKey = 
               : previous && (index === 1 ? `返回${year}年比赛` : "返回年度总览");
             const className = cn(
               "flex min-h-14 w-full flex-col items-start justify-center gap-0.5 rounded-md px-1.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-3",
-              current && "bg-primary/10 font-semibold text-primary",
+              current && "bg-secondary font-semibold text-secondary-foreground",
               previous ? "text-foreground hover:bg-muted" : !current && "text-muted-foreground",
             );
             const content = (
@@ -53,15 +55,8 @@ export function GalleryFrame({ stage, year, title, description, navigationKey = 
           })}
         </ol>
       </nav>
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
-        <div className="min-w-0">
-          <AwardGalleryHeading title={title} navigationKey={navigationKey} />
-          <p className="mt-2 text-sm text-muted-foreground">{description}</p>
-        </div>
-        {summary}
-      </div>
       {children}
-    </main>
+    </PageMain>
   );
 }
 
@@ -76,7 +71,7 @@ export function GalleryAction({ href, children, className }: { href: string; chi
 export function GalleryCompetitionCard({ children }: { children: ReactNode }) {
   return (
     <AwardCardMotion>
-      <Card className="h-full gap-5 rounded-xl border-primary bg-background p-5">{children}</Card>
+      <Card className="h-full gap-5 border-border/60 p-5 transition-colors hover:border-primary/50">{children}</Card>
     </AwardCardMotion>
   );
 }
