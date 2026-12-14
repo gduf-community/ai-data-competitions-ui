@@ -1,1 +1,5 @@
-export default function TeamsLoading() { return <main className="safe-nav-pt mx-auto max-w-5xl p-6" role="status">正在读取队伍…</main>; }
+import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
+
+export default function TeamsLoading() {
+  return <LoadingStatus>正在读取队伍…</LoadingStatus>;
+}

@@ -22,7 +22,7 @@ export default async function MeLayout({
   }
 
   return (
-    <div className="relative min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#f3f8fd_40%,#eef4fb_100%)]">
+    <div className="relative min-h-screen bg-background bg-[linear-gradient(180deg,#f8fbff_0%,#f3f8fd_40%,#eef4fb_100%)] dark:bg-none">
       <NewNavbar
         currentUser={{ name: sessionUser.name, role: sessionUser.role }}
       />

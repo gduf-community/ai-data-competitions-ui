@@ -301,25 +301,47 @@ test("competition list uses a single paged request for latest and explicit years
   for (const selected of [undefined, "2025"]) {
     const requests = [];
     const Page = evaluate("src/app/competitions/page.tsx", {
-      "next/link": { default: ({ children, href }) => React.createElement("a", { href }, children) },
       "@/lib/search": search,
       "@/components/competitions/competition-card": { CompetitionCard: empty },
       "@/components/competitions/competition-filter-bar": { CompetitionFilterBar: empty },
-      "@/components/marketing/new-footer": { NewFooter: empty }, "@/components/marketing/new-navbar": { NewNavbar: empty },
-      "@/components/marketing/section": { Section: block }, "@/components/shared/empty-state": { EmptyState: empty },
-      "@/components/shared/page-header": { PageHeader: empty },
+      "@/components/marketing/portal-layout": block,
+      "@/components/shared/empty-state": { EmptyState: empty },
+      "@/components/shared/page-header": { PageHeader: empty, PageMain: block },
       "@/lib/competition-status": { publicCompetitionFilterStatuses: ["upcoming", "finished", "registration_open"] },
       "@/lib/web-api": { WebApiError: class extends Error {}, readAPI: async url => {
         requests.push(url); return { competitions: [], total: 0, years: [{ year: 2026, total: 1 }, { year: 2025, total: 1 }], resolvedYear: Number(selected ?? 2026), searchCapabilities: { regex: false } };
       } },
     }, { process: { env: {} }, URLSearchParams }).default;
-    await Page({ searchParams: Promise.resolve(selected ? { year: selected } : {}) });
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve(selected ? { year: selected } : {}) }));
+    assert.match(html, /aria-label="比赛分页"/);
+    assert.doesNotMatch(html, /下一页|上一页/);
     assert.equal(requests.length, 1);
     const query = new URL(requests[0], "https://example.invalid").searchParams;
     assert.equal(query.get("search"), "1");
     assert.equal(query.get("year"), selected ?? null);
     assert.equal(query.get("defaultYear"), selected ? null : "latest");
   }
+});
+
+test("competition list keeps its shell and recovery links for invalid filters and failed reads", async () => {
+  let reads = 0;
+  class WebApiError extends Error { publicMessage = "暂时无法读取比赛"; }
+  const Page = evaluate("src/app/competitions/page.tsx", {
+    "@/components/marketing/portal-layout": ({ children }) => React.createElement("div", { "data-portal": true }, children),
+    "@/lib/web-api": { WebApiError, readAPI: async () => { reads++; throw new WebApiError(); } },
+  }, { process: { env: {} }, URLSearchParams }).default;
+  for (const year of ["bad", ["2026", "2025"], "2026"]) {
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ year }) }));
+    assert.match(html, /data-portal="true"/);
+    assert.match(html, /<h1\b[^>]*>比赛列表<\/h1>/);
+    assert.match(html, /role="alert"/);
+    assert.match(html, /href="\/competitions"[^>]*>重置搜索/);
+    if (year === "2026") {
+      assert.match(html, /暂时无法读取比赛/);
+      assert.match(html, /href="\/competitions\?year=2026"[^>]*>重试搜索/);
+    } else assert.doesNotMatch(html, /重试搜索/);
+  }
+  assert.equal(reads, 1);
 });
 
 test("club detail requests only the selected tab page and a single overview", async () => {
@@ -357,4 +379,50 @@ test("public competition body does not wait for identity, while drafts still req
   status = "draft";
   assert.equal(await Promise.race([Page({ params: Promise.resolve({ id: "c" }) }).then(() => "rendered"), turn().then(() => "waiting")]), "waiting");
   assert.equal(authReads, 1);
+});
+
+test("team filters submit the native GET fields and preserve the query across pages", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const Page = evaluate("src/app/teams/page.tsx", {
+    "@/lib/web-api": { WebApiError: class extends Error {}, readAPI: async url =>
+      url.endsWith("/competition-options") ? { items: [{ id, title: "合成比赛", subTracks: ["建模"], maxTeamSize: 3 }], enabled: true }
+        : { items: [], total: 48, page: 2, pageSize: 20, enabled: true } },
+  }, { URLSearchParams }).default;
+  const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({
+    competitionId: id, selectedSubTrack: "建模", recruiting: "1", page: "2",
+  }) }));
+  assert.match(html, /<form\b(?=[^>]*method="GET")(?=[^>]*action="\/teams")/i);
+  assert.match(html, /<select\b[^>]*name="competitionId"/);
+  assert.match(html, /<option[^>]*selected=""[^>]*>合成比赛/);
+  assert.match(html, /<input[^>]*name="selectedSubTrack"[^>]*value="建模"/);
+  assert.match(html, /<input[^>]*name="recruiting"[^>]*checked=""/);
+  for (const page of [1, 3]) {
+    assert.ok(html.includes(`href="/teams?competitionId=${id}&amp;selectedSubTrack=${encodeURIComponent("建模")}&amp;recruiting=1&amp;page=${page}"`));
+  }
+});
+
+test("team review keeps stale records visible but disables approval during reload, errors and read-only mode", () => {
+  const data = {
+    items: [{ id: "application-1", teamId: "team-1", teamName: "合成队伍", competitionTitle: "合成比赛",
+      applicantName: "合成申请人", status: "pending_admin_review", createdAt: "2026-12-10T01:00:00Z" }],
+    total: 41, page: 2, pageSize: 20, enabled: true,
+  };
+  let resource;
+  const { TeamReviewWorkspace } = evaluate("src/components/teams/team-workspace.tsx", {
+    "@/hooks/use-json-resource": { useJSONResource: path => path.startsWith("/api/admin/") ? resource : {} },
+    "@/hooks/use-team-command": { useTeamCommand: () => ({ pending: false }) },
+  }, { URLSearchParams });
+  for (const state of [{}, { loading: true }, { error: "读取失败" }, { data: { ...data, enabled: false } }]) {
+    resource = { data, ...state };
+    const html = renderToStaticMarkup(React.createElement(TeamReviewWorkspace));
+    assert.match(html, /合成申请人/);
+    const approve = html.match(/<button\b[^>]*>确认加入队伍<\/button>/)?.[0];
+    assert.ok(approve);
+    assert.equal(approve.includes(' disabled=""'), Boolean(resource.loading || resource.error || !resource.data.enabled));
+    for (const label of ["上一页", "下一页"]) {
+      const button = html.match(new RegExp(`<button\\b[^>]*>${label}</button>`))?.[0];
+      assert.ok(button);
+      assert.equal(button.includes(' disabled=""'), Boolean(resource.loading));
+    }
+  }
 });
