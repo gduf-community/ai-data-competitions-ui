@@ -126,8 +126,8 @@ importers:
         specifier: 3.7.1
         version: 3.7.1
       undici:
-        specifier: 8.12.4
-        version: 8.12.4
+        specifier: 8.14.1
+        version: 8.14.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -3654,8 +3654,8 @@ packages:
   undici-types@7.16.0:
     resolution: {integrity: sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==}
 
-  undici@8.12.4:
-    resolution: {integrity: sha512-8Mx+uNKKER2bA4AdtedkqRbwUCIJFr2nJckXRe5yrDqzePqwLP7VNcctN8/XdmDSbF7mS+jJKIszlL+vbam1VA==}
+  undici@8.14.1:
+    resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
 
   unified@11.0.5:
@@ -7451,7 +7451,7 @@ snapshots:
 
   undici-types@7.16.0: {}
 
-  undici@8.12.4: {}
+  undici@8.14.1: {}
 
   unified@11.0.5:
     dependencies:
