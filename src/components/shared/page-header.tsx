@@ -1,10 +1,19 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { cn } from "@/lib/utils";
+
+export function PageMain({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <main className={cn("mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-14 md:px-6 md:pt-12", className)}>
+      {children}
+    </main>
+  );
+}
 
 interface PageHeaderProps {
   eyebrow?: string;
   title: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   description?: string;
   actions?: ReactNode;
   className?: string;
@@ -13,6 +22,7 @@ interface PageHeaderProps {
 export function PageHeader({
   eyebrow,
   title,
+  headingRef,
   description,
   actions,
   className,
@@ -30,7 +40,11 @@ export function PageHeader({
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="break-words text-3xl font-semibold tracking-tight md:text-4xl">
+        <h1
+          ref={headingRef}
+          tabIndex={headingRef ? -1 : undefined}
+          className="w-fit max-w-full break-words text-3xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary md:text-4xl"
+        >
           {title}
         </h1>
         {description ? (
@@ -39,7 +53,7 @@ export function PageHeader({
           </p>
         ) : null}
       </div>
-      {actions ? <div className="flex items-center gap-3">{actions}</div> : null}
+      {actions ? <div className="flex min-w-0 flex-wrap items-center gap-3">{actions}</div> : null}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { parseSearchQuery, serializeSearchQuery, type SearchQuery } from "@/lib/search";
@@ -44,23 +45,25 @@ export function SearchQueryForm({ path, query, parameters = "", placeholder, sta
   }, [path, parameters, query.mode, query.pageSize, router, status, allowRegex]);
   const submission = useMemo(() => createSearchSubmission(navigate), [navigate]);
   useEffect(() => () => submission.cancel(), [submission]);
-  return <form aria-busy={pending} className="flex flex-wrap gap-3 rounded-xl border p-4" onSubmit={event => { event.preventDefault(); submission.change(draft); submission.submit(); }}>
-    <div className="min-w-48 flex-1"><Input ref={input} data-search-path={path} aria-label={placeholder} value={draft} maxLength={query.mode === "regex" ? 128 : 256} placeholder={placeholder}
-      onChange={event => { setDraft(event.target.value); submission.change(event.target.value); }}
-      onCompositionStart={() => submission.compositionStart()}
-      onCompositionEnd={event => submission.compositionEnd(event.currentTarget.value)}
-      onKeyDown={event => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }} /></div>
-    <Select value={query.mode} onValueChange={value => { submission.cancel(); navigate(draft, "push", value as SearchQuery["mode"]); }}>
-      <SelectTrigger aria-label="搜索模式" className="w-32"><SelectValue /></SelectTrigger>
-      <SelectContent><SelectItem value="fuzzy">模糊匹配</SelectItem><SelectItem value="exact">完整匹配</SelectItem>{allowRegex ? <SelectItem value="regex">受限正则</SelectItem> : null}</SelectContent>
-    </Select>
-    {statuses.length ? <Select value={status} onValueChange={value => { submission.cancel(); navigate(draft, "push", query.mode, value); }}>
-      <SelectTrigger aria-label="状态筛选" className="w-40"><SelectValue /></SelectTrigger>
-      <SelectContent><SelectItem value="all">全部状态</SelectItem>{statuses.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select>
-      : null}
-    <Button type="submit" loading={pending}>搜索</Button>
-    <Button type="button" variant="outline" onClick={() => { if (query.q || query.page > 1) pendingSearchFocus = { path, q: "", expires: Date.now() + 5000 }; setDraft(""); submission.clear(); input.current?.focus(); }}>清空搜索</Button>
-    <span role="status" className="basis-full text-sm">{error ?? (pending ? "正在更新搜索结果…" : "")}</span>
-    {query.mode === "regex" ? <p className="basis-full text-sm">区分大小写，保留原始空格。支持字面文本、^/$、点、字符集合及0至16次有界重复；不支持分组、范围、无界重复或自定义flags。</p> : null}
-  </form>;
+  return <Card asChild className="flex-row flex-wrap gap-3 p-4">
+    <form aria-busy={pending} onSubmit={event => { event.preventDefault(); submission.change(draft); submission.submit(); }}>
+      <div className="min-w-48 flex-1"><Input ref={input} data-search-path={path} aria-label={placeholder} value={draft} maxLength={query.mode === "regex" ? 128 : 256} placeholder={placeholder}
+        onChange={event => { setDraft(event.target.value); submission.change(event.target.value); }}
+        onCompositionStart={() => submission.compositionStart()}
+        onCompositionEnd={event => submission.compositionEnd(event.currentTarget.value)}
+        onKeyDown={event => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }} /></div>
+      <Select value={query.mode} onValueChange={value => { submission.cancel(); navigate(draft, "push", value as SearchQuery["mode"]); }}>
+        <SelectTrigger aria-label="搜索模式" className="w-32"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="fuzzy">模糊匹配</SelectItem><SelectItem value="exact">完整匹配</SelectItem>{allowRegex ? <SelectItem value="regex">受限正则</SelectItem> : null}</SelectContent>
+      </Select>
+      {statuses.length ? <Select value={status} onValueChange={value => { submission.cancel(); navigate(draft, "push", query.mode, value); }}>
+        <SelectTrigger aria-label="状态筛选" className="w-40"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="all">全部状态</SelectItem>{statuses.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select>
+        : null}
+      <Button type="submit" loading={pending}>搜索</Button>
+      <Button type="button" variant="outline" onClick={() => { if (query.q || query.page > 1) pendingSearchFocus = { path, q: "", expires: Date.now() + 5000 }; setDraft(""); submission.clear(); input.current?.focus(); }}>清空搜索</Button>
+      <span role="status" className="basis-full text-sm">{error ?? (pending ? "正在更新搜索结果…" : "")}</span>
+      {query.mode === "regex" ? <p className="basis-full text-sm">区分大小写，保留原始空格。支持字面文本、^/$、点、字符集合及0至16次有界重复；不支持分组、范围、无界重复或自定义flags。</p> : null}
+    </form>
+  </Card>;
 }
