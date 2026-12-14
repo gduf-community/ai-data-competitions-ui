@@ -5,7 +5,7 @@ import { AWARD_LEVEL_MAX_LENGTH, AWARD_LEVEL_TEXT_MAX_LENGTH } from "@/lib/contr
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CircleAlert, ImageIcon, Plus, Trash2, Users } from "lucide-react";
+import { CircleAlert, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "@/lib/i18n/toast";
 
 import { AwardMemberPicker } from "@/components/profile/award-member-picker";
@@ -22,9 +22,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  NativeSelect,
   Select,
   SelectContent,
   SelectItem,
@@ -373,29 +375,24 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="my-award-status" className="text-sm">审核状态</label>
-        <select id="my-award-status" value={status} onChange={event => {
+        <Label htmlFor="my-award-status">审核状态</Label>
+        <NativeSelect id="my-award-status" value={status} onChange={event => {
           const value = event.target.value;
           const url = new URL(window.location.href);
           if (value === "all") url.searchParams.delete("status");
           else url.searchParams.set("status", value);
           window.history.replaceState(null, "", url);
-        }} className="min-h-11 rounded-md border bg-background px-3 text-sm">
+        }} className="min-h-11">
           <option value="all">全部状态</option>
           <option value="pending">待审核</option><option value="approved">已通过</option><option value="rejected">已驳回</option>
-        </select>
+        </NativeSelect>
         <p role="status" className="text-sm text-muted-foreground">显示 {visibleAwards.length} / {awards.length} 份</p>
       </div>
       {visibleAwards.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
-            <ImageIcon className="size-10 text-muted-foreground/40" />
-            <p className="text-sm font-medium">{awards.length ? "没有符合该状态的奖状" : "暂无奖状"}</p>
-            <p className="text-xs text-muted-foreground">
-              {awards.length ? "请选择其他审核状态，或切换到全部状态。" : "比赛报名成功后，可在这里补充获奖证书。"}
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          title={awards.length ? "没有符合该状态的奖状" : "暂无奖状"}
+          description={awards.length ? "请选择其他审核状态，或切换到全部状态。" : "比赛报名成功后，可在这里补充获奖证书。"}
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleAwards.map((award) => {
@@ -534,13 +531,15 @@ export function MyAwardList({ awards }: MyAwardListProps) {
                     <Label htmlFor="award-level">获奖等级</Label>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button
+                        <Button
                           type="button"
-                          className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+                          variant="ghost"
+                          size="icon"
+                          className="size-6 rounded-full text-muted-foreground"
                           aria-label="获奖等级说明"
                         >
                           <CircleAlert className="size-3.5" />
-                        </button>
+                        </Button>
                       </TooltipTrigger>
                       <TooltipContent>
                         按证书原文选择或输入奖级，金银铜奖保留原名。

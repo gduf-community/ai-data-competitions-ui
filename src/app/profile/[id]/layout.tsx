@@ -1,20 +1,12 @@
-import { NewFooter } from "@/components/marketing/new-footer";
-import { NewNavbar } from "@/components/marketing/new-navbar";
+import type { ReactNode } from "react";
 
-export default async function ProfileLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+import PortalLayout from "@/components/marketing/portal-layout";
+import { PageMain } from "@/components/shared/page-header";
 
-
+export default function ProfileLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#f3f8fd_40%,#eef4fb_100%)]">
-      <NewNavbar />
-      <main className="safe-nav-pt-lg mx-auto max-w-5xl px-4 pb-12 md:px-6">
-        {children}
-      </main>
-      <NewFooter />
-    </div>
+    <PortalLayout>
+      <PageMain className="max-w-5xl">{children}</PageMain>
+    </PortalLayout>
   );
 }

@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader, PageMain } from "@/components/shared/page-header";
+import { StatsSummary } from "@/components/shared/stats-card";
+import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import type {
@@ -23,12 +27,12 @@ export function HallOfFamePersonCard({ member }: { member: PublicHallOfFameLevel
   const project = member.awardProject?.trim();
 
   return (
-    <Card className="group h-full min-w-0 rounded-2xl border-border/80 bg-card p-0 motion-safe:transition-[border-color,translate] motion-safe:duration-200 hover:border-primary/45 motion-safe:pointer-fine:hover:-translate-y-0.5">
+    <Card className="group h-full min-w-0 border-border/60 p-0 motion-safe:transition-[border-color,translate] motion-safe:duration-200 hover:border-primary/45 motion-safe:pointer-fine:hover:-translate-y-0.5">
       <Link
         prefetch={false}
         href={`/hall-of-fame/people/${encodeURIComponent(member.userId)}`}
         aria-label={`查看${member.displayName}的名人堂人物档案`}
-        className="flex h-full min-h-11 min-w-0 flex-col gap-3 rounded-2xl p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:p-4"
+        className="flex h-full min-h-11 min-w-0 flex-col gap-3 rounded-lg p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:p-4"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <Avatar className="size-12 shrink-0 sm:size-14">
@@ -80,99 +84,80 @@ export function HallOfFameWall({ levels, search }: { search?: React.ReactNode; l
   ];
 
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-8 pb-14 sm:px-6 sm:pt-12 lg:px-8 lg:pt-16">
-      <header className="mb-7 grid items-center gap-6 sm:mb-9 md:grid-cols-[minmax(0,1fr)_minmax(19rem,23rem)] md:gap-8">
-        <div className="hall-of-fame-enter">
-          <h1 className="text-4xl leading-none font-semibold tracking-tight sm:text-5xl lg:text-6xl">名人堂</h1>
-          <p className="mt-4 max-w-[30em] text-base leading-7 text-muted-foreground sm:text-lg">
-            查看竞赛优秀成员的代表获奖项目与感言。
-          </p>
-        </div>
-        <Card className="hall-of-fame-enter hall-of-fame-delay-1 rounded-3xl border-border bg-card px-4 py-5 sm:px-6 sm:py-6">
-          <dl className="grid grid-cols-[1.15fr_1fr_1fr] items-end gap-2 sm:gap-4">
-            {metrics.map(({ label, value }, index) => (
-              <div key={label} className="flex min-w-0 flex-col-reverse gap-2">
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className={index === 0
-                  ? "break-words text-[2.65rem] leading-none font-semibold tracking-tight text-primary tabular-nums sm:text-5xl dark:text-secondary-foreground"
-                  : "break-words text-2xl leading-none font-semibold tracking-tight tabular-nums sm:text-3xl"}
-                >
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-      </header>
+    <PageMain>
+      <PageHeader
+        className="hall-of-fame-enter mb-8 md:items-start"
+        eyebrow="Hall of Fame"
+        title="名人堂"
+        description="查看竞赛优秀成员的代表获奖项目与感言。"
+        actions={<StatsSummary title="名人堂成员统计" items={metrics} />}
+      />
       {search}
 
       {totals.total === 0 ? (
-        <p className="rounded-3xl border border-dashed border-border bg-card px-5 py-12 text-center text-base text-muted-foreground">
-          名人堂暂未公布公开成员。
-        </p>
+        <EmptyState title="名人堂暂未公布公开成员。" description="成员公开后会按等级展示。" />
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[10.75rem_minmax(0,1fr)] lg:gap-6">
-          <nav aria-label="名人堂等级" className="hall-of-fame-enter hall-of-fame-delay-1 rounded-2xl border border-border bg-card p-2 lg:sticky lg:top-28 lg:p-2.5">
-            <ul className="grid grid-cols-3 gap-1 lg:grid-cols-1">
-              {HALL_OF_FAME_LEVEL_ORDER.map((level) => (
-                <li key={level} className="min-w-0">
-                  <a
-                    href={`#${getHallOfFameLevelSlug(level)}`}
-                    className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-xl px-1.5 py-2 font-semibold text-secondary-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:justify-between lg:px-3"
-                  >
-                    {HALL_OF_FAME_LEVEL_CONFIG[level].name}
-                    <span className="text-xs font-medium whitespace-nowrap tabular-nums">{byLevel.get(level)?.counts.total ?? 0} 人</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <Card asChild className="hall-of-fame-enter hall-of-fame-delay-1 p-2 lg:sticky lg:top-28">
+            <nav aria-label="名人堂等级">
+              <ul className="grid grid-cols-3 gap-1 lg:grid-cols-1">
+                {HALL_OF_FAME_LEVEL_ORDER.map((level) => (
+                  <li key={level} className="min-w-0">
+                    <Button asChild variant="ghost" className="h-auto min-h-11 w-full flex-wrap gap-x-2 px-1.5 font-semibold lg:justify-between lg:px-3">
+                      <a href={`#${getHallOfFameLevelSlug(level)}`}>
+                        {HALL_OF_FAME_LEVEL_CONFIG[level].name}
+                        <span className="text-xs font-medium tabular-nums">{byLevel.get(level)?.counts.total ?? 0} 人</span>
+                      </a>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </Card>
 
           <div className="min-w-0 space-y-4 sm:space-y-5">
             {HALL_OF_FAME_LEVEL_ORDER.map((level) => {
               const detail = byLevel.get(level);
               const slug = getHallOfFameLevelSlug(level);
               return (
-                <section
-                  key={level}
-                  id={slug}
-                  data-level={level}
-                  aria-labelledby={`${slug}-title`}
-                  className="scroll-mt-28 rounded-3xl border border-border bg-card p-3.5 target:border-primary/50 sm:p-5"
-                >
-                  <header className="hall-of-fame-enter mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 sm:mb-5">
-                    <h2 id={`${slug}-title`} className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                      {HALL_OF_FAME_LEVEL_CONFIG[level].name}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      <strong className="mr-1 text-xl font-semibold text-primary tabular-nums dark:text-secondary-foreground">
-                        {detail?.counts.total ?? 0}
-                      </strong>
-                      位公开成员
-                    </p>
-                  </header>
-                  {detail?.members.length ? (
-                    <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-                      {detail.members.map((member, cardIndex) => (
-                        <li
-                          key={member.id}
-                          className={`hall-of-fame-enter hall-of-fame-delay-${Math.min(3, cardIndex + 1)} min-w-0`}
-                        >
-                          <HallOfFamePersonCard member={member} />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-                      该等级暂未公布公开成员。
-                    </p>
-                  )}
-                </section>
+                <Card asChild key={level} className="scroll-mt-4 gap-0 p-3.5 target:border-primary/50 sm:p-5">
+                  <section
+                    id={slug}
+                    data-level={level}
+                    aria-labelledby={`${slug}-title`}
+                  >
+                    <header className="hall-of-fame-enter mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 sm:mb-5">
+                      <h2 id={`${slug}-title`} className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                        {HALL_OF_FAME_LEVEL_CONFIG[level].name}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        <strong className="mr-1 text-xl font-semibold text-primary tabular-nums dark:text-secondary-foreground">
+                          {detail?.counts.total ?? 0}
+                        </strong>
+                        位公开成员
+                      </p>
+                    </header>
+                    {detail?.members.length ? (
+                      <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+                        {detail.members.map((member, cardIndex) => (
+                          <li
+                            key={member.id}
+                            className={`hall-of-fame-enter hall-of-fame-delay-${Math.min(3, cardIndex + 1)} min-w-0`}
+                          >
+                            <HallOfFamePersonCard member={member} />
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <EmptyState title="该等级暂未公布公开成员。" />
+                    )}
+                  </section>
+                </Card>
               );
             })}
           </div>
         </div>
       )}
-    </main>
+    </PageMain>
   );
 }

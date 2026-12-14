@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PageHeader } from "@/components/shared/page-header";
 import { motion, useReducedMotion } from "framer-motion";
 
 // UI-only state for this browser tab; revisiting A must not replay completed counters.
@@ -46,7 +47,7 @@ export function AwardCount({ value, unit }: { value: number; unit: string }) {
   }, [value, unit, reducedMotion]);
   return (
     <span ref={ref} role="img" className="inline-flex items-baseline gap-1 whitespace-nowrap" aria-label={`${value}${unit}`}>
-      <strong aria-hidden="true" className="text-4xl font-semibold tabular-nums text-primary">{display.toLocaleString("zh-CN")}</strong>
+      <strong aria-hidden="true" className="font-semibold">{display.toLocaleString("zh-CN")}</strong>
       <span aria-hidden="true" className="text-sm text-muted-foreground">{unit}</span>
     </span>
   );
@@ -76,14 +77,14 @@ export function AwardCardMotion({ children }: { children: ReactNode }) {
   );
 }
 
-export function AwardGalleryHeading({ title, navigationKey }: { title: string; navigationKey: string }) {
+export function AwardGalleryHeading({ title, description, navigationKey, summary }: {
+  title: string; description: string; navigationKey: string; summary?: ReactNode;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [navigationKey]);
   return (
-    <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold leading-relaxed break-words focus-visible:outline-2 focus-visible:outline-primary sm:text-3xl">
-      {title}
-    </h1>
+    <PageHeader eyebrow="Awards" className="mb-5 md:items-start" headingRef={heading} title={title} description={description} actions={summary} />
   );
 }

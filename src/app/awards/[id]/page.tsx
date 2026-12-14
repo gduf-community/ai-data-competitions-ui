@@ -1,4 +1,5 @@
 import { buildAwardPictureSources } from "@/components/marketing/certificate-card";
+import { PageMain } from "@/components/shared/page-header";
 import { LazyFillImage } from "@/components/shared/lazy-fill-image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,7 +32,7 @@ export default async function AwardDetailPage({
 
   return (
     <>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-14 md:px-6 md:pt-8">
+      <PageMain className="max-w-6xl md:pt-8">
         <div className="space-y-6">
           <nav aria-label="荣誉导航" className="text-sm text-muted-foreground">
             <Link href={returnTo} className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{returnTo === "/awards" ? "返回荣誉展示" : "返回搜索结果"}</Link>
@@ -143,7 +144,7 @@ export default async function AwardDetailPage({
             </Card>
           </div>
         </div>
-      </main>
+      </PageMain>
     </>
   );
 }

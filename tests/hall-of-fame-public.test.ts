@@ -324,16 +324,10 @@ test("W5 schemas and portrait sanitizer strip PII, internal review fields, and n
     null,
   );
 
-  // 错误边界与页面源码不混淆 503 与 404，并正确调用 router.refresh + reset
-  const hallErrorSrc = readFileSync("src/app/hall-of-fame/error.tsx", "utf8");
-  const profileErrorSrc = readFileSync(
-    "src/app/profile/[id]/error.tsx",
-    "utf8",
-  );
-  assert.match(hallErrorSrc, /router\.refresh\(\)/);
-  assert.match(hallErrorSrc, /reset\(\)/);
-  assert.match(profileErrorSrc, /router\.refresh\(\)/);
-  assert.match(profileErrorSrc, /reset\(\)/);
+  // 四个错误边界的刷新和重试顺序由 award-gallery.test.ts 直接执行验证。
+  for (const path of ["hall-of-fame", "profile/[id]"]) {
+    assert.match(readFileSync(`src/app/${path}/error.tsx`, "utf8"), /<PageLoadError\b[^>]*reset=\{reset\}/);
+  }
 });
 
 test("F4 separates formal portraits from account avatars and limits avatar fallback to explicit legacy unmigrated entries", () => {
