@@ -207,6 +207,7 @@ test("PR security workflow has isolated credentials, immutable scanners and requ
   assert.match(workflow, /pull_request:/);
   assert.doesNotMatch(workflow, /pull_request_target|secrets\.|contents: write|id-token: write|self-hosted/);
   assert.match(workflow, /security-events: write/);
+  assert.match(workflow, /git fetch [^\n]*origin "\$SECURITY_BASE_SHA"[\s\S]*?run: pnpm run security:check/);
   assert.match(workflow, /gitleaks_8\.30\.1_linux_x64/);
   assert.match(workflow, /551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb/);
   assert.match(workflow, /check-security\.mjs sarif/);

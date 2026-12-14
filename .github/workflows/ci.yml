@@ -64,6 +64,13 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Restore the previous push commit after a force push
+        if: github.event_name == 'push'
+        run: |
+          [[ "$SECURITY_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          if ! git cat-file -e "$SECURITY_BASE_SHA^{commit}" 2>/dev/null; then
+            git fetch --no-tags --no-recurse-submodules origin "$SECURITY_BASE_SHA"
+          fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
           version: "10.34.5"
