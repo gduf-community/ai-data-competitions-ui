@@ -3,6 +3,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { buildPageWindow } from "@/lib/page-window";
 import { matchSearchText, parseSearchQuery } from "@/lib/search";
+import { cn } from "@/lib/utils";
 import {
   flexRender,
   type SortingState,
@@ -17,6 +18,7 @@ import {
   getSortedRowModel,
   useLegacyTable as useReactTable,
   type LegacyColumnDef as ColumnDef,
+  type LegacyRow as Row,
 } from "@tanstack/react-table/legacy";
 
 import { Button } from "@/components/ui/button";
@@ -57,6 +59,13 @@ type AdminDataTableProps<TData extends RowData> = {
     onPrev: () => void;
     onNext: () => void;
   };
+  /** 表格的可访问名称，同时用于横滚容器和窄屏摘要列表。 */
+  tableLabel?: string;
+  /**
+   * 窄屏摘要行。传入后小于 xl 的视口只显示摘要列表，桌面仍显示原表格；
+   * row 来自同一 TanStack row model（当前排序/过滤/分页之后）。
+   */
+  renderCompactRow?: (row: Row<TData>) => ReactNode;
 } & ({ pagination?: never; rowCount?: never; onPaginationChange?: never }
   | { pagination: PaginationState; rowCount: number; onPaginationChange: OnChangeFn<PaginationState> });
 
@@ -77,6 +86,8 @@ export function AdminDataTable<TData extends RowData>({
   renderExpandedRow,
   hideSearch = false,
   cursorPaging,
+  tableLabel,
+  renderCompactRow,
   pagination,
   rowCount,
   onPaginationChange,
@@ -125,16 +136,24 @@ export function AdminDataTable<TData extends RowData>({
     },
   });
 
+  const rows = table.getRowModel().rows;
   const currentPage = table.getState().pagination.pageIndex + 1;
   const pageCount = Math.max(table.getPageCount(), 1);
   const totalRows = pagination ? rowCount : isExternalSearch
     ? data.length
     : table.getFilteredRowModel().rows.length;
   const pageItems = buildPageWindow(currentPage, pageCount, { edgePadding: true });
+  const hasCompactRows = typeof renderCompactRow === "function";
+  const hideToolbarOnCompact = hasCompactRows && hideSearch && !toolbar;
 
   return (
     <div className="space-y-4" aria-busy={loading}>
-      <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card p-4 md:flex-row md:items-center md:justify-between">
+      <div
+        className={cn(
+          "flex flex-col gap-3 rounded-xl border border-border/60 bg-card p-4 md:flex-row md:items-center md:justify-between",
+          hideToolbarOnCompact && "hidden xl:flex",
+        )}
+      >
         {hideSearch ? null : (
           <Input
             aria-label={searchPlaceholder}
@@ -156,21 +175,45 @@ export function AdminDataTable<TData extends RowData>({
         {toolbar}
         <div role="status" className="text-sm text-muted-foreground">{searchError ?? (loading ? "加载中…" : error ? "加载失败" : `${totalRows} 条结果`)}</div>
       </div>
-      <div className="overflow-hidden rounded-xl border border-border/60">
-        <Table>
+      {hasCompactRows && tableLabel ? (
+        <>
+          <p role="status" className="hidden text-xs text-muted-foreground sm:block xl:hidden">
+            以下为记录摘要，与桌面表格使用同一排序、筛选和分页结果
+            {loading || error ? "。" : `；共 ${totalRows} 条结果。`}
+          </p>
+          <p className="hidden text-xs text-muted-foreground xl:block">
+            表格可在本区域内横向滚动；聚焦表格区域后可用方向键查看右侧列。
+          </p>
+        </>
+      ) : null}
+      <div
+        className={cn(
+          "overflow-hidden rounded-xl border border-border/60",
+          hasCompactRows && "hidden xl:block",
+        )}
+      >
+        <Table
+          aria-label={tableLabel}
+          containerProps={tableLabel
+            ? { tabIndex: 0, role: "region", "aria-label": `${tableLabel}（可横向滚动）` }
+            : undefined}
+        >
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )}
-                  </TableHead>
-                ))}
+                {headerGroup.headers.map((header) => {
+                  const meta = header.column.columnDef.meta as { headerClassName?: string } | undefined;
+                  return (
+                    <TableHead key={header.id} className={meta?.headerClassName}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          )}
+                    </TableHead>
+                  );
+                })}
               </TableRow>
             ))}
           </TableHeader>
@@ -180,21 +223,24 @@ export function AdminDataTable<TData extends RowData>({
                 <TableCell colSpan={columns.length} className="h-28 text-center">
                   {loading ? <LoadingStatus size={32}>正在加载…</LoadingStatus> : <div role="alert" className="space-y-2">
                     <p>{error}</p>
-                    {onRetry ? <Button variant="outline" size="sm" onClick={onRetry}>重试</Button> : null}
+                    {onRetry ? <Button variant="outline" size="sm" className="min-h-11 sm:min-h-8" onClick={onRetry}>重试</Button> : null}
                   </div>}
                 </TableCell>
               </TableRow>
-            ) : table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => {
+            ) : rows.length ? (
+              rows.map((row) => {
                 const expanded = Boolean(isRowExpanded?.(row.original));
                 return (
                   <Fragment key={row.id}>
                     <TableRow>
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id}>
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </TableCell>
-                      ))}
+                      {row.getVisibleCells().map((cell) => {
+                        const meta = cell.column.columnDef.meta as { cellClassName?: string } | undefined;
+                        return (
+                          <TableCell key={cell.id} className={meta?.cellClassName}>
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </TableCell>
+                        );
+                      })}
                     </TableRow>
                     {expanded && renderExpandedRow ? (
                       <TableRow>
@@ -219,8 +265,33 @@ export function AdminDataTable<TData extends RowData>({
           </TableBody>
         </Table>
       </div>
+      {hasCompactRows ? (
+        <div className="xl:hidden">
+          {loading || error ? (
+            <div className="rounded-xl border border-border/60 bg-card p-6 text-center">
+              {loading ? <LoadingStatus size={32}>正在加载…</LoadingStatus> : <div role="alert" className="space-y-2">
+                <p>{error}</p>
+                {onRetry ? <Button variant="outline" size="sm" className="min-h-11 sm:min-h-8" onClick={onRetry}>重试</Button> : null}
+              </div>}
+            </div>
+          ) : rows.length ? (
+            <ul
+              aria-label={tableLabel ? `${tableLabel}（窄屏摘要）` : "记录摘要"}
+              className="space-y-3"
+            >
+              {rows.map((row) => (
+                <li key={row.id}>{renderCompactRow(row)}</li>
+              ))}
+            </ul>
+          ) : (
+            <p role="status" className="rounded-xl border border-border/60 bg-card p-8 text-center text-sm text-muted-foreground">
+              {emptyLabel}
+            </p>
+          )}
+        </div>
+      ) : null}
       {cursorPaging ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-3 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 [&_button]:min-h-11 [&_button]:min-w-11 sm:[&_button]:min-h-8 sm:[&_button]:min-w-0">
           <Button
             variant="outline"
             size="sm"
@@ -244,7 +315,7 @@ export function AdminDataTable<TData extends RowData>({
         <p className="text-sm text-muted-foreground">
           第 {currentPage} 页 / 共 {pageCount} 页
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11 sm:[&_button]:min-h-8 sm:[&_button]:min-w-0">
           <Button loading={loading}
             variant="outline"
             size="sm"

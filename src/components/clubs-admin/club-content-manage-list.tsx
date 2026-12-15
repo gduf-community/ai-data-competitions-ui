@@ -102,7 +102,9 @@ export function ClubContentManageList({
             key={option.value}
             type="button"
             size="sm"
+            className="min-h-11 sm:min-h-8"
             variant={statusFilter === option.value ? "default" : "outline"}
+            aria-pressed={statusFilter === option.value}
             onClick={() => setStatusFilter(option.value)}
           >
             {option.label}
@@ -130,7 +132,7 @@ export function ClubContentManageList({
                       <Badge variant="secondary" className="text-xs">
                         {TYPE_LABEL[item.contentType] ?? item.contentType}
                       </Badge>
-                      <h3 className="truncate text-sm font-semibold">
+                      <h3 className="min-w-0 break-words text-sm font-semibold">
                         {item.title}
                       </h3>
                       <Badge variant={cfg.variant} className="shrink-0 text-xs">
@@ -149,7 +151,7 @@ export function ClubContentManageList({
 
                   <div className="flex shrink-0 flex-wrap gap-1.5">
                     {!governance && item.allowedActions?.includes("edit") && (
-                      <Button variant="outline" size="sm" asChild>
+                      <Button variant="outline" size="sm" className="min-h-11 sm:min-h-8" asChild>
                         <Link href={`/admin/clubs/${clubId}/contents/${item.id}/edit`}>
                           <Pencil className="mr-1 size-3.5" />
                           编辑
@@ -159,6 +161,7 @@ export function ClubContentManageList({
                     {!governance && item.allowedActions?.includes("publish") ? (
                       <Button
                         size="sm"
+                        className="min-h-11 sm:min-h-8"
                         disabled={Boolean(loading)}
                         onClick={() => handleAction(item.id, "publish")}
                       >
@@ -170,6 +173,7 @@ export function ClubContentManageList({
                       <Button
                         variant="outline"
                         size="sm"
+                        className="min-h-11 sm:min-h-8"
                         disabled={Boolean(loading)}
                         onClick={() => handleAction(item.id, "offline")}
                       >
@@ -181,6 +185,7 @@ export function ClubContentManageList({
                       <Button
                         variant="destructive"
                         size="sm"
+                        className="min-h-11 sm:min-h-8"
                         disabled={Boolean(loading)}
                         onClick={() => handleAction(item.id, "delete")}
                       >

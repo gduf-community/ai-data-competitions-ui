@@ -7,12 +7,22 @@ import { cn } from "@/lib/utils"
 function Table({
   className,
   containerClassName,
+  containerProps,
   ...props
-}: React.ComponentProps<"table"> & { containerClassName?: string }) {
+}: React.ComponentProps<"table"> & {
+  containerClassName?: string
+  /** 滚动容器属性，例如可聚焦横滚所需的 tabIndex/role/aria-label。 */
+  containerProps?: React.ComponentProps<"div">
+}) {
   return (
     <div
+      {...containerProps}
       data-slot="table-container"
-      className={cn("relative w-full overflow-x-auto", containerClassName)}
+      className={cn(
+        "relative w-full overflow-x-auto",
+        containerClassName,
+        containerProps?.className
+      )}
     >
       <table
         data-slot="table"

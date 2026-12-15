@@ -17,6 +17,11 @@ interface PageHeaderProps {
   description?: string;
   actions?: ReactNode;
   className?: string;
+  /** 允许页面在结果被筛选移除等场景把焦点移回标题。 */
+  titleRef?: Ref<HTMLHeadingElement>;
+  titleTabIndex?: number;
+  /** 页面可在移动端隐藏说明以压缩首屏高度。 */
+  descriptionClassName?: string;
 }
 
 export function PageHeader({
@@ -26,6 +31,9 @@ export function PageHeader({
   description,
   actions,
   className,
+  titleRef,
+  titleTabIndex,
+  descriptionClassName,
 }: PageHeaderProps) {
   return (
     <div
@@ -41,14 +49,14 @@ export function PageHeader({
           </p>
         ) : null}
         <h1
-          ref={headingRef}
-          tabIndex={headingRef ? -1 : undefined}
+          ref={titleRef ?? headingRef}
+          tabIndex={titleTabIndex ?? (headingRef ? -1 : undefined)}
           className="w-fit max-w-full break-words text-3xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary md:text-4xl"
         >
           {title}
         </h1>
         {description ? (
-          <p className="max-w-3xl text-sm leading-6 text-muted-foreground md:text-base">
+          <p className={cn("max-w-3xl text-sm leading-6 text-muted-foreground md:text-base", descriptionClassName)}>
             {description}
           </p>
         ) : null}
