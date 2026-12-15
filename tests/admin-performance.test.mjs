@@ -9,6 +9,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useLegacyTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel, getPaginationRowModel } from "@tanstack/react-table/legacy";
 import ts from "typescript";
+import * as adminApplications from "../src/lib/admin-applications.ts";
 
 const require = createRequire(import.meta.url);
 const turn = () => new Promise(resolve => setImmediate(resolve));
@@ -170,6 +171,7 @@ function applications() {
       if (name === "@/lib/i18n/client") return { useI18nText: () => ({ tt: value => value }), promptI18n: () => "合成审核", confirmI18n: () => true };
       if (name === "@/lib/i18n/toast") return { toast: { error() {}, success() {} } };
       if (name === "@/lib/security/csrf-client") return { fetchWithCsrf: (...args) => { writes.push(args); return new Promise(() => {}); } };
+      if (name === "@/lib/admin-applications") return adminApplications;
       if (name === "@/components/admin/admin-data-table") return { AdminDataTable: Table };
       if (name === "@/components/ui/button") return { Button };
       return visuals;
