@@ -13,6 +13,7 @@ export const teamApplicationStatusLabels: Record<(typeof teamApplicationStatuses
 export const teamSummarySchema = z.object({
   id: z.string(), competitionId: z.string(), competitionTitle: z.string(), selectedSubTrack: z.string().nullable(),
   name: z.string(), description: z.string(), recruitmentText: z.string(), capacity: z.number().int().positive(),
+  effectiveCapacity: z.number().int().positive().optional(),
   memberCount: z.number().int().nonnegative(), status: z.enum(teamStatuses), version: z.number().int().positive(), createdAt: z.string(),
 });
 export const teamApplicationSchema = z.object({
@@ -36,7 +37,7 @@ export function formatTeamLog(log: Pick<z.infer<typeof teamLogSchema>, "action" 
 }
 
 export const teamListSchema = z.object({
-  items: z.array(teamSummarySchema), total: z.number().int().nonnegative(), page: z.number().int().positive(),
+  items: z.array(teamSummarySchema.extend({ isCaptain: z.boolean().optional() })), total: z.number().int().nonnegative(), page: z.number().int().positive(),
   pageSize: z.number().int().positive(), enabled: z.boolean(),
 });
 export function verifiedTeamFormSchema(advisorsRequired: boolean, maxAdvisors: number) {
@@ -53,8 +54,7 @@ export const teamDetailSchema = z.object({
   isCaptain: z.boolean(), isMember: z.boolean(), applications: z.array(teamApplicationSchema), logs: z.array(teamLogSchema),
 });
 export const myTeamsSchema = z.object({
-  teams: z.array(teamSummarySchema), applications: z.array(teamApplicationSchema),
-  leaderApplications: z.array(teamApplicationSchema), profileComplete: z.boolean(), enabled: z.boolean(),
+  teams: z.array(teamSummarySchema), profileComplete: z.boolean(), enabled: z.boolean(),
 });
 export const teamCompetitionOptionsSchema = z.object({
   items: z.array(z.object({ id: z.string(), title: z.string(), subTracks: z.array(z.string()), maxTeamSize: z.number().int().positive(),
@@ -71,6 +71,17 @@ export const createTeamSchema = z.object({
 export type TeamSummary = z.infer<typeof teamSummarySchema>;
 export type TeamApplication = z.infer<typeof teamApplicationSchema>;
 export type TeamDetail = z.infer<typeof teamDetailSchema>;
+export function teamSeats(team: TeamSummary) {
+  const limit = team.effectiveCapacity ?? team.capacity;
+  return { limit, full: team.memberCount >= limit };
+}
+export function canApplyToTeam({ team, enabled, inWindow, isMember }: TeamDetail) {
+  return !isMember && enabled && inWindow && team.status === "recruiting" && !teamSeats(team).full;
+}
+export function canRegisterTeam({ team, enabled, inWindow, isCaptain, members }: TeamDetail) {
+  return isCaptain && enabled && inWindow && (team.status === "recruiting" || team.status === "closed") &&
+    members.length >= 2 && members.length <= teamSeats(team).limit;
+}
 export type MyTeams = z.infer<typeof myTeamsSchema>;
 export type TeamCompetitionOption = z.infer<typeof teamCompetitionOptionsSchema>["items"][number];
 

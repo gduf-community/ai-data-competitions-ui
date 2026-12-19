@@ -1,3 +1,5 @@
+import { requestDeadline } from "@/lib/http-client";
+
 export class SignupCodeError extends Error {
   readonly retryAfter: number;
   constructor(message: string, retryAfter = 60) { super(message); this.retryAfter = retryAfter; }
@@ -5,9 +7,7 @@ export class SignupCodeError extends Error {
 
 /** One browser confirmation budget, including HTTP connection, body and every provider poll. */
 export async function requestSignupCode(email: string, onStarted: () => void, outerSignal: AbortSignal) {
-  const timeout = new AbortController();
-  const signal = AbortSignal.any([outerSignal, timeout.signal]);
-  const timer = setTimeout(() => timeout.abort(), 30_000);
+  const { signal, dispose } = requestDeadline(30_000, outerSignal);
   let abort = () => {};
   const expired = new Promise<never>((_, reject) => {
     abort = () => reject(new SignupCodeError("发送确认失败：30秒内未确认结果，邮件仍可能发出。请查收邮箱，勿立即重发；迟到验证码可能已失效。"));
@@ -56,5 +56,5 @@ export async function requestSignupCode(email: string, onStarted: () => void, ou
     } finally { signal.removeEventListener("abort", cancel); cancel(); }
   };
   try { await Promise.race([receive(), expired]); }
-  finally { clearTimeout(timer); signal.removeEventListener("abort", abort); }
+  finally { dispose(); signal.removeEventListener("abort", abort); }
 }

@@ -6,16 +6,18 @@ import type { PublishedNoticeRecord } from "@/lib/contracts/portal";
 import { X, Megaphone } from "lucide-react";
 
 import { CLIENT_SESSION_EVENT, fetchClientSessionUser, invalidateClientSession, type ClientSessionUser } from "@/lib/auth/client-session";
+import { requestDeadline } from "@/lib/http-client";
 import {
+  getReadNoticeIds,
   markNoticeRead,
   mergeReadNoticeIdsFromServer,
-  isNoticeRead,
+  parseReadNoticeIds,
 } from "@/lib/notice-read-state";
 import { formatNoticeDate } from "@/lib/notice-format";
 import { getSafeStorageItem, setSafeStorageItem } from "@/lib/safe-storage";
 import { Button } from "@/components/ui/button";
 
-const DISMISSED_KEY = "dismissed_notice_popups";
+const GUEST_DISMISSED_KEY = "dismissed_notice_popups:guest";
 const PublishedNoticesContext = createContext<PublishedNoticeRecord[]>([]);
 type PortalSession = { user: ClientSessionUser | null; status: "loading" | "ready" | "error" };
 const PortalSessionContext = createContext<PortalSession>({ user: null, status: "loading" });
@@ -75,9 +77,10 @@ export function NoticeProvider({ children }: { children: React.ReactNode }) {
     const controller = new AbortController();
 
     async function loadNotices() {
+      const deadline = requestDeadline(15_000, controller.signal);
       try {
         const response = await fetch("/api/notices/published?limit=20", {
-          cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+          cache: "no-store", signal: deadline.signal,
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json() as { notices: PublishedNoticeRecord[] };
@@ -87,6 +90,8 @@ export function NoticeProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
         console.warn("[notices] optional public fetch failed", error instanceof Error ? error.name : "unknown");
         retry = setTimeout(() => { void loadNotices(); }, 30_000);
+      } finally {
+        deadline.dispose();
       }
     }
     void loadNotices();
@@ -104,31 +109,8 @@ export function NoticeProvider({ children }: { children: React.ReactNode }) {
 }
 export function usePublishedNotices() { return useContext(PublishedNoticesContext); }
 
-interface PublishedNoticeItem {
-  id: string;
-  title: string;
-  content: string;
-  priority: "normal" | "important" | "critical";
-  allowPopup: boolean;
-  publishedAt: string;
-  expiresAt: string | null;
-}
-
-function getDismissedIds(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    return JSON.parse(getSafeStorageItem(DISMISSED_KEY, "session") || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function dismissNotice(id: string) {
-  const dismissed = getDismissedIds();
-  if (!dismissed.includes(id)) {
-    dismissed.push(id);
-    setSafeStorageItem(DISMISSED_KEY, JSON.stringify(dismissed), "session");
-  }
+function guestDismissals() {
+  return parseReadNoticeIds(getSafeStorageItem(GUEST_DISMISSED_KEY, "session"));
 }
 
 function toPlainText(content: string) {
@@ -141,10 +123,10 @@ function toPlainText(content: string) {
 }
 
 function getPopupNotice(
-  notices: PublishedNoticeItem[],
+  notices: PublishedNoticeRecord[],
   userId: string | null,
-): PublishedNoticeItem | null {
-  const dismissed = getDismissedIds();
+): PublishedNoticeRecord | null {
+  const dismissed = userId ? getReadNoticeIds(userId) : guestDismissals();
   const now = new Date();
 
   return (
@@ -153,7 +135,6 @@ function getPopupNotice(
         notice.allowPopup &&
         (notice.priority === "important" || notice.priority === "critical") &&
         !dismissed.includes(notice.id) &&
-        !isNoticeRead(notice.id, userId) &&
         (notice.expiresAt ? new Date(notice.expiresAt) > now : true),
     ) ?? null
   );
@@ -162,7 +143,7 @@ function getPopupNotice(
 export function NoticePopup() {
   const notices = usePublishedNotices();
   const { userId, ready } = useNoticeIdentity();
-  const [selection, setSelection] = useState<{ notice: PublishedNoticeItem | null; userId: string | null } | null>(null);
+  const [selection, setSelection] = useState<{ notice: PublishedNoticeRecord | null; userId: string | null } | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -180,8 +161,8 @@ export function NoticePopup() {
 
   function handleClose() {
     if (!notice) return;
-    dismissNotice(notice.id);
-    markNoticeRead(notice.id, userId);
+    if (userId) markNoticeRead(notice.id, userId);
+    else setSafeStorageItem(GUEST_DISMISSED_KEY, JSON.stringify([...guestDismissals(), notice.id]), "session");
     setSelection(null);
   }
 

@@ -32,7 +32,7 @@ function getReadStateKey(userId?: string | null) {
   return `${NOTICE_READ_KEY}:${normalizedUserId}`;
 }
 
-function parseReadNoticeIds(raw: string | null) {
+export function parseReadNoticeIds(raw: string | null) {
   if (!raw) return [] as string[];
   try {
     const decoded = decodeURIComponent(raw);
@@ -63,20 +63,7 @@ export function isNoticeRead(id: string, userId?: string | null): boolean {
 }
 
 export function markNoticeRead(id: string, userId?: string | null) {
-  if (!id) return;
-  const key = getReadStateKey(userId);
-  if (!key) return;
-
-  const readIds = getReadNoticeIds(userId);
-  if (readIds.includes(id)) {
-    persistReadState([id], normalizeUserId(userId)!);
-    return;
-  }
-  readIds.push(id);
-  if (setSafeStorageItem(key, JSON.stringify(readIds))) {
-    notifyUpdated();
-    persistReadState([id], normalizeUserId(userId)!);
-  }
+  if (id) markNoticesRead([id], userId);
 }
 
 export function markNoticesRead(ids: string[], userId?: string | null) {

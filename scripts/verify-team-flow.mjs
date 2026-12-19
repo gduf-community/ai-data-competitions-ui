@@ -165,12 +165,17 @@ try {
     await noOverflow(member.page);
   });
   await check("captain approval adds the member immediately", async () => {
-    await captain.page.reload();
+    await captain.page.goto(new URL("/me/teams", origin).href);
+    await captain.page.getByText("已确认 1 / 3 人", { exact: true }).waitFor();
+    await captain.page.getByRole("tab", { name: "队长审核" }).click();
     const pending = captain.page.waitForResponse(response => /\/api\/team-applications\/[^/]+\/leader-review$/.test(new URL(response.url()).pathname) && response.request().method() === "POST");
     await captain.page.getByRole("button", { name: "确认加入队伍", exact: true }).waitFor();
     await noOverflow(captain.page);
     await captain.page.getByRole("button", { name: "确认加入队伍", exact: true }).click();
     assert.equal((await pending).status(), 200);
+    await captain.page.getByRole("tab", { name: "我的队伍" }).click();
+    await captain.page.getByText("已确认 2 / 3 人", { exact: true }).waitFor();
+    await captain.page.goto(new URL(teamPath, origin).href);
     const data = await get(captain.context, "/api/teams/" + teamId);
     assert.equal(data.team.memberCount, 2);
     assert.equal(data.applications.filter(item => item.status === "approved").length, 1);

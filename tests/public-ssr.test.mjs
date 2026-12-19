@@ -214,6 +214,34 @@ test("late server read snapshots cannot undo local reads or cross user boundarie
   assert.equal(requests.length, 1, "merging server state must not replay read writes");
 });
 
+test("closing a critical popup affects only that account or the anonymous tab", () => {
+  const storage = new Map(), writes = [];
+  const safe = { getSafeStorageItem: key => storage.get(key) ?? null,
+    setSafeStorageItem: (key, value) => { storage.set(key, value); return true; } };
+  const state = evaluate("src/lib/notice-read-state.ts", {
+    "@/lib/http-client": { requestJSON: async (_, options) => writes.push(options.json.expectedUserId) },
+    "@/lib/safe-storage": safe,
+  }, { window: { dispatchEvent() {} }, Event });
+  let userId, selected;
+  const { NoticePopup } = evaluate("src/components/notifications/notice-popup.tsx", {
+    react: { ...React, useState: () => [selected, value => { selected = value; }], useEffect: effect => effect(),
+      createContext: initial => initial, useContext: context => Array.isArray(context)
+        ? [{ ...notice, priority: "critical", allowPopup: true }] : { userId, ready: true } },
+    "next/navigation": {}, "lucide-react": {}, "@/components/ui/button": { Button: empty },
+    "@/lib/auth/client-session": {}, "@/lib/notice-read-state": state, "@/lib/safe-storage": safe,
+    "@/lib/notice-format": { formatNoticeDate: () => "date" },
+  }, { window: { setTimeout: fn => fn() } });
+  const open = id => { userId = id; NoticePopup(); return NoticePopup(); };
+  for (const id of ["user-a", "user-b", null]) {
+    const popup = open(id);
+    assert.ok(popup, "missing popup for " + id);
+    popup.props.children.props.children[0].props.onClick();
+    assert.equal(open(id), null);
+  }
+  assert.ok(open("user-c"));
+  assert.deepEqual(writes, ["user-a", "user-b"]);
+});
+
 function providerHarness(session, read = async userId => ({ noticeIds: ["server-read"], userId })) {
   const slots = [], pendingEffects = [], events = new EventTarget();
   let cursor = 0, tree, pathname = "/", currentUserId, sessions = 0;
@@ -381,6 +409,32 @@ test("public competition body does not wait for identity, while drafts still req
   assert.equal(authReads, 1);
 });
 
+test("registration uses the competition policy even when there are no team creation choices", async () => {
+  const competition = { id: "c", title: "合成比赛", registrationMode: "team", status: "registration_open" };
+  const Page = evaluate("src/app/competitions/[id]/apply/page.tsx", {
+    "@/lib/web-session": { getWebSession: async () => ({ user: { id: "captain" } }) },
+    "@/lib/web-data": { getCompetitionById: async () => competition },
+    "@/lib/web-api": { readAPI: () => assert.fail("must not derive eligibility from the lobby") },
+    "@/components/competitions/application-form": { ApplicationForm: () => "普通报名表" },
+    "@/components/marketing/portal-navbar": { PortalNavbar: empty },
+    "@/components/marketing/portal-footer": { PortalFooter: empty },
+    "@/components/marketing/section": { Section: block },
+  }).default;
+  const render = async () => renderToStaticMarkup(await Page({ params: { id: "c" }, searchParams: {} }));
+  competition.teamRegistration = "required";
+  assert.match(await render(), /须使用已确认队伍/);
+  competition.teamRegistration = "closed";
+  for (const status of ["registration_open", "previous_recording"]) {
+    competition.status = status;
+    assert.match(await render(), /报名未开放/);
+    assert.doesNotMatch(await render(), /普通报名表/);
+  }
+  competition.teamRegistration = "manual";
+  assert.match(await render(), /普通报名表/);
+  competition.registrationMode = "individual";
+  assert.match(await render(), /普通报名表/);
+});
+
 test("team filters submit the native GET fields and preserve the query across pages", async () => {
   const id = "11111111-1111-4111-8111-111111111111";
   const Page = evaluate("src/app/teams/page.tsx", {
@@ -414,7 +468,7 @@ test("team review keeps stale records visible but disables approval during reloa
   }, { URLSearchParams });
   for (const state of [{}, { loading: true }, { error: "读取失败" }, { data: { ...data, enabled: false } }]) {
     resource = { data, ...state };
-    const html = renderToStaticMarkup(React.createElement(PersonalApplicationQueue, { mode: "leader" }));
+    const html = renderToStaticMarkup(React.createElement(PersonalApplicationQueue, { mode: "leader", refreshWorkspace() {} }));
     assert.match(html, /合成申请人/);
     const approve = html.match(/<button\b[^>]*>确认加入队伍<\/button>/)?.[0];
     assert.ok(approve);

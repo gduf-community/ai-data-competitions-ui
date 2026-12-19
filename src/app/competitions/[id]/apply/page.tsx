@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { VerifiedTeamApplicationForm } from "@/components/teams/verified-team-application-form";
-import { readAPI, readOptionalAPI } from "@/lib/web-api";
-import { teamCompetitionOptionsSchema, teamDetailSchema } from "@/lib/contracts/teams";
+import { readOptionalAPI } from "@/lib/web-api";
+import { canRegisterTeam, teamDetailSchema } from "@/lib/contracts/teams";
 import { ApplicationForm } from "@/components/competitions/application-form";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
@@ -46,14 +46,12 @@ export default async function CompetitionApplyPage({
       }
     : null;
 
-  const canApply = isCompetitionRegistrationAvailable(competition.status);
-  const options = competition.registrationMode === "team" && canApply && !teamId
-    ? teamCompetitionOptionsSchema.parse(await readAPI("/api/teams/competition-options"))
-    : null;
-  const verifiedRequired = options?.enabled && options.items.some(item => item.id === competition.id);
+  const verifiedRequired = competition.teamRegistration === "required";
+  const canApply = isCompetitionRegistrationAvailable(competition.status) &&
+    (competition.registrationMode !== "team" || verifiedRequired || competition.teamRegistration === "manual");
   const teamPayload = teamId && canApply && competition.registrationMode === "team" ? await readOptionalAPI("/api/teams/" + encodeURIComponent(teamId)) : null;
   const teamDetail = teamPayload ? teamDetailSchema.parse(teamPayload) : null;
-  const validTeam = teamDetail?.isCaptain && teamDetail.enabled && teamDetail.inWindow && teamDetail.members.length >= 2 && teamDetail.team.competitionId === competition.id && !["frozen", "dissolved"].includes(teamDetail.team.status);
+  const validTeam = verifiedRequired && teamDetail && teamDetail.team.competitionId === competition.id && canRegisterTeam(teamDetail);
 
 
   return (

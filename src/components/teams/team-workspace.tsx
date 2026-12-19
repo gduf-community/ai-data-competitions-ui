@@ -25,7 +25,7 @@ import { useJSONResource } from "@/hooks/use-json-resource";
 import { useTeamCommand } from "@/hooks/use-team-command";
 import {
   createTeamSchema, myTeamsSchema, verifiedTeamFormSchema, teamCompetitionOptionsSchema, personalTeamApplicationListSchema, teamNotificationListSchema,
-  teamApplicationStatusLabels, formatTeamTime,
+  canApplyToTeam, canRegisterTeam, teamSeats, teamApplicationStatusLabels, formatTeamTime,
   type TeamApplication, type TeamDetail, type TeamCompetitionOption,
 } from "@/lib/contracts/teams";
 
@@ -160,7 +160,12 @@ export function TeamApplications({ items, ...props }: {
 }
 
 export function MyTeamsWorkspace() {
-  const resource = useJSONResource("/api/me/teams", myTeamsSchema.parse);
+  const resource = useJSONResource("/api/me/teams?view=overview", myTeamsSchema.parse);
+  const notifications = useJSONResource("/api/me/team-notifications", teamNotificationListSchema.parse);
+  function refreshWorkspace() {
+    resource.reload();
+    notifications.reload();
+  }
   const options = useJSONResource("/api/teams/competition-options", teamCompetitionOptionsSchema.parse);
   const enabled = resource.data?.enabled === true && !resource.loading && !resource.error;
   return <div className="space-y-8">
@@ -187,11 +192,11 @@ export function MyTeamsWorkspace() {
           {options.error && <div role="alert">{options.error}<Button onClick={options.reload}>重试比赛选项</Button></div>}
           {options.data ? <TeamCreateForm options={options.data.items} profileComplete={resource.data.profileComplete} enabled={enabled && options.data.enabled} /> : options.loading && <LoadingStatus>正在读取可组队比赛…</LoadingStatus>}
         </TabsContent>
-        <TabsContent value="mine"><PersonalApplicationQueue mode="mine" /></TabsContent>
-        <TabsContent value="leader"><PersonalApplicationQueue mode="leader" /></TabsContent>
+        <TabsContent value="mine"><PersonalApplicationQueue mode="mine" refreshWorkspace={refreshWorkspace} /></TabsContent>
+        <TabsContent value="leader"><PersonalApplicationQueue mode="leader" refreshWorkspace={refreshWorkspace} /></TabsContent>
       </Tabs>
     </>}
-    <TeamNotifications />
+    <TeamNotifications resource={notifications} />
   </div>;
 }
 
@@ -216,7 +221,7 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
   }
   return <section className="space-y-5">
     {(!detail.enabled || !detail.inWindow) && <p role="status">当前比赛未开放组队或已截止。</p>}
-    {!detail.isMember && open && recruiting && team.memberCount < team.capacity ? <Card asChild className="gap-3 p-5"><form onSubmit={async event => {
+    {canApplyToTeam(detail) ? <Card asChild className="gap-3 p-5"><form onSubmit={async event => {
       event.preventDefault();
       await command.run(teamPath + "/applications", { message, expectedVersion: team.version });
     }}>
@@ -235,7 +240,7 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
         <Button variant="outline" disabled={command.pending || team.memberCount !== 1} onClick={() => {
           if (window.confirm("解散后不能恢复，申请和审核记录会保留。确定解散？")) void command.run(teamPath + "/dissolve", { expectedVersion: team.version });
         }}>解散队伍</Button>
-        {team.memberCount >= 2 && <Button disabled={command.pending || editing} onClick={goToRegistration}>
+        {canRegisterTeam(detail) && <Button disabled={command.pending || editing} onClick={goToRegistration}>
           {recruiting ? "确认组队，前往报名" : "前往报名"}
         </Button>}
       </div>
@@ -253,7 +258,8 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
         <div><Label htmlFor="team-edit-capacity" className="mb-2">人数上限</Label><Input id="team-edit-capacity" name="capacity" type="number" defaultValue={team.capacity} min={Math.max(2, team.memberCount)} max={100} required /></div>
         <Button type="submit" disabled={command.pending}>保存修改</Button>
       </form> : null}
-      <p className="text-sm text-muted-foreground">{team.memberCount < 2 ? "至少确认一名队员后即可前往报名。" : "确认组队后停止招募，报名页会自动带入成员名单和报名资料。正式提交前仍可恢复招募。"}</p>
+      <p className="text-sm text-muted-foreground">{team.memberCount > teamSeats(team).limit ? "当前人数已超过比赛上限，请调整成员后再报名。"
+        : team.memberCount < 2 ? "至少确认一名队员后即可前往报名。" : "确认组队后停止招募，报名页会自动带入成员名单和报名资料。正式提交前仍可恢复招募。"}</p>
     </Card> : null}
     {detail.isMember && !detail.isCaptain && open ? <Button variant="outline" disabled={command.pending} onClick={() => {
       if (window.confirm("确定退出队伍？原审核记录会保留。")) void command.run(teamPath + "/leave", { expectedVersion: team.version });
@@ -265,7 +271,7 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
   </section>;
 }
 
-export function PersonalApplicationQueue({ mode }: { mode: "mine" | "leader" }) {
+export function PersonalApplicationQueue({ mode, refreshWorkspace }: { mode: "mine" | "leader"; refreshWorkspace: () => void }) {
   const [page, setPage] = useState(1);
   const role = mode === "leader" ? "leader" : "applicant";
   const resource = useJSONResource(`/api/me/team-applications?role=${role}&page=${page}`, personalTeamApplicationListSchema.parse);
@@ -274,7 +280,7 @@ export function PersonalApplicationQueue({ mode }: { mode: "mine" | "leader" }) 
     {loading && <LoadingStatus>正在读取申请…</LoadingStatus>}
     {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={reload}>重新读取</Button></div>}
     {data && <>
-      <TeamApplications items={data.items} mode={mode} enabled={data.enabled && !loading && !error} refresh={reload} />
+      <TeamApplications items={data.items} mode={mode} enabled={data.enabled && !loading && !error} refresh={() => { reload(); refreshWorkspace(); }} />
       <nav aria-label="申请分页" className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <span>共 {data.total} 条 · 第 {data.page} 页</span>
         <div className="flex gap-2">
@@ -286,8 +292,7 @@ export function PersonalApplicationQueue({ mode }: { mode: "mine" | "leader" }) 
   </section>;
 }
 
-function TeamNotifications() {
-  const resource = useJSONResource("/api/me/team-notifications", teamNotificationListSchema.parse);
+function TeamNotifications({ resource }: { resource: ReturnType<typeof useJSONResource<z.infer<typeof teamNotificationListSchema>>> }) {
   const command = useTeamCommand(resource.reload);
   return <Card asChild className="gap-3 p-5"><section>
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">组队站内通知（最近 50 条）</h2><Button variant="outline" disabled={resource.loading} onClick={resource.reload}>刷新通知</Button></div>
