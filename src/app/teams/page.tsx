@@ -63,7 +63,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
     </Card>
     {result.items.length ? (
       <div className="grid gap-4 md:grid-cols-2">
-        {result.items.map(team => <TeamCard key={team.id} team={team} filters={query.toString()} />)}
+        {result.items.map(team => <TeamCard key={team.id} team={team} filters={query.toString()} contact />)}
       </div>
     ) : <EmptyState title="暂无符合条件的招募队伍" description="可以更换筛选条件，或到「我的队伍」查看已有队伍。" />}
     <ListPagination

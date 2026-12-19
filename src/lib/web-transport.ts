@@ -38,6 +38,11 @@ const AWARD_UUID = z.regexes.uuid().source.slice(1, -1);
 const HOF_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const ANALYTICS_UUID = HOF_UUID;
 const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolean }> = [
+  { path: /^\/api\/me\/messages\/(?:unread|threads)$/, methods: ["GET"] },
+  { path: /^\/api\/me\/messages\/(?:resolve|send|report|preferences)$/, methods: ["POST"] },
+  { path: /^\/api\/me\/messages\/reports$/, methods: ["GET", "POST"] },
+  { path: new RegExp(`^/api/me/messages/threads/${AWARD_UUID}$`), methods: ["GET"] },
+  { path: new RegExp(`^/api/me/messages/threads/${AWARD_UUID}/(?:read|settings)$`), methods: ["POST"] },
   { path: /^\/api\/teams$/, methods: ["GET", "HEAD", "POST"] },
   { path: /^\/api\/teams\/competition-options$/, methods: ["GET", "HEAD"] },
   { path: new RegExp(`^/api/teams/${AWARD_UUID}$`), methods: ["GET", "HEAD", "PATCH"] },

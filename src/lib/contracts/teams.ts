@@ -47,6 +47,7 @@ export function verifiedTeamFormSchema(advisorsRequired: boolean, maxAdvisors: n
 }
 const registrationDraftSchema = verifiedTeamFormSchema(false, MAX_APPLICATION_ADVISORS);
 export const teamDetailSchema = z.object({
+  acceptsMessages: z.boolean().optional(),
   enabled: z.boolean(), inWindow: z.boolean(), profileComplete: z.boolean(), registrationDraft: registrationDraftSchema.optional(),
   team: teamSummarySchema, members: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["captain", "member"]) })),
   isCaptain: z.boolean(), isMember: z.boolean(), applications: z.array(teamApplicationSchema), logs: z.array(teamLogSchema),

@@ -48,6 +48,11 @@ async function relay(request: Request) {
   let failed = false;
   try {
     const requestHeaders = forwardedHeaders(request.headers, config);
+    // An account precondition for old tabs, never an authentication credential.
+    const expectedUser = request.headers.get("x-messaging-user-id");
+    if (target.pathname.startsWith("/api/me/messages/") && expectedUser) {
+      requestHeaders.set("x-messaging-user-id", expectedUser);
+    }
     if (target.pathname === "/api/portal/assets" && ["GET", "HEAD"].includes(request.method)) {
       const condition = request.headers.get("if-none-match");
       if (condition) requestHeaders.set("if-none-match", condition);
@@ -81,6 +86,7 @@ async function relay(request: Request) {
       if (length && /^\d+$/.test(length) && !upstream.headers.has("content-encoding")) responseHeaders.set("content-length", length);
     }
     const forcePrivateNoStore =
+      target.pathname.startsWith("/api/me/messages/") ||
       target.pathname.startsWith("/api/admin/official-awards/") ||
       target.pathname.startsWith("/api/admin/hall-of-fame/photo-requests/");
     responseHeaders.set(

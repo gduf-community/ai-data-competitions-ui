@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormTextField, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { MAX_APPLICATION_ADVISORS } from "@/lib/contracts/applications";
 import { TeamCard } from "@/components/teams/team-card";
+import { ContactButton, TeamContactPreference } from "@/components/messaging/contact-button";
 import { useJSONResource } from "@/hooks/use-json-resource";
 import { useTeamCommand } from "@/hooks/use-team-command";
 import {
@@ -133,6 +134,8 @@ function ApplicationCard({ application, mode, enabled, refresh }: {
       <StatusBadge tone={tone}>{teamApplicationStatusLabels[application.status]}</StatusBadge></div>
     <p className="break-words text-sm text-muted-foreground">{application.competitionTitle} · {formatTeamTime(application.createdAt)}</p>
     <p className="whitespace-pre-wrap break-words text-sm">{application.message || "未填写申请说明"}</p>
+    {mode === "leader" && (pending || application.status === "approved") &&
+      <ContactButton source={{ kind: "application", id: application.id }} />}
     <Button asChild variant="link" className="min-h-11 self-start px-0"><Link href={"/teams/" + encodeURIComponent(application.teamId)}>查看队伍与审核记录</Link></Button>
     {mode === "mine" && pending ? <div><Button className="min-h-11" variant="outline" disabled={!enabled || command.pending} onClick={() => void command.run("/api/team-applications/" + encodeURIComponent(application.id) + "/cancel", { expectedVersion: application.version })}>
       {command.pending ? "正在取消…" : "取消申请"}
@@ -225,6 +228,7 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
     </form></Card> : null}
     {detail.isCaptain && open ? <Card className="gap-3 p-5">
       <h2 className="font-semibold">队长管理</h2>
+      <TeamContactPreference teamId={team.id} initial={detail.acceptsMessages ?? true} />
       <div className="flex flex-wrap gap-3">
         <Button variant="outline" onClick={() => setEditing(value => !value)}>修改招募信息</Button>
         <Button variant="outline" disabled={command.pending} onClick={() => void setRecruitment(recruiting ? "closed" : "recruiting")}>{recruiting ? "停止招募" : "恢复招募"}</Button>

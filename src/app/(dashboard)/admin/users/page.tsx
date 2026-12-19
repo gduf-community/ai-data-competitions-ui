@@ -5,6 +5,7 @@ import { type PaginationState } from "@tanstack/react-table";
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 
 import { AdminDataTable } from "@/components/admin/admin-data-table";
+import { ContactButton } from "@/components/messaging/contact-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
 import { confirmI18n, useI18nText } from "@/lib/i18n/client";
@@ -429,6 +430,7 @@ export default function AdminUsersPage() {
       header: "操作",
       cell: ({ row }) => (
         <div className="flex flex-wrap gap-2">
+          {row.original.status === "active" && <ContactButton source={{ kind: "admin", id: row.original.id }} />}
           {permissions.canManageRoles ? (
             <Button variant="outline" size="sm" onClick={() => startEdit(row.original)}>
               编辑

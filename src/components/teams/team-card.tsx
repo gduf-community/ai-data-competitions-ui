@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { ContactButton } from "@/components/messaging/contact-button";
 import { teamStatusLabels, type TeamSummary } from "@/lib/contracts/teams";
 
-export function TeamCard({ team, filters = "" }: { team: TeamSummary; filters?: string }) {
+export function TeamCard({ team, filters = "", contact = false }: { team: TeamSummary; filters?: string; contact?: boolean }) {
   const full = team.status === "recruiting" && team.memberCount >= team.capacity;
   const tone = full ? "warning" : team.status === "recruiting" ? "success" : team.status === "frozen" ? "info" : "muted";
   return <Card asChild className="min-w-0 gap-3 border-border/60 p-6">
@@ -15,7 +16,10 @@ export function TeamCard({ team, filters = "" }: { team: TeamSummary; filters?: 
       <p className="break-words text-sm text-muted-foreground">{team.competitionTitle}{team.selectedSubTrack ? " · " + team.selectedSubTrack : ""}</p>
       <p className="whitespace-pre-wrap break-words text-sm">{team.description || "暂无队伍简介"}</p>
       <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{team.recruitmentText || "暂无额外招募要求"}</p>
-      <p className="text-sm">已确认 {team.memberCount} / {team.capacity} 人</p>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm">已确认 {team.memberCount} / {team.capacity} 人</p>
+        {contact && <ContactButton source={{ kind: "team", id: team.id }} />}
+      </div>
     </article>
   </Card>;
 }
