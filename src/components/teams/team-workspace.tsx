@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useFormContext, useFieldArray, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
@@ -18,12 +18,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormTextField, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
+import { MAX_APPLICATION_ADVISORS } from "@/lib/contracts/applications";
 import { TeamCard } from "@/components/teams/team-card";
 import { useJSONResource } from "@/hooks/use-json-resource";
 import { useTeamCommand } from "@/hooks/use-team-command";
 import {
-  createTeamSchema, myTeamsSchema, teamReviewListSchema, teamCompetitionOptionsSchema, personalTeamApplicationListSchema, teamNotificationListSchema,
-  teamApplicationStatusLabels, teamApplicationStatuses, formatTeamTime,
+  createTeamSchema, myTeamsSchema, verifiedTeamFormSchema, teamCompetitionOptionsSchema, personalTeamApplicationListSchema, teamNotificationListSchema,
+  teamApplicationStatusLabels, formatTeamTime,
   type TeamApplication, type TeamDetail, type TeamCompetitionOption,
 } from "@/lib/contracts/teams";
 
@@ -32,24 +33,62 @@ export function CommandFeedback({ error, success }: { error?: string; success?: 
     {success ? <p className="text-sm" role="status">{success}</p> : null}</>;
 }
 
-export function TeamCreateForm({ options, enabled }: { options: TeamCompetitionOption[]; enabled: boolean }) {
+export function TeamRegistrationFields({ advisorsRequired, maxAdvisors }: { advisorsRequired: boolean; maxAdvisors: number }) {
+  const form = useFormContext<z.infer<ReturnType<typeof verifiedTeamFormSchema>>>();
+  const advisors = useFieldArray({ control: form.control, name: "advisors" });
+  return <div className="min-w-0 space-y-4">
+    <FormField control={form.control} name="statement" render={({ field }) => <FormItem><FormLabel>报名说明</FormLabel><FormControl><Textarea {...field} maxLength={10000} /></FormControl><FormMessage /></FormItem>} />
+    <div className="space-y-3"><h3 className="font-semibold">指导老师{advisorsRequired ? "（必填）" : "（可选）"}</h3>
+      {advisors.fields.map((advisor, index) => <fieldset key={advisor.id} className="grid min-w-0 gap-3 rounded-lg border p-4 sm:grid-cols-2">
+        <legend className="px-1 text-sm">指导老师 {index + 1}</legend>
+        <FormTextField control={form.control} name={`advisors.${index}.name`} label="姓名" />
+        <FormTextField control={form.control} name={`advisors.${index}.college`} label="学院" />
+        <FormTextField control={form.control} name={`advisors.${index}.major`} label="专业" />
+        <FormTextField control={form.control} name={`advisors.${index}.phone`} label="手机号" type="tel" />
+        <FormTextField control={form.control} name={`advisors.${index}.email`} label="邮箱" type="email" />
+        <Button className="w-fit self-end" variant="outline" type="button" onClick={() => advisors.remove(index)}>移除老师</Button>
+      </fieldset>)}
+      <Button variant="outline" type="button" disabled={advisors.fields.length >= Math.min(maxAdvisors, MAX_APPLICATION_ADVISORS)} onClick={() => advisors.append({ name: "", college: "", major: "", phone: "", email: "" })}>添加指导老师</Button>
+      {form.formState.errors.advisors?.message ? <p role="alert" className="text-sm text-destructive">{form.formState.errors.advisors.message}</p> : null}
+    </div>
+  </div>;
+}
+
+function ProfileNotice({ complete }: { complete: boolean }) {
+  return <p className="text-sm text-muted-foreground">
+    {complete ? "报名时会使用你的姓名、学号、学院、专业、年级和联系方式。" : "请先补齐姓名、学号、学院、专业、年级、手机号和邮箱，再创建或加入队伍。"}{" "}
+    <Link className="underline" href="/me/profile">{complete ? "核对个人资料" : "完善个人资料"}</Link>
+  </p>;
+}
+
+export function TeamCreateForm({ options, enabled, profileComplete }: { options: TeamCompetitionOption[]; enabled: boolean; profileComplete: boolean }) {
   const router = useRouter();
   const command = useTeamCommand(router.refresh);
   const form = useForm<z.infer<typeof createTeamSchema>>({
-    resolver: zodResolver(createTeamSchema),
-    defaultValues: { competitionId: "", selectedSubTrack: "", name: "", description: "", recruitmentText: "", capacity: 2 },
+    resolver: zodResolver(createTeamSchema.superRefine((values, ctx) => {
+      const selected = options.find(item => item.id === values.competitionId);
+      if (!selected) return;
+      if (selected.subTracks.length && !values.selectedSubTrack)
+        ctx.addIssue({ code: "custom", path: ["selectedSubTrack"], message: "请选择子赛道" });
+      if (selected.advisorsRequired && !values.advisors.length)
+        ctx.addIssue({ code: "custom", path: ["advisors"], message: "本比赛要求至少一位指导老师" });
+      if (values.advisors.length > selected.maxAdvisors)
+        ctx.addIssue({ code: "custom", path: ["advisors"], message: "指导老师人数超过比赛上限" });
+    })),
+    defaultValues: { competitionId: "", selectedSubTrack: "", name: "", description: "", recruitmentText: "", capacity: 2, statement: "", advisors: [] },
   });
   const competitionId = useWatch({ control: form.control, name: "competitionId" });
   const competition = options.find(item => item.id === competitionId);
   return <Card asChild className="gap-4 p-5"><section>
     <h2 className="text-lg font-semibold">创建队伍</h2>
-    <p className="text-sm text-muted-foreground">创建后你成为队长并占一个名额。其他同学需经队长初审和管理员复审；待审核不预留名额。简介和招募要求公开展示，请勿填写学号、电话或邮箱。</p>
+    <p className="text-sm text-muted-foreground">你将担任队长并占一个名额。队名、简介和招募要求会公开展示，请勿填写学号或联系方式。</p>
+    <ProfileNotice complete={profileComplete} />
     {!enabled ? <p role="status">组队功能尚未开放，现有队伍可继续查看。</p> : null}
-    <Form {...form}><form className="space-y-4" onSubmit={form.handleSubmit(async values => {
-      const result = await command.run<{ teamId: string }>("/api/teams", values);
+    <Form {...form}><form className="space-y-4" onSubmit={form.handleSubmit(async ({ statement, advisors, ...values }) => {
+      const result = await command.run<{ teamId: string }>("/api/teams", { ...values, registrationDraft: { statement, advisors } });
       if (result) router.push("/teams/" + encodeURIComponent(result.teamId));
     })}>
-      <fieldset disabled={!enabled || command.pending || !options.length} className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <fieldset disabled={!enabled || !profileComplete || command.pending || !options.length} className="grid min-w-0 gap-4 sm:grid-cols-2">
         <FormField control={form.control} name="competitionId" render={({ field }) => <FormItem><FormLabel>比赛</FormLabel><FormControl>
           <NativeSelect {...field} className="min-h-11" onChange={event => { field.onChange(event); form.setValue("selectedSubTrack", ""); }}>
             <option value="">请选择比赛</option>{options.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
@@ -68,6 +107,11 @@ export function TeamCreateForm({ options, enabled }: { options: TeamCompetitionO
         {(["description", "recruitmentText"] as const).map(name => <FormField key={name} control={form.control} name={name} render={({ field }) => <FormItem className="sm:col-span-2">
           <FormLabel>{name === "description" ? "队伍简介" : "招募要求"}</FormLabel><FormControl><Textarea {...field} maxLength={2000} /></FormControl><FormMessage />
         </FormItem>} />)}
+        {competition && <div className="min-w-0 space-y-4 border-t pt-4 sm:col-span-2">
+          <h3 className="font-semibold">报名资料</h3>
+          <p className="text-sm text-muted-foreground">只有你能查看这份草稿。组队完成后，报名表会自动带入以下内容和已确认的成员名单。</p>
+          <TeamRegistrationFields advisorsRequired={competition.advisorsRequired} maxAdvisors={competition.maxAdvisors} />
+        </div>}
         <Button className="min-h-11 w-fit" type="submit" loading={command.pending}>{command.pending ? "正在创建…" : "创建队伍"}</Button>
       </fieldset>
       {enabled && !options.length ? <p>暂无开放组队的比赛。</p> : null}
@@ -77,28 +121,27 @@ export function TeamCreateForm({ options, enabled }: { options: TeamCompetitionO
 }
 
 function ApplicationCard({ application, mode, enabled, refresh }: {
-  application: TeamApplication; mode: "mine" | "leader" | "admin"; enabled: boolean; refresh: () => void;
+  application: TeamApplication; mode: "mine" | "leader"; enabled: boolean; refresh: () => void;
 }) {
   const command = useTeamCommand(refresh);
   const [reason, setReason] = useState("");
   const pending = application.status === "pending_leader_review" || application.status === "pending_admin_review";
-  const reviewable = mode === "leader" ? application.status === "pending_leader_review" : application.status === "pending_admin_review";
-  const path = mode === "admin" ? "/api/admin/team-applications/" + encodeURIComponent(application.id) + "/review"
-    : "/api/team-applications/" + encodeURIComponent(application.id) + "/leader-review";
+  const path = "/api/team-applications/" + encodeURIComponent(application.id) + "/leader-review";
+  const tone = pending ? "warning" : application.status === "approved" ? "success" : application.status.startsWith("rejected") ? "danger" : "muted";
   return <Card asChild className="min-w-0 gap-3 p-5"><article>
     <div className="flex flex-wrap justify-between gap-2"><h3 className="min-w-0 break-words font-semibold">{application.applicantName} · {application.teamName}</h3>
-      <Badge variant={pending ? "secondary" : "outline"}>{teamApplicationStatusLabels[application.status]}</Badge></div>
+      <StatusBadge tone={tone}>{teamApplicationStatusLabels[application.status]}</StatusBadge></div>
     <p className="break-words text-sm text-muted-foreground">{application.competitionTitle} · {formatTeamTime(application.createdAt)}</p>
     <p className="whitespace-pre-wrap break-words text-sm">{application.message || "未填写申请说明"}</p>
     <Button asChild variant="link" className="min-h-11 self-start px-0"><Link href={"/teams/" + encodeURIComponent(application.teamId)}>查看队伍与审核记录</Link></Button>
     {mode === "mine" && pending ? <div><Button className="min-h-11" variant="outline" disabled={!enabled || command.pending} onClick={() => void command.run("/api/team-applications/" + encodeURIComponent(application.id) + "/cancel", { expectedVersion: application.version })}>
       {command.pending ? "正在取消…" : "取消申请"}
     </Button></div> : null}
-    {mode !== "mine" && reviewable ? <form className="space-y-3" onSubmit={event => event.preventDefault()}>
+    {mode === "leader" && pending ? <form className="space-y-3" onSubmit={event => event.preventDefault()}>
       <Label htmlFor={"reason-" + application.id}>审核说明（驳回必填）</Label>
       <Textarea id={"reason-" + application.id} value={reason} maxLength={1000} onChange={event => setReason(event.target.value)} disabled={command.pending} />
       <div className="flex flex-wrap gap-3">
-        <Button className="min-h-11" disabled={!enabled || command.pending} onClick={() => void command.run(path, { action: "approve", reason: reason.trim(), expectedVersion: application.version })}>{mode === "leader" ? "通过初审" : "确认加入队伍"}</Button>
+        <Button className="min-h-11" disabled={!enabled || command.pending} onClick={() => void command.run(path, { action: "approve", reason: reason.trim(), expectedVersion: application.version })}>确认加入队伍</Button>
         <Button className="min-h-11" variant="outline" disabled={!enabled || command.pending || !reason.trim()} onClick={() => void command.run(path, { action: "reject", reason: reason.trim(), expectedVersion: application.version })}>驳回申请</Button>
       </div>
     </form> : null}
@@ -107,7 +150,7 @@ function ApplicationCard({ application, mode, enabled, refresh }: {
 }
 
 export function TeamApplications({ items, ...props }: {
-  items: TeamApplication[]; mode: "mine" | "leader" | "admin"; enabled: boolean; refresh: () => void;
+  items: TeamApplication[]; mode: "mine" | "leader"; enabled: boolean; refresh: () => void;
 }) {
   return items.length ? <div className="grid min-w-0 gap-4">{items.map(application => <ApplicationCard key={application.id} application={application} {...props} />)}</div>
     : <EmptyState title="暂无申请记录。" />;
@@ -121,7 +164,7 @@ export function MyTeamsWorkspace() {
     <PageHeader
       eyebrow="个人中心"
       title="我的队伍"
-      description="初审和待复审均不占名额。管理员确认后才加入队伍，正式报名需另行审核。"
+      description="队长审核入队申请，待审核的申请不占名额。组队完成后，由队长提交正式报名。"
       actions={<Button asChild variant="outline"><Link href="/teams">浏览队伍广场</Link></Button>}
     />
     {resource.loading && <LoadingStatus>正在读取队伍状态…</LoadingStatus>}
@@ -132,14 +175,14 @@ export function MyTeamsWorkspace() {
         <TabsList aria-label="队伍工作台" className="h-12 max-w-full">
           <TabsTrigger value="teams">我的队伍</TabsTrigger>
           <TabsTrigger value="mine">加入申请</TabsTrigger>
-          <TabsTrigger value="leader">队长初审</TabsTrigger>
+          <TabsTrigger value="leader">队长审核</TabsTrigger>
         </TabsList>
         <TabsContent value="teams" className="space-y-6">
           {resource.data.teams.length ? (
             <div className="grid gap-4 lg:grid-cols-2">{resource.data.teams.map(team => <TeamCard key={team.id} team={team} />)}</div>
           ) : <EmptyState title="你还没有加入队伍。" description="可以到队伍广场申请加入，或在下方创建队伍。" />}
           {options.error && <div role="alert">{options.error}<Button onClick={options.reload}>重试比赛选项</Button></div>}
-          {options.data ? <TeamCreateForm options={options.data.items} enabled={enabled && options.data.enabled} /> : options.loading && <LoadingStatus>正在读取可组队比赛…</LoadingStatus>}
+          {options.data ? <TeamCreateForm options={options.data.items} profileComplete={resource.data.profileComplete} enabled={enabled && options.data.enabled} /> : options.loading && <LoadingStatus>正在读取可组队比赛…</LoadingStatus>}
         </TabsContent>
         <TabsContent value="mine"><PersonalApplicationQueue mode="mine" /></TabsContent>
         <TabsContent value="leader"><PersonalApplicationQueue mode="leader" /></TabsContent>
@@ -149,38 +192,53 @@ export function MyTeamsWorkspace() {
   </div>;
 }
 
-export function TeamDetailActions({ detail }: { detail: TeamDetail & { enabled: boolean } }) {
+export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
   const router = useRouter();
   const command = useTeamCommand(router.refresh);
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState(false);
   const team = detail.team;
-  const open = detail.enabled && !["frozen", "dissolved"].includes(team.status);
+  const open = detail.enabled && detail.inWindow && !["frozen", "dissolved"].includes(team.status);
+  const recruiting = team.status === "recruiting";
+  const teamPath = "/api/teams/" + encodeURIComponent(team.id);
+  function setRecruitment(status: "recruiting" | "closed") {
+    return command.run(teamPath, {
+      expectedVersion: team.version, name: team.name, description: team.description,
+      recruitmentText: team.recruitmentText, capacity: team.capacity, status,
+    }, "PATCH");
+  }
+  async function goToRegistration() {
+    if (recruiting && !await setRecruitment("closed")) return;
+    router.push("/competitions/" + encodeURIComponent(team.competitionId) + "/apply?teamId=" + encodeURIComponent(team.id));
+  }
   return <section className="space-y-5">
-    {!detail.enabled ? <p role="status">当前比赛尚未开放组队写入。</p> : null}
-    {!detail.isMember ? <Card asChild className="gap-3 p-5"><form onSubmit={async event => {
+    {(!detail.enabled || !detail.inWindow) && <p role="status">当前比赛未开放组队或已截止。</p>}
+    {!detail.isMember && open && recruiting && team.memberCount < team.capacity ? <Card asChild className="gap-3 p-5"><form onSubmit={async event => {
       event.preventDefault();
-      await command.run("/api/teams/" + encodeURIComponent(team.id) + "/applications", { message, expectedVersion: team.version });
+      await command.run(teamPath + "/applications", { message, expectedVersion: team.version });
     }}>
       <Label className="text-base font-semibold" htmlFor="join-message">申请加入</Label>
-      <p className="text-sm text-muted-foreground">需经队长初审和管理员复审。请勿在申请说明中填写身份证、手机号或学号。</p>
+      <p className="text-sm text-muted-foreground">由队长审核。请勿在申请说明中填写身份证号、手机号或学号。</p>
+      <ProfileNotice complete={detail.profileComplete} />
       <Textarea id="join-message" value={message} maxLength={2000} onChange={event => setMessage(event.target.value)} disabled={command.pending} />
-      <Button className="min-h-11 self-start" loading={command.pending} disabled={!open || team.status !== "recruiting" || command.pending || team.memberCount >= team.capacity} type="submit">提交入队申请</Button>
+      <Button className="min-h-11 self-start" loading={command.pending} disabled={!detail.profileComplete || command.pending} type="submit">提交入队申请</Button>
     </form></Card> : null}
     {detail.isCaptain && open ? <Card className="gap-3 p-5">
       <h2 className="font-semibold">队长管理</h2>
       <div className="flex flex-wrap gap-3">
         <Button variant="outline" onClick={() => setEditing(value => !value)}>修改招募信息</Button>
-        <Button variant="outline" disabled={command.pending} onClick={() => void command.run("/api/teams/" + encodeURIComponent(team.id), { expectedVersion: team.version, name: team.name, description: team.description, recruitmentText: team.recruitmentText, capacity: team.capacity, status: team.status === "recruiting" ? "closed" : "recruiting" }, "PATCH")}>{team.status === "recruiting" ? "停止招募" : "恢复招募"}</Button>
+        <Button variant="outline" disabled={command.pending} onClick={() => void setRecruitment(recruiting ? "closed" : "recruiting")}>{recruiting ? "停止招募" : "恢复招募"}</Button>
         <Button variant="outline" disabled={command.pending || team.memberCount !== 1} onClick={() => {
-          if (window.confirm("解散后不能恢复，申请和审核记录会保留。确定解散？")) void command.run("/api/teams/" + encodeURIComponent(team.id) + "/dissolve", { expectedVersion: team.version });
+          if (window.confirm("解散后不能恢复，申请和审核记录会保留。确定解散？")) void command.run(teamPath + "/dissolve", { expectedVersion: team.version });
         }}>解散队伍</Button>
-        <Button asChild><Link href={"/competitions/" + encodeURIComponent(team.competitionId) + "/apply?teamId=" + encodeURIComponent(team.id)}>确认名单并正式报名</Link></Button>
+        {team.memberCount >= 2 && <Button disabled={command.pending || editing} onClick={goToRegistration}>
+          {recruiting ? "确认组队，前往报名" : "前往报名"}
+        </Button>}
       </div>
       {editing ? <form className="space-y-3" onSubmit={async event => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
-        await command.run("/api/teams/" + encodeURIComponent(team.id), {
+        await command.run(teamPath, {
           expectedVersion: team.version, name: String(fields.get("name")), description: String(fields.get("description")),
           recruitmentText: String(fields.get("recruitmentText")), capacity: Number(fields.get("capacity")),
         }, "PATCH");
@@ -191,69 +249,33 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail & { enabled: 
         <div><Label htmlFor="team-edit-capacity" className="mb-2">人数上限</Label><Input id="team-edit-capacity" name="capacity" type="number" defaultValue={team.capacity} min={Math.max(2, team.memberCount)} max={100} required /></div>
         <Button type="submit" disabled={command.pending}>保存修改</Button>
       </form> : null}
-      <p className="text-sm text-muted-foreground">队长转交和报名后解冻暂不开放；有其他成员时不能直接解散。</p>
+      <p className="text-sm text-muted-foreground">{team.memberCount < 2 ? "至少确认一名队员后即可前往报名。" : "确认组队后停止招募，报名页会自动带入成员名单和报名资料。正式提交前仍可恢复招募。"}</p>
     </Card> : null}
     {detail.isMember && !detail.isCaptain && open ? <Button variant="outline" disabled={command.pending} onClick={() => {
-      if (window.confirm("确定退出队伍？原审核记录会保留。")) void command.run("/api/teams/" + encodeURIComponent(team.id) + "/leave", { expectedVersion: team.version });
+      if (window.confirm("确定退出队伍？原审核记录会保留。")) void command.run(teamPath + "/leave", { expectedVersion: team.version });
     }}>退出队伍</Button> : null}
     <CommandFeedback {...command} />
-    {detail.applications.length ? <section className="space-y-3"><h2 className="font-semibold">{detail.isCaptain ? "加入申请与初审" : "我的加入申请"}（最近 20 条）</h2><Link className="text-sm underline" href="/me/teams">查看完整申请队列</Link>
-      <TeamApplications items={detail.applications} mode={detail.isCaptain ? "leader" : "mine"} enabled={detail.enabled} refresh={router.refresh} />
+    {detail.applications.length ? <section className="space-y-3"><h2 className="font-semibold">{detail.isCaptain ? "加入申请审核" : "我的加入申请"}（最近 20 条）</h2><Link className="text-sm underline" href="/me/teams">查看完整申请队列</Link>
+      <TeamApplications items={detail.applications} mode={detail.isCaptain ? "leader" : "mine"} enabled={detail.enabled && (!detail.isCaptain || detail.inWindow)} refresh={router.refresh} />
     </section> : null}
   </section>;
 }
 
-export function TeamReviewWorkspace() {
-  const [status, setStatus] = useState("pending_admin_review");
-  const [competitionId, setCompetitionId] = useState("");
-  const [page, setPage] = useState(1);
-  const params = new URLSearchParams({ page: String(page), status });
-  if (competitionId) params.set("competitionId", competitionId);
-  const resource = useJSONResource("/api/admin/team-applications?" + params, teamReviewListSchema.parse);
-  const options = useJSONResource("/api/teams/competition-options", teamCompetitionOptionsSchema.parse);
-  return <div className="space-y-6 px-4 lg:px-6">
-    <PageHeader
-      eyebrow="审核管理"
-      title="管理员复审"
-      description="仅展示当前授权比赛的入队申请。确认加入后仍需另行报名，队长不能复审自己的队伍。"
-    />
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-2 text-sm">申请状态<NativeSelect value={status} className="min-h-11" onChange={event => { setStatus(event.target.value); setPage(1); }}>
-        {teamApplicationStatuses.map(value => <option key={value} value={value}>{teamApplicationStatusLabels[value]}</option>)}
-      </NativeSelect></label>
-      <label className="grid gap-2 text-sm">比赛<NativeSelect value={competitionId} className="min-h-11" onChange={event => { setCompetitionId(event.target.value); setPage(1); }}>
-        <option value="">全部有权比赛</option>{options.data?.items.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-      </NativeSelect></label>
-    </div>
-    <ApplicationQueue mode="admin" resource={resource} onPage={setPage} />
-  </div>;
-}
-
-function PersonalApplicationQueue({ mode }: { mode: "mine" | "leader" }) {
+export function PersonalApplicationQueue({ mode }: { mode: "mine" | "leader" }) {
   const [page, setPage] = useState(1);
   const role = mode === "leader" ? "leader" : "applicant";
   const resource = useJSONResource(`/api/me/team-applications?role=${role}&page=${page}`, personalTeamApplicationListSchema.parse);
-  return <ApplicationQueue mode={mode} resource={resource} onPage={setPage} />;
-}
-
-function ApplicationQueue({ mode, resource, onPage }: {
-  mode: "mine" | "leader" | "admin";
-  resource: ReturnType<typeof useJSONResource<z.infer<typeof personalTeamApplicationListSchema>>>;
-  onPage: (page: number) => void;
-}) {
   const { data, loading, error, reload } = resource;
-  const admin = mode === "admin";
   return <section className="space-y-4">
-    {loading && <LoadingStatus>{admin ? "正在核验权限并读取申请…" : "正在读取申请…"}</LoadingStatus>}
+    {loading && <LoadingStatus>正在读取申请…</LoadingStatus>}
     {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={reload}>重新读取</Button></div>}
     {data && <>
-      {admin && !data.enabled && <p role="status">复审写入尚未开放，当前仅可查看记录。</p>}
       <TeamApplications items={data.items} mode={mode} enabled={data.enabled && !loading && !error} refresh={reload} />
-      <nav aria-label={admin ? "复审分页" : "申请分页"} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <nav aria-label="申请分页" className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <span>共 {data.total} 条 · 第 {data.page} 页</span>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={data.page <= 1 || loading} onClick={() => onPage(data.page - 1)}>上一页</Button>
-          <Button variant="outline" disabled={data.page * data.pageSize >= data.total || loading} onClick={() => onPage(data.page + 1)}>下一页</Button>
+          <Button variant="outline" disabled={data.page <= 1 || loading} onClick={() => setPage(data.page - 1)}>上一页</Button>
+          <Button variant="outline" disabled={data.page * data.pageSize >= data.total || loading} onClick={() => setPage(data.page + 1)}>下一页</Button>
         </div>
       </nav>
     </>}

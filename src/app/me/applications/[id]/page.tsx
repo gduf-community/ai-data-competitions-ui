@@ -112,7 +112,7 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       />
 
       {application.mode === "team" ? <div className="rounded-xl border p-4 text-sm">
-        <p>成员来源：{application.membershipSource === "verified_team" ? "本人申请并经双审确认（队长为创建者）" : "队长代填，不代表成员本人确认"} · 报名修订 {application.revisionNo ?? 1}</p>
+        <p>成员来源：{application.membershipSource === "verified_team" ? "本人申请，队长确认入队（队长为创建者）" : "队长代填，不代表成员本人确认"} · 报名修订 {application.revisionNo ?? 1}</p>
         {application.teamId ? <Link className="inline-flex min-h-11 items-center underline" href={"/teams/" + encodeURIComponent(application.teamId)}>查看队伍与成员确认记录</Link> : null}
       </div> : null}
       {application.readOnly ? (

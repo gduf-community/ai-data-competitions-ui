@@ -53,7 +53,7 @@ export default async function CompetitionApplyPage({
   const verifiedRequired = options?.enabled && options.items.some(item => item.id === competition.id);
   const teamPayload = teamId && canApply && competition.registrationMode === "team" ? await readOptionalAPI("/api/teams/" + encodeURIComponent(teamId)) : null;
   const teamDetail = teamPayload ? teamDetailSchema.parse(teamPayload) : null;
-  const validTeam = teamDetail?.isCaptain && teamDetail.enabled && teamDetail.team.competitionId === competition.id && !["frozen", "dissolved"].includes(teamDetail.team.status);
+  const validTeam = teamDetail?.isCaptain && teamDetail.enabled && teamDetail.inWindow && teamDetail.members.length >= 2 && teamDetail.team.competitionId === competition.id && !["frozen", "dissolved"].includes(teamDetail.team.status);
 
 
   return (
@@ -94,10 +94,11 @@ export default async function CompetitionApplyPage({
             </Card>
           ) : (
             teamId && competition.registrationMode === "team" ? validTeam && teamDetail ? <VerifiedTeamApplicationForm
-              competitionId={competition.id} team={{ id: teamDetail.team.id, name: teamDetail.team.name, version: teamDetail.team.version, selectedSubTrack: teamDetail.team.selectedSubTrack }}
-              members={teamDetail.members} advisorsRequired={competition.advisorsRequired ?? false} maxAdvisors={competition.maxAdvisors ?? 5}
-            /> : <div role="alert" className="space-y-3 rounded-xl border p-5"><p>队伍不存在、名单已冻结或你不是当前队长，不能在此提交。</p><Link className="underline" href="/me/teams">返回我的队伍</Link></div>
-              : verifiedRequired ? <div className="space-y-3 rounded-xl border p-5"><p>本比赛须使用已确认队伍报名。请先完成成员双审，再由队长从队伍详情确认名单并提交。</p><Link className="underline" href="/me/teams">选择或创建我的队伍</Link></div>
+              key={teamDetail.team.id} competitionId={competition.id} team={{ id: teamDetail.team.id, name: teamDetail.team.name, version: teamDetail.team.version, selectedSubTrack: teamDetail.team.selectedSubTrack }}
+              members={teamDetail.members} initialData={teamDetail.registrationDraft}
+              advisorsRequired={competition.advisorsRequired ?? false} maxAdvisors={competition.maxAdvisors ?? 5}
+            /> : <div role="alert" className="space-y-3 rounded-xl border p-5"><p>仅队长可为至少两名成员、尚未冻结的队伍报名。请检查名单与报名时间。</p><Link className="underline" href="/me/teams">返回我的队伍</Link></div>
+              : verifiedRequired ? <div className="space-y-3 rounded-xl border p-5"><p>本比赛须使用已确认队伍报名。请先由队长确认成员，再从队伍详情进入报名。</p><Link className="underline" href="/me/teams">选择或创建我的队伍</Link></div>
               : <ApplicationForm competition={competition} />
           )}
         </div>
