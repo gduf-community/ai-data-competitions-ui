@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TeamCard } from "../src/components/teams/team-card";
-import { teamSummarySchema, teamListSchema, teamReviewListSchema, createTeamSchema, formatTeamLog, formatTeamTime } from "../src/lib/contracts/teams";
+import { teamSummarySchema, teamListSchema, personalTeamApplicationListSchema, verifiedTeamFormSchema, createTeamSchema, formatTeamLog, formatTeamTime } from "../src/lib/contracts/teams";
 import { useIsMobile } from "../src/hooks/use-mobile";
 import { createTeamCommand } from "../src/hooks/use-team-command";
 import { HttpRequestError } from "../src/lib/http-client";
-import { buildVerifiedTeamSubmission, verifiedTeamFormSchema } from "../src/components/teams/verified-team-application-form";
+import { buildVerifiedTeamSubmission } from "../src/components/teams/verified-team-application-form";
 import { forwardedHeaders, permittedBrowserRequest, permittedPublicServerRead, type TransportConfig } from "../src/lib/web-transport";
 
 const teamId = "11111111-1111-4111-8111-111111111111";
@@ -29,6 +29,9 @@ test("team public projection strips identity markers before cards or hydration",
   const serialized = JSON.stringify(projected);
   const html = renderToStaticMarkup(createElement(TeamCard, { team: projected }));
   assert.doesNotMatch(serialized + html, /PRIVATE-/);
+  const full = renderToStaticMarkup(createElement(TeamCard, { team: { ...team, memberCount: 3 } }));
+  assert.match(full, /已满员/);
+  assert.doesNotMatch(full, /招募中/);
   assert.match(html, /已确认 2 \/ 3 人/);
   assert.match(html, /\/teams\/11111111-1111-4111-8111-111111111111/);
 });
@@ -40,16 +43,17 @@ test("team cards keep article semantics, status and the return filters in detail
     assert.match(html, /<article\b[^>]*data-slot="card"/);
     assert.ok(html.includes(`href="/teams/${teamId}?${filters.replaceAll("&", "&amp;")}"`));
     assert.ok(html.includes(label));
+    assert.ok(html.includes(status === "recruiting" ? "bg-emerald-500/10" : "bg-sky-500/10"));
   }
 });
 
 test("team DTO readers distinguish malformed responses from genuine empty pages", () => {
   assert.equal(teamListSchema.safeParse({ items: [], total: 0, page: 1, pageSize: 20, enabled: false }).success, true);
-  assert.equal(teamReviewListSchema.safeParse({ items: [], total: 0, page: 1, pageSize: 20, enabled: false, permissionCheckedAt: "now" }).success, true);
+  assert.equal(personalTeamApplicationListSchema.safeParse({ items: [], total: 0, page: 1, pageSize: 20, enabled: false }).success, true);
   for (const items of [undefined, null, {}, [{ ...team, status: "unknown" }]]) {
     assert.equal(teamListSchema.safeParse({ items, total: 0, page: 1, pageSize: 20, enabled: true }).success, false);
   }
-  assert.equal(createTeamSchema.safeParse({ competitionId: team.competitionId, name: team.name, description: "", recruitmentText: "", capacity: 3, captainUserId: "other-user" }).success, false);
+  assert.equal(createTeamSchema.safeParse({ competitionId: team.competitionId, name: team.name, description: "", recruitmentText: "", capacity: 3, statement: "", advisors: [], captainUserId: "other-user" }).success, false);
 });
 
 test("verified submission contains references and form fields without editable member identity", () => {
@@ -131,7 +135,8 @@ test("team BFF permits only declared trusted methods and forwards idempotency wi
     ["/api/teams", ["GET", "HEAD", "POST"]], ["/api/teams/" + teamId, ["GET", "HEAD", "PATCH"]],
     ["/api/teams/" + teamId + "/applications", ["GET", "HEAD", "POST"]],
     ["/api/team-applications/" + teamId + "/leader-review", ["POST"]],
-    ["/api/admin/team-applications/" + teamId + "/review", ["POST"]],
+    ["/api/admin/team-applications", []],
+    ["/api/admin/team-applications/" + teamId + "/review", []],
     ["/api/me/team-applications", ["GET", "HEAD"]],
     ["/api/me/team-notifications", ["GET", "HEAD"]],
     ["/api/me/team-notifications/read", ["POST"]],

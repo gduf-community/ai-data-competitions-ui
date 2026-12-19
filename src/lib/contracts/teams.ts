@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { applicationAdvisorSchema, MAX_APPLICATION_ADVISORS } from "./applications";
 
 export const teamStatuses = ["recruiting", "closed", "frozen", "dissolved"] as const;
 export const teamApplicationStatuses = ["pending_leader_review", "pending_admin_review", "rejected_by_leader", "rejected_by_admin", "approved", "cancelled", "expired"] as const;
@@ -6,7 +7,7 @@ export const teamStatusLabels: Record<(typeof teamStatuses)[number], string> = {
   recruiting: "招募中", closed: "已停止招募", frozen: "报名名单已冻结", dissolved: "已解散",
 };
 export const teamApplicationStatusLabels: Record<(typeof teamApplicationStatuses)[number], string> = {
-  pending_leader_review: "待队长初审", pending_admin_review: "待管理员复审", rejected_by_leader: "队长已拒绝",
+  pending_leader_review: "待队长审核", pending_admin_review: "待队长确认", rejected_by_leader: "队长已拒绝",
   rejected_by_admin: "管理员已驳回", approved: "已确认加入", cancelled: "已取消", expired: "已过期",
 };
 export const teamSummarySchema = z.object({
@@ -29,6 +30,7 @@ const teamActionLabels: Record<string, string> = {
 };
 
 export function formatTeamLog(log: Pick<z.infer<typeof teamLogSchema>, "action" | "toStatus">) {
+  if (log.toStatus === "pending_admin_review") return "队长已通过初审（历史记录）";
   const status = teamApplicationStatuses.find(value => value === log.toStatus);
   return status ? teamApplicationStatusLabels[status] : teamActionLabels[log.action] ?? "队伍状态已更新";
 }
@@ -37,23 +39,29 @@ export const teamListSchema = z.object({
   items: z.array(teamSummarySchema), total: z.number().int().nonnegative(), page: z.number().int().positive(),
   pageSize: z.number().int().positive(), enabled: z.boolean(),
 });
+export function verifiedTeamFormSchema(advisorsRequired: boolean, maxAdvisors: number) {
+  return z.object({
+    statement: z.string().trim().max(10000),
+    advisors: z.array(applicationAdvisorSchema).min(advisorsRequired ? 1 : 0, "本比赛要求至少一位指导老师").max(Math.min(maxAdvisors, MAX_APPLICATION_ADVISORS), "指导老师人数超过比赛上限"),
+  });
+}
+const registrationDraftSchema = verifiedTeamFormSchema(false, MAX_APPLICATION_ADVISORS);
 export const teamDetailSchema = z.object({
-  enabled: z.boolean(), team: teamSummarySchema, members: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["captain", "member"]) })),
+  enabled: z.boolean(), inWindow: z.boolean(), profileComplete: z.boolean(), registrationDraft: registrationDraftSchema.optional(),
+  team: teamSummarySchema, members: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["captain", "member"]) })),
   isCaptain: z.boolean(), isMember: z.boolean(), applications: z.array(teamApplicationSchema), logs: z.array(teamLogSchema),
 });
 export const myTeamsSchema = z.object({
   teams: z.array(teamSummarySchema), applications: z.array(teamApplicationSchema),
-  leaderApplications: z.array(teamApplicationSchema), enabled: z.boolean(),
-});
-export const teamReviewListSchema = z.object({
-  items: z.array(teamApplicationSchema), total: z.number().int().nonnegative(), page: z.number().int().positive(),
-  pageSize: z.number().int().positive(), permissionCheckedAt: z.string(), enabled: z.boolean(),
+  leaderApplications: z.array(teamApplicationSchema), profileComplete: z.boolean(), enabled: z.boolean(),
 });
 export const teamCompetitionOptionsSchema = z.object({
-  items: z.array(z.object({ id: z.string(), title: z.string(), subTracks: z.array(z.string()), maxTeamSize: z.number().int().positive() })),
+  items: z.array(z.object({ id: z.string(), title: z.string(), subTracks: z.array(z.string()), maxTeamSize: z.number().int().positive(),
+    advisorsRequired: z.boolean(), maxAdvisors: z.number().int().nonnegative() })),
   enabled: z.boolean(),
 });
 export const createTeamSchema = z.object({
+  ...registrationDraftSchema.shape,
   competitionId: z.string().min(1, "请选择比赛"), selectedSubTrack: z.string().nullable().optional(),
   name: z.string().trim().min(1, "请输入队伍名称").max(80),
   description: z.string().trim().max(2000), recruitmentText: z.string().trim().max(2000),

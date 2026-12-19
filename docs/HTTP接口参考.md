@@ -4,16 +4,17 @@
 
 | 方法和路径 | 用途 |
 | --- | --- |
-| GET /api/teams、/api/teams/competition-options、/api/teams/{id} | 分页摘要、可选赛事和详情，公开模式仅允许公开读取 |
-| POST /api/teams、PATCH /api/teams/{id} | 创建或更新队伍 |
+| GET /api/teams、/api/teams/competition-options、/api/teams/{id} | 仅可招募队伍的分页摘要、含导师要求的可选赛事和详情。公开模式仅读取公开内容 |
+| POST /api/teams、PATCH /api/teams/{id} | 创建时携带 registrationDraft（statement、advisors），修改招募信息不覆盖草稿 |
 | GET、POST /api/teams/{id}/applications | 队长查看队列、本人发起申请 |
 | POST /api/teams/{id}/leave 或 /dissolve | 成员退出或队长解散 |
 | GET /api/me/teams、/api/me/team-applications | 本人队伍、申请与队长队列 |
-| POST /api/team-applications/{id}/cancel 或 /leader-review | 取消、初审 |
-| GET /api/admin/team-applications、POST /api/admin/team-applications/{id}/review | 授权范围内待审队列与单项复审 |
+| POST /api/team-applications/{id}/cancel 或 /leader-review | 本人取消或队长直接批准、驳回 |
 | GET /api/me/team-notifications、POST /api/me/team-notifications/read | 最近 50 条私有通知、按本人通知 ID 标记已读 |
 
 登录态读写需要 trusted 模式，Public 不转发个人身份。申请和队伍命令按原对象版本提交，写操作沿用 CSRF 保护。同一提交重试复用 Idempotency-Key，输入变更生成新键。409 后刷新状态并保留本地输入，失败不得渲染为成功空列表。
+
+本人队伍和详情返回 profileComplete，表示当前用户的报名资料是否齐全。队伍详情用 inWindow 表示比赛是否在组队时间内。确认组队先按当前版本 PATCH 停止招募，成功后进入报名页。只有队长的队伍详情可以返回 registrationDraft，报名页用它预填说明和导师。公开卡片、成员和管理员不会收到草稿。
 
 报名沿用 POST /api/applications 和 PUT /api/applications/{id}。已确认队伍使用 teamId、expectedTeamVersion 及表单内容，成员身份不可由客户端指定。区分 verified_team 和 legacy_manual 来源。报名详情、补交和管理审核看历史快照，当前账号资料修改不覆盖既有快照。
 
