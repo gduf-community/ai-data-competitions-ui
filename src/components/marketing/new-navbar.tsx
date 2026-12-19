@@ -9,6 +9,7 @@ import { signOut } from "next-auth/react";
 import { usePortalSession } from "@/components/notifications/notice-popup";
 import { Logo } from "@/components/logo";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { MessageLink } from "@/components/messaging/session";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -174,6 +175,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
         </div>
 
         <div className="ml-auto flex items-center gap-1.5 md:gap-2">
+          <MessageLink />
           <NotificationBell />
           <div className="hidden items-center gap-1.5 md:flex md:gap-2">
             {resolvedUser ? (

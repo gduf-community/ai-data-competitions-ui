@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { User, FileSpreadsheet, Trophy, Award, BookOpen, Users } from "lucide-react";
+import { User, FileSpreadsheet, Trophy, Award, BookOpen, Users, MessageCircle } from "lucide-react";
+import { useMessaging } from "@/components/messaging/session";
 
 import { cn } from "@/lib/utils";
 
-const menuItems = [
+const items = [
   { href: "/me/profile", label: "我的信息", icon: User },
+  { href: "/me/messages", label: "我的私信", icon: MessageCircle },
   { href: "/me/teams", label: "我的队伍", icon: Users },
   { href: "/me/applications", label: "我的报名", icon: FileSpreadsheet },
   { href: "/me/achievements", label: "我的证书", icon: Award },
@@ -22,6 +24,8 @@ interface MeSidebarProps {
 
 export function MeSidebar({ variant = "sidebar" }: MeSidebarProps) {
   const pathname = usePathname();
+  const enabled = useMessaging().access?.enabled;
+  const menuItems = enabled ? items : items.filter(item => item.href !== "/me/messages");
   const tabNavRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -36,7 +40,7 @@ export function MeSidebar({ variant = "sidebar" }: MeSidebarProps) {
     } else if (activeRect.right > navRect.right) {
       nav.scrollLeft += activeRect.right - navRect.right + 8;
     }
-  }, [pathname]);
+  }, [pathname, enabled]);
 
   if (variant === "tabs") {
     return (

@@ -87,7 +87,7 @@
     },
     {
       "entry": "src/app/api/[...path]/route.ts",
-      "sha256": "b8e0e8d7036c0af551c8a639e2ca37b8835504aa8caa058144f5108a9962adbf",
+      "sha256": "732e024d3f421bc71b9d8a8358383ee3bfd17675b704dbc882fe30e0c31951bc",
       "handlers": {
         "GET": {
           "controls": {
@@ -254,13 +254,25 @@
         {
           "file": "tests/team-flow.test.ts",
           "name": "team public projection strips identity markers before cards or hydration"
+        },
+        {
+          "file": "tests/messages.test.ts",
+          "name": "message paths reject preview, public reads, wrong methods, unrelated origins and adjacent paths"
+        },
+        {
+          "file": "tests/messages.test.ts",
+          "name": "message BFF enforces private no-store and confines account preconditions to allowed paths"
+        },
+        {
+          "file": "tests/messages.test.ts",
+          "name": "inbox accepts summaries without private thread state and keeps message details separate"
         }
       ],
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/api/[...path]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\nAPI #178, 2026-12-09 Web companion: inspected request header confinement to existing public asset GET/HEAD and finite numeric asset timing filtering. Existing mode/path/method/origin gates, service identity, cookies and private response rules remain.304 remains bodyless, errors preserve status/retry/cache headers; source and actual BFF tests, not independent approval or production acceptance.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nTeam enrollment v2 removes both administrator application routes from the trusted allowlist. The team creation body is forwarded unchanged and private responses remain uncached."
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/api/[...path]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\nAPI #178, 2026-12-09 Web companion: inspected request header confinement to existing public asset GET/HEAD and finite numeric asset timing filtering. Existing mode/path/method/origin gates, service identity, cookies and private response rules remain.304 remains bodyless, errors preserve status/retry/cache headers; source and actual BFF tests, not independent approval or production acceptance.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nTeam enrollment v2 removes both administrator application routes from the trusted allowlist. The team creation body is forwarded unchanged and private responses remain uncached.\nMessaging v1. Reviewed trusted-only GET and POST routes, exact UUID and method matching, stale-account precondition limited to these routes, and forced private no-store for success and error responses. The API derives the actor from the current session and validates thread membership, current grants, quotas, CSRF, text limits and idempotency. No private content is measured or cached in this relay."
     },
     {
       "entry": "src/proxy.ts",
-      "sha256": "9588da233bfe434fae55b781f7b3f5891811d8e6da6f1aaa4d9f1375b40960fb",
+      "sha256": "f26ec2554c42a0e55dd1846c192e1903190e769e61d32cf0b038c4b679bbf093",
       "handlers": {
         "proxy": {
           "controls": {
@@ -305,7 +317,7 @@
           "name": "asset diagnostics reject descriptions, unknown metrics, invalid durations and oversized headers"
         }
       ],
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/proxy.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\nAPI #178, 2026-12-09 Web companion: inspected request header confinement to existing public asset GET/HEAD and finite numeric asset timing filtering. Existing mode/path/method/origin gates, service identity, cookies and private response rules remain.304 remains bodyless, errors preserve status/retry/cache headers; source and actual BFF tests, not independent approval or production acceptance.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user."
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/proxy.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\nAPI #178, 2026-12-09 Web companion: inspected request header confinement to existing public asset GET/HEAD and finite numeric asset timing filtering. Existing mode/path/method/origin gates, service identity, cookies and private response rules remain.304 remains bodyless, errors preserve status/retry/cache headers; source and actual BFF tests, not independent approval or production acceptance.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. The shared transport dependency adds no proxy capability. Preview continues to reject /me paths. The access gate only uses forwardedHeaders, which excludes the messaging account precondition."
     },
     {
       "entry": "scripts/verify-feature.mjs",
@@ -506,8 +518,8 @@
     },
     {
       "entry": "src/app/read/clubs/[slug]/[contentId]/route.ts",
-      "sha256": "c01b4120367aabb69cc00b657a7f45936abb915c3fc6528f6e0289f46918ad52",
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/clubs/[slug]/[contentId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.",
+      "sha256": "eb8673ae733e13c25efeb60861bc35d34d6f9404241a5a3bebf07addc783c197",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/clubs/[slug]/[contentId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.",
       "handlers": {
         "GET": {
           "controls": {
@@ -536,8 +548,8 @@
     },
     {
       "entry": "src/app/read/competitions/[id]/route.ts",
-      "sha256": "3920228f80c4529899d473cc35fd44b8786799b24e77f1d2b82289fac2a13aa1",
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/[id]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.",
+      "sha256": "ccc946fe5d29bc253d602bc8e8b43e23616b201ea771e1842cc4d8ffb1c07aa0",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/[id]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.",
       "handlers": {
         "GET": {
           "controls": {
@@ -566,8 +578,8 @@
     },
     {
       "entry": "src/app/read/competitions/route.ts",
-      "sha256": "39270af72e40942d8fe67c3276a56abda248ae96909a3b990982da0b024debf8",
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.",
+      "sha256": "3d79dc087dac4d89b4deadf231b5e1eef558e6dd63f962714d6b8a51a38a2386",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.",
       "handlers": {
         "GET": {
           "controls": {
@@ -600,8 +612,8 @@
     },
     {
       "entry": "src/app/read/notifications/route.ts",
-      "sha256": "29041fb96651f5ef68d52c52deb543ea37f322b5021ad179ae2811e69cc66c8d",
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\n2026-12-10 final review repair: same-name attachment row identities and legacy visibility are retained; notification pages respect the existing API offset bound, including empty results; qualified image candidates remain usable when the compatibility URL is empty. Actual before/after and paired verification are separate evidence, not independent approval.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.",
+      "sha256": "da59cd3abde878ffab950a31d89582b9bae6323d69e0626b618c13beabd8d958",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\n2026-12-10 final review repair: same-name attachment row identities and legacy visibility are retained; notification pages respect the existing API offset bound, including empty results; qualified image candidates remain usable when the compatibility URL is empty. Actual before/after and paired verification are separate evidence, not independent approval.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.",
       "handlers": {
         "GET": {
           "controls": {
@@ -644,8 +656,8 @@
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/[postId]/route.ts",
-      "sha256": "0344ab3bc0a61f2d5f53cf4d087dcc9825914ec44d617aac59373df8c337d409",
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/[postId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.",
+      "sha256": "d196f0fe4d8a6eecf83055a3a9464cc6c784413accc8a1de9a53673a0d77f991",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/[postId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.",
       "handlers": {
         "GET": {
           "controls": {
@@ -674,8 +686,8 @@
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/route.ts",
-      "sha256": "9819781cde4f648e8519585e8269ef79d5154c61b40d1f92ff3ed3101075d96e",
-      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.",
+      "sha256": "c999eca6195c7cb1dc3f4d32a9146bd9dea74bc958439517150afa79fcecc7a3",
+      "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.",
       "handlers": {
         "GET": {
           "controls": {
@@ -749,6 +761,31 @@
         {
           "file": "tests/read-routes.test.mjs",
           "name": "readable competition route returns real 200, 404 and 503"
+        }
+      ]
+    },
+    {
+      "entry": "scripts/verify-messaging-flow.mjs",
+      "sha256": "5ce552c5d54f714916985297ff5828cb5c3fa844ea526273846d2e17e3496a2c",
+      "scope": "Messaging v1. Local browser regression for team, registration and platform conversations. Uses disposable synthetic accounts at loopback in isolated browser contexts.",
+      "controls": {
+        "authentication": "not-applicable: This local runner signs in through the existing page and has no HTTP handlers or own credentials.",
+        "authorization": "not-applicable: The browser uses synthetic roles whose existing permissions are checked by the actual Web and API.",
+        "currentPermissions": "not-applicable: The runner does not create grants or cache permissions. The server rechecks each request.",
+        "origin": "not-applicable: No incoming HTTP server. The fixture origin must be an exact HTTP origin with 127.0.0.1 host.",
+        "rateLimit": "not-applicable: A finite local sequence exercises normal service quotas without privileged bypass.",
+        "schema": "not-applicable: Local fixture paths, team ID, loopback origin, synthetic addresses and password length are checked before launch.",
+        "bodyLimit": "not-applicable: The executable accepts local file arguments only and exposes no HTTP body reader.",
+        "responseLimit": "not-applicable: This script writes finite test results and a completion marker, with no business response endpoint.",
+        "cache": "not-applicable: No server or shared response cache. The browser is closed at the end of the test.",
+        "sensitiveData": "not-applicable: Addresses must be synthetic. The runner uses no production accounts and replaces fixture values in failure messages.",
+        "audit": "not-applicable: The runner operates through normal browser actions in disposable services and creates no separate administrative grants.",
+        "stateMachine": "not-applicable: Existing services own all transitions. The test verifies reply isolation, reporting and application status through those services."
+      },
+      "negativeTests": [
+        {
+          "file": "tests/messages.test.ts",
+          "name": "messaging browser runner rejects non-loopback and non-synthetic fixtures before launch"
         }
       ]
     },

@@ -14,6 +14,7 @@ import {
 } from "@/lib/admin-applications";
 import { fetchWithCsrf } from "@/lib/security/csrf-client";
 import { Button } from "@/components/ui/button";
+import { ContactButton } from "@/components/messaging/contact-button";
 import {
   Dialog,
   DialogContent,
@@ -207,6 +208,7 @@ export function ApplicationReviewDialog({
           <DialogDescription className="break-words">
             {application.competitionTitle} · {application.applicantName}
           </DialogDescription>
+          {detail && <ContactButton source={{ kind: "registration", id: application.id }} />}
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm sm:px-6">

@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { SidebarConfigProvider } from "@/contexts/sidebar-context";
 import { NoticePopup, NoticeProvider } from "@/components/notifications/notice-popup";
+import { MessagingProvider } from "@/components/messaging/session";
 import { SecurityFetchProvider } from "@/components/security/security-fetch-provider";
 import { BrowserSupportNotice } from "@/components/shared/browser-support-notice";
 import { assessBrowser } from "@/lib/browser-support";
@@ -77,7 +78,7 @@ export default async function RootLayout({
           <SidebarConfigProvider>
             <NoticeProvider>
               <SecurityFetchProvider />
-              {children}
+              <MessagingProvider>{children}</MessagingProvider>
               <NoticePopup />
               <Toaster richColors position="top-center" />
             </NoticeProvider>

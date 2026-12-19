@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ModeToggle } from "@/components/mode-toggle"
+import { MessageLink } from "@/components/messaging/session"
 
 export function SiteHeader() {
   return (
@@ -20,7 +21,7 @@ export function SiteHeader() {
           <div className="flex-1">
             <div className="flex flex-col">
               <span className="text-sm font-semibold tracking-tight">学院竞赛管理后台</span>
-              <span className="text-muted-foreground text-xs">
+              <span className="hidden text-muted-foreground text-xs sm:block">
                 统一承接比赛发布、报名审核、通知与资料管理
               </span>
             </div>
@@ -31,6 +32,7 @@ export function SiteHeader() {
                 返回官网
               </Link>
             </Button>
+            <MessageLink />
             <ModeToggle />
           </div>
         </div>

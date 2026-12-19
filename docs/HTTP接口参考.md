@@ -1,5 +1,24 @@
 # Web HTTP 接口参考
 
+## 私信
+
+以下路径共用 `/api/me/messages` 前缀，仅 trusted 模式的已登录用户可用。Web 通过同源 BFF 转发，写操作沿用 CSRF。每次请求附带 `x-messaging-user-id` 校验标签页当前账号，实际身份和权限由服务端会话确定。收到 401 或 `409 ACCOUNT_CHANGED` 后清空当前私信视图并重新验证身份。所有私信响应强制 `private, no-store`，公开预览和公开 SSR 不提供私信读取能力。
+
+| 方法和路径 | 请求与返回 |
+| --- | --- |
+| GET /unread | 返回总开关、场景开关、全站联系和举报处理权限及未读数。总开关关闭时隐藏入口 |
+| POST /resolve | 传 `{source}`，返回会话预览和发送权限。尚无消息时 `thread.id` 为空 |
+| POST /send | 传 `{source,text}` 或 `{threadId,text}`，正文去空白后 1 至 1000 字。使用 UUID 格式的 `Idempotency-Key`。同一次发送失败后重试保留原键及原请求体。成功返回 `threadId` 和 `message` |
+| GET /threads | 可传 `kind=team` 或 `kind=admin`，后者包含报名联系。每页最多 20 条，用上一页末条会话 ID 作为 `before`。列表只收取 `id`、`kind`、`title`、`peer`、`muted`、`unread`、`updatedAt`、`lastText` 八个摘要字段 |
+| GET /threads/{id} | 打开会话后读取来源、发送权限、受限原因、剩余额度、拉黑状态和双方已读进度。默认最近 50 条。早于 `before` 或晚于 `after` 的序号分页，两者互斥，按序号升序显示 |
+| POST /threads/{id}/read | 用 `{seq}` 确认已读，后台标签页和列表预览不触发 |
+| POST /threads/{id}/settings | 传 `{muted}` 或 `{blocked}`。免打扰会话在列表保留未读数，顶栏计数排除该会话 |
+| POST /preferences | 队长用 `{teamId,acceptsMessages}` 调整本队是否接受新咨询，当前值取自队长的队伍详情 |
+| POST /report | 用 `{messageId,reason}` 举报对方发来的单条消息，原因 1 至 500 字 |
+| GET、POST /reports | 有权处理者读取最早 20 条待处理举报。写操作传举报 ID 和 `action`，可选 `dismiss` 或 `restrict`，后者禁言 24 小时 |
+
+`source` 包含 `kind` 和 `id`。组队使用 `team` 对应队伍、`application` 对应入队申请、`membership` 对应队员关系。正式报名使用 `registration` 和报名编号，全站联系使用 `admin` 和用户 ID。数据字段见[会话契约](../src/lib/contracts/messages.ts)。
+
 ## 组队与报名
 
 | 方法和路径 | 用途 |
