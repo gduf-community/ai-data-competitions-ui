@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { getEventListeners } from "node:events";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,6 +51,13 @@ test("inbox accepts summaries without private thread state and keeps message det
   assert.deepEqual(threadsSchema.parse({ items: [extra], hasMore: false }), page);
   assert.equal(historySchema.safeParse({ thread: summary, items: [], hasMore: false }).success, false);
   assert.equal(resolveSchema.safeParse({ thread: summary }).success, false);
+});
+
+test("inbox preserves a precise page cursor without accepting arbitrary strings", () => {
+  const nextCursor = id + "~2026-12-01T00:00:00.123980Z";
+  const page = { items: [thread], hasMore: true, nextCursor };
+  assert.equal(threadsSchema.parse(page).nextCursor, nextCursor);
+  assert.equal(threadsSchema.safeParse({ ...page, nextCursor: "not-a-cursor" }).success, false);
 });
 
 test("message retries and overlapping history do not duplicate or reorder messages", () => {
@@ -122,6 +130,28 @@ test("message BFF enforces private no-store and confines account preconditions t
     globalThis.fetch = original;
     for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
   }
+});
+
+test("message polling works without AbortSignal.any and releases the page signal on success and cancellation", async t => {
+  t.mock.method(AbortSignal, "any", () => { throw new Error("AbortSignal.any unavailable"); });
+  const page = new AbortController();
+  const requests: AbortSignal[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    const signal = init.signal!;
+    requests.push(signal);
+    if (requests.length === 1) return Response.json({ ok: true });
+    signal.throwIfAborted();
+    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  });
+  const poll = () => messageRequest(user, "unread", okSchema, { signal: page.signal });
+  assert.deepEqual(await poll(), { ok: true });
+  assert.equal(getEventListeners(page.signal, "abort").length, 0);
+  const pending = poll();
+  page.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(requests[1].aborted, true);
+  await assert.rejects(poll(), { name: "AbortError" });
+  assert.equal(getEventListeners(page.signal, "abort").length, 0);
 });
 
 test("message client sends the account precondition and invalidates a changed identity", async () => {

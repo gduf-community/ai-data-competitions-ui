@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { TeamCard } from "@/components/teams/team-card";
 import { ContactButton } from "@/components/messaging/contact-button";
 import { TeamDetailActions } from "@/components/teams/team-workspace";
-import { teamDetailSchema, formatTeamLog, formatTeamTime } from "@/lib/contracts/teams";
+import { canApplyToTeam, teamDetailSchema, formatTeamLog, formatTeamTime } from "@/lib/contracts/teams";
 import { readOptionalAPI } from "@/lib/web-api";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +37,7 @@ export default async function TeamPage({ params, searchParams }: {
         <Button asChild variant="outline"><Link href="/me/teams">我的队伍与完整申请队列</Link></Button>
       </>}
     />
-    <TeamCard team={detail.team} filters={filters.toString()} contact={!detail.isCaptain && (detail.isMember ||
-      (detail.enabled && detail.inWindow && detail.team.status === "recruiting" && detail.team.memberCount < detail.team.capacity))} />
+    <TeamCard team={detail.team} filters={filters.toString()} contact={!detail.isCaptain && (detail.isMember || canApplyToTeam(detail))} />
     {detail.members.length ? <Card asChild className="gap-3 p-5"><section><h2 className="font-semibold">已确认成员</h2>
       <ul className="space-y-2">{detail.members.map(member => <li className="flex flex-wrap items-center justify-between gap-2" key={member.id}>
         <span className="min-w-0 break-words">{member.name} · {member.role === "captain" ? "队长（创建者）" : "成员"}</span>

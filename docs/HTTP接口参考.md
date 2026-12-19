@@ -6,10 +6,10 @@
 
 | 方法和路径 | 请求与返回 |
 | --- | --- |
-| GET /unread | 返回总开关、场景开关、全站联系和举报处理权限及未读数。总开关关闭时隐藏入口 |
+| GET /unread | 返回总开关、场景开关、`readOnly`、全站联系和举报处理权限及未读数。总开关关闭时隐藏入口。只读时禁止发送和修改队长咨询偏好，服务端返回 409 `READ_ONLY` |
 | POST /resolve | 传 `{source}`，返回会话预览和发送权限。尚无消息时 `thread.id` 为空 |
 | POST /send | 传 `{source,text}` 或 `{threadId,text}`，正文去空白后 1 至 1000 字。使用 UUID 格式的 `Idempotency-Key`。同一次发送失败后重试保留原键及原请求体。成功返回 `threadId` 和 `message` |
-| GET /threads | 可传 `kind=team` 或 `kind=admin`，后者包含报名联系。每页最多 20 条，用上一页末条会话 ID 作为 `before`。列表只收取 `id`、`kind`、`title`、`peer`、`muted`、`unread`、`updatedAt`、`lastText` 八个摘要字段 |
+| GET /threads | 可传 `kind=team` 或 `kind=admin`，后者包含报名联系。每页最多 20 条。把 `nextCursor` 原样作为下页 `before`，旧响应缺少游标时才回退到末条 ID。每条只取 `id`、`kind`、`title`、`peer`、`muted`、`unread`、`updatedAt`、`lastText` |
 | GET /threads/{id} | 打开会话后读取来源、发送权限、受限原因、剩余额度、拉黑状态和双方已读进度。默认最近 50 条。早于 `before` 或晚于 `after` 的序号分页，两者互斥，按序号升序显示 |
 | POST /threads/{id}/read | 用 `{seq}` 确认已读，后台标签页和列表预览不触发 |
 | POST /threads/{id}/settings | 传 `{muted}` 或 `{blocked}`。免打扰会话在列表保留未读数，顶栏计数排除该会话 |
@@ -27,11 +27,13 @@
 | POST /api/teams、PATCH /api/teams/{id} | 创建时携带 registrationDraft（statement、advisors），修改招募信息不覆盖草稿 |
 | GET、POST /api/teams/{id}/applications | 队长查看队列、本人发起申请 |
 | POST /api/teams/{id}/leave 或 /dissolve | 成员退出或队长解散 |
-| GET /api/me/teams、/api/me/team-applications | 本人队伍、申请与队长队列 |
+| GET /api/me/teams、/api/me/team-applications | 工作台用 `?view=overview` 只取 `teams`、`profileComplete` 和 `enabled`，由后一接口按角色分页加载申请。前一接口无参数时仍带两组申请 |
 | POST /api/team-applications/{id}/cancel 或 /leader-review | 本人取消或队长直接批准、驳回 |
 | GET /api/me/team-notifications、POST /api/me/team-notifications/read | 最近 50 条私有通知、按本人通知 ID 标记已读 |
 
 登录态读写需要 trusted 模式，Public 不转发个人身份。申请和队伍命令按原对象版本提交，写操作沿用 CSRF 保护。同一提交重试复用 Idempotency-Key，输入变更生成新键。409 后刷新状态并保留本地输入，失败不得渲染为成功空列表。
+
+队伍的 `capacity` 保留设置值，`effectiveCapacity` 用于展示名额及判断申请和报名资格。广场按当前账号的 `isCaptain` 隐藏联系自己的入口。审批后工作台重取队伍、通知和当前申请页。
 
 本人队伍和详情返回 profileComplete，表示当前用户的报名资料是否齐全。队伍详情用 inWindow 表示比赛是否在组队时间内。确认组队先按当前版本 PATCH 停止招募，成功后进入报名页。只有队长的队伍详情可以返回 registrationDraft，报名页用它预填说明和导师。公开卡片、成员和管理员不会收到草稿。
 
@@ -170,7 +172,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 
 | 方法/路径 | 输入 | 输出/用途 |
 | --- | --- | --- |
-| SSR GET `/api/competitions/[id]` | 比赛 ID；trusted | `{competition}`，用于报名字段与限制 |
+| SSR GET `/api/competitions/[id]` | 比赛 ID，限 trusted | `competition.teamRegistration` 决定团队报名入口。`manual` 允许原表单，`required` 必须使用已确认队伍，`closed` 关闭新增报名 |
 | POST `/api/applications` | `ApplicationSubmission` | 201 `{application}` |
 | PUT `/api/applications/[id]` | `ApplicationFields`，身份/既有模式不由客户端改写 | `{application}` |
 | POST `/api/applications/[id]/withdraw` | `{comment?}`，最长 300 字符 | `{application}` |

@@ -35,7 +35,7 @@ function ThreadList({ kind, before, selected, select, paginate }: {
     if (accessLost(cause)) setPage(undefined);
     setError(messageError(cause));
   });
-  const next = page?.hasMore ? page.items[page.items.length - 1]?.id : undefined;
+  const next = page?.hasMore ? page.nextCursor ?? page.items[page.items.length - 1]?.id : undefined;
   return <>
     <div className="min-h-0 flex-1 overflow-y-auto p-2">
       {error && <p role="alert" className="p-3 text-sm">{error} <Button variant="link" onClick={refresh}>重试</Button></p>}

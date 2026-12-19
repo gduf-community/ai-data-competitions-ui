@@ -49,7 +49,11 @@ export async function listReadableCompetitionPage(limit: number, offset: number)
     `/api/competitions?limit=${limit}&offset=${offset}`,
   );
 }
-export async function getCompetitionById(competitionId: string) { return (await readOptionalAPI<{competition: Competition}>("/api/competitions/" + id(competitionId)))?.competition ?? null; }
+export async function getCompetitionById(competitionId: string) {
+  return (await readOptionalAPI<{ competition: Competition & { teamRegistration: "required" | "closed" | "manual" } }>(
+    "/api/competitions/" + id(competitionId),
+  ))?.competition ?? null;
+}
 const applicationRead = cache((applicationId: string) => readOptionalAPI<{application: ApplicationDetailForReview; logs: ApplicationAuditLog[]; editData: ApplicationForEdit | null}>("/api/me/applications/" + id(applicationId)));
 export async function getApplicationDetailForUser(applicationId: string) { return (await applicationRead(applicationId))?.application ?? null; }
 export async function listRegistrationAuditLogsByApplicationIds(ids: string[]) { return (await Promise.all(ids.map(applicationRead))).flatMap(data => data?.logs ?? []); }

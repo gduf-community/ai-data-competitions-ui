@@ -54,7 +54,8 @@ export function TeamContactPreference({ teamId, initial }: { teamId: string; ini
   }
   return <div>
     <label className="flex items-center gap-2 text-sm">
-      <Switch checked={accepts} disabled={pending || verifying} onCheckedChange={change} />接受新组队咨询
+      <Switch checked={accepts} disabled={pending || verifying || access.readOnly} onCheckedChange={change} />接受新组队咨询
+      {access.readOnly && <span className="text-muted-foreground">私聊暂时只读</span>}
     </label>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </div>;

@@ -13,6 +13,22 @@ export function isAbortError(error: unknown) {
   return error instanceof Error && error.name === "AbortError";
 }
 
+// Chrome 111 and Safari 16.4 lack AbortSignal.any. Keep the deadline through body reads.
+export function requestDeadline(ms: number, parent?: AbortSignal) {
+  const controller = new AbortController();
+  const cancel = () => controller.abort(parent?.reason);
+  if (parent?.aborted) cancel();
+  else parent?.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(() => controller.abort(new DOMException("请求超时", "TimeoutError")), ms);
+  return {
+    signal: controller.signal,
+    dispose() {
+      clearTimeout(timer);
+      parent?.removeEventListener("abort", cancel);
+    },
+  };
+}
+
 type RequestOptions = Omit<RequestInit, "body"> & (
   | { json: unknown; body?: never }
   | { json?: never; body?: RequestInit["body"] }

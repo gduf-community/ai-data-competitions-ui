@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TeamCard } from "../src/components/teams/team-card";
-import { teamSummarySchema, teamListSchema, personalTeamApplicationListSchema, verifiedTeamFormSchema, createTeamSchema, formatTeamLog, formatTeamTime } from "../src/lib/contracts/teams";
+import { teamSummarySchema, teamListSchema, myTeamsSchema, personalTeamApplicationListSchema, verifiedTeamFormSchema, createTeamSchema, formatTeamLog, formatTeamTime } from "../src/lib/contracts/teams";
 import { useIsMobile } from "../src/hooks/use-mobile";
 import { createTeamCommand } from "../src/hooks/use-team-command";
 import { HttpRequestError } from "../src/lib/http-client";
@@ -34,6 +34,16 @@ test("team public projection strips identity markers before cards or hydration",
   assert.doesNotMatch(full, /招募中/);
   assert.match(html, /已确认 2 \/ 3 人/);
   assert.match(html, /\/teams\/11111111-1111-4111-8111-111111111111/);
+});
+
+test("team cards use the current seat limit and the overview does not retain application text", () => {
+  const reduced = teamSummarySchema.parse({ ...team, effectiveCapacity: 2 });
+  const html = renderToStaticMarkup(createElement(TeamCard, { team: reduced }));
+  assert.match(html, /已满员/);
+  assert.match(html, /已确认 2 \/ 2 人/);
+  const overview = { teams: [reduced], profileComplete: true, enabled: true };
+  assert.deepEqual(myTeamsSchema.parse(overview), overview);
+  assert.deepEqual(myTeamsSchema.parse({ ...overview, applications: [{ message: "private" }], leaderApplications: [] }), overview);
 });
 
 test("team cards keep article semantics, status and the return filters in detail links", () => {

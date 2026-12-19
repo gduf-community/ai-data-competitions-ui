@@ -4,6 +4,7 @@ export type ContactSource = { kind: "team" | "application" | "membership" | "reg
 const count = z.number().int().nonnegative();
 export const unreadSchema = z.object({
   enabled: z.boolean(), team: z.boolean(), registration: z.boolean(), admin: z.boolean(),
+  readOnly: z.boolean().default(false),
   canContactUsers: z.boolean(), canModerate: z.boolean(), unread: count,
 });
 const thread = z.object({
@@ -22,7 +23,10 @@ export const resolveSchema = z.object({ thread });
 const summary = existingThread.pick({
   id: true, kind: true, title: true, peer: true, muted: true, unread: true, updatedAt: true, lastText: true,
 });
-export const threadsSchema = z.object({ items: z.array(summary).max(20), hasMore: z.boolean() });
+export const threadsSchema = z.object({
+  items: z.array(summary).max(20), hasMore: z.boolean(),
+  nextCursor: z.templateLiteral([z.uuid(), "~", z.iso.datetime({ precision: 6 })]).nullish(),
+});
 export const historySchema = z.object({ thread: existingThread, items: z.array(message).max(50), hasMore: z.boolean() });
 export const sentSchema = z.object({ threadId: z.uuid(), message });
 export const okSchema = z.object({ ok: z.literal(true) });

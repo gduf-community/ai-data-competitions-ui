@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 import { invalidateClientSession } from "@/lib/auth/client-session";
-import { HttpRequestError, requestJSON } from "@/lib/http-client";
+import { HttpRequestError, requestDeadline, requestJSON } from "@/lib/http-client";
 
 export function accessLost(error: unknown) {
   return error instanceof HttpRequestError && [401, 403, 404].includes(error.status);
@@ -16,11 +16,11 @@ export async function messageRequest<T>(
 ): Promise<T> {
   const headers = new Headers({ "x-messaging-user-id": userId });
   if (key) headers.set("Idempotency-Key", key);
-  const timeout = AbortSignal.timeout(15_000);
+  const deadline = requestDeadline(15_000, signal);
   try {
     const result = await requestJSON<unknown>("/api/me/messages/" + path, {
       ...(json === undefined ? {} : { method: "POST", json }), cache: "no-store", headers,
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      signal: deadline.signal,
     });
     return schema.parse(result);
   } catch (error) {
@@ -29,5 +29,7 @@ export async function messageRequest<T>(
       invalidateClientSession();
     }
     throw error;
+  } finally {
+    deadline.dispose();
   }
 }
