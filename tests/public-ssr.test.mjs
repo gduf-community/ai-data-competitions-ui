@@ -385,7 +385,7 @@ test("team filters submit the native GET fields and preserve the query across pa
   const id = "11111111-1111-4111-8111-111111111111";
   const Page = evaluate("src/app/teams/page.tsx", {
     "@/lib/web-api": { WebApiError: class extends Error {}, readAPI: async url =>
-      url.endsWith("/competition-options") ? { items: [{ id, title: "合成比赛", subTracks: ["建模"], maxTeamSize: 3 }], enabled: true }
+      url.endsWith("/competition-options") ? { items: [{ id, title: "合成比赛", subTracks: ["建模"], maxTeamSize: 3, advisorsRequired: false, maxAdvisors: 2 }], enabled: true }
         : { items: [], total: 48, page: 2, pageSize: 20, enabled: true } },
   }, { URLSearchParams }).default;
   const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({
@@ -395,9 +395,9 @@ test("team filters submit the native GET fields and preserve the query across pa
   assert.match(html, /<select\b[^>]*name="competitionId"/);
   assert.match(html, /<option[^>]*selected=""[^>]*>合成比赛/);
   assert.match(html, /<input[^>]*name="selectedSubTrack"[^>]*value="建模"/);
-  assert.match(html, /<input[^>]*name="recruiting"[^>]*checked=""/);
+  assert.doesNotMatch(html, /name="recruiting"|仅看招募中|管理员复审/);
   for (const page of [1, 3]) {
-    assert.ok(html.includes(`href="/teams?competitionId=${id}&amp;selectedSubTrack=${encodeURIComponent("建模")}&amp;recruiting=1&amp;page=${page}"`));
+    assert.ok(html.includes(`href="/teams?competitionId=${id}&amp;selectedSubTrack=${encodeURIComponent("建模")}&amp;page=${page}"`));
   }
 });
 
@@ -408,13 +408,13 @@ test("team review keeps stale records visible but disables approval during reloa
     total: 41, page: 2, pageSize: 20, enabled: true,
   };
   let resource;
-  const { TeamReviewWorkspace } = evaluate("src/components/teams/team-workspace.tsx", {
-    "@/hooks/use-json-resource": { useJSONResource: path => path.startsWith("/api/admin/") ? resource : {} },
+  const { PersonalApplicationQueue } = evaluate("src/components/teams/team-workspace.tsx", {
+    "@/hooks/use-json-resource": { useJSONResource: path => path.startsWith("/api/me/team-applications?role=leader") ? resource : {} },
     "@/hooks/use-team-command": { useTeamCommand: () => ({ pending: false }) },
   }, { URLSearchParams });
   for (const state of [{}, { loading: true }, { error: "读取失败" }, { data: { ...data, enabled: false } }]) {
     resource = { data, ...state };
-    const html = renderToStaticMarkup(React.createElement(TeamReviewWorkspace));
+    const html = renderToStaticMarkup(React.createElement(PersonalApplicationQueue, { mode: "leader" }));
     assert.match(html, /合成申请人/);
     const approve = html.match(/<button\b[^>]*>确认加入队伍<\/button>/)?.[0];
     assert.ok(approve);

@@ -69,6 +69,8 @@ try {
   const captain = pages.captain, member = pages.member, reviewer = pages.reviewer;
   let teamId;
   const teamName = "浏览器合成长名称-" + "TeamName".repeat(8);
+  const statement = "组队时填写的合成报名说明";
+  const advisor = { name: "合成导师", college: "测试学院", major: "数学", phone: "13800001009", email: "advisor@example.invalid" };
   const applicationMessage = "保留的合成申请说明".repeat(60) + "LongApplicationToken".repeat(30);
   const rejectionReason = "请补充合成技能说明".repeat(40) + "ReviewReason".repeat(20);
   await check("captain creates a long-name team by keyboard Enter at 360px", async () => {
@@ -77,6 +79,12 @@ try {
     await captain.page.getByLabel("人数上限（含队长）", { exact: true }).fill("3");
     await captain.page.getByLabel("队伍简介", { exact: true }).fill("浏览器合成简介");
     await captain.page.getByLabel("招募要求", { exact: true }).fill("一起完成合成任务");
+    await captain.page.getByLabel("报名说明", { exact: true }).fill(statement);
+    await captain.page.getByRole("button", { name: "添加指导老师", exact: true }).click();
+    for (const [field, value] of Object.entries(advisor)) {
+      await captain.page.locator('input[name="advisors.0.' + field + '"]').fill(value);
+    }
+    await noOverflow(captain.page);
     const pending = responseFor(captain.page, "/api/teams", "POST");
     await captain.page.getByLabel("队伍名称", { exact: true }).press("Enter");
     const response = await pending; assert.equal(response.status(), 200);
@@ -90,8 +98,9 @@ try {
     const context = await browser.newContext({ viewport: { width: 360, height: 900 }, locale: "zh-CN" }); contexts.push(context);
     const data = await get(context, "/api/teams/" + teamId);
     assert.deepEqual(data.members, []); assert.deepEqual(data.applications, []); assert.deepEqual(data.logs, []);
+    assert.equal(data.registrationDraft, undefined);
     const page = await context.newPage();
-    const filters = new URLSearchParams({ competitionId: fixture.competitionId, recruiting: "1" });
+    const filters = new URLSearchParams({ competitionId: fixture.competitionId });
     await page.goto(new URL("/teams?" + filters, origin).href);
     await page.getByRole("link", { name: teamName, exact: true }).click();
     await page.waitForURL(url => url.pathname === teamPath);
@@ -99,12 +108,13 @@ try {
     const returnUrl = new URL(await back.getAttribute("href"), origin);
     assert.equal(returnUrl.pathname, "/teams");
     assert.equal(returnUrl.searchParams.get("competitionId"), fixture.competitionId);
-    assert.equal(returnUrl.searchParams.get("recruiting"), "1");
+    assert.ok(!returnUrl.searchParams.has("recruiting"));
     await back.click();
-    await page.waitForURL(url => url.pathname === "/teams" && url.searchParams.get("competitionId") === fixture.competitionId && url.searchParams.get("recruiting") === "1");
+    await page.waitForURL(url => url.pathname === "/teams" && url.searchParams.get("competitionId") === fixture.competitionId);
     await page.getByRole("link", { name: teamName, exact: true }).click();
     await page.waitForURL(url => url.pathname === teamPath);
     const html = await page.content();
+    for (const value of [statement, advisor.name, advisor.phone, advisor.email]) assert.ok(!html.includes(value));
     for (const role of ["captain", "member", "reviewer"]) assert.ok(!html.includes(fixture[role]));
     await noOverflow(page);
   });
@@ -154,30 +164,38 @@ try {
     assert.equal((await fresh).status(), 200);
     await noOverflow(member.page);
   });
-  await check("leader approval does not create a formal member", async () => {
+  await check("captain approval adds the member immediately", async () => {
     await captain.page.reload();
     const pending = captain.page.waitForResponse(response => /\/api\/team-applications\/[^/]+\/leader-review$/.test(new URL(response.url()).pathname) && response.request().method() === "POST");
-    await captain.page.getByRole("button", { name: "通过初审", exact: true }).waitFor();
+    await captain.page.getByRole("button", { name: "确认加入队伍", exact: true }).waitFor();
     await noOverflow(captain.page);
-    await captain.page.getByRole("button", { name: "通过初审", exact: true }).click();
-    assert.equal((await pending).status(), 200);
-    const data = await get(captain.context, "/api/teams/" + teamId);
-    assert.equal(data.team.memberCount, 1);
-    assert.equal(data.applications.filter(item => item.status === "pending_admin_review").length, 1);
-  });
-  await check("scoped administrator confirms the member through the review workspace", async () => {
-    await reviewer.page.goto(new URL("/admin/team-reviews", origin).href);
-    await reviewer.page.getByRole("heading", { name: "管理员复审", exact: true }).waitFor();
-    const card = reviewer.page.getByRole("article").filter({ hasText: teamName }).first();
-    await card.getByRole("button", { name: "确认加入队伍", exact: true }).waitFor();
-    assert.equal(await card.getByRole("button", { name: "驳回申请", exact: true }).isDisabled(), true);
-    const pending = reviewer.page.waitForResponse(response => /\/api\/admin\/team-applications\/[^/]+\/review$/.test(new URL(response.url()).pathname) && response.request().method() === "POST");
-    await card.getByRole("button", { name: "确认加入队伍", exact: true }).click();
+    await captain.page.getByRole("button", { name: "确认加入队伍", exact: true }).click();
     assert.equal((await pending).status(), 200);
     const data = await get(captain.context, "/api/teams/" + teamId);
     assert.equal(data.team.memberCount, 2);
     assert.equal(data.applications.filter(item => item.status === "approved").length, 1);
-    await noOverflow(reviewer.page);
+    for (const actor of [member, reviewer]) {
+      const detail = await get(actor.context, "/api/teams/" + teamId);
+      assert.equal(detail.registrationDraft, undefined);
+      if (actor === reviewer) assert.deepEqual([detail.members, detail.applications, detail.logs], [[], [], []]);
+    }
+  });
+  await check("closed teams leave the lobby but remain available for registration", async () => {
+    const patch = responseFor(captain.page, "/api/teams/" + teamId, "PATCH");
+    await captain.page.getByRole("button", { name: "停止招募", exact: true }).click();
+    assert.equal((await patch).status(), 200);
+    await captain.page.getByText("已停止招募", { exact: true }).waitFor();
+    const list = await get(member.context, "/api/teams?competitionId=" + fixture.competitionId);
+    assert.equal(list.total, 0);
+    assert.deepEqual(list.items, []);
+    await captain.page.reload();
+    assert.equal((await get(captain.context, "/api/me/teams")).teams[0].id, teamId);
+    await captain.page.getByRole("button", { name: "前往报名", exact: true }).waitFor();
+    const reopen = responseFor(captain.page, "/api/teams/" + teamId, "PATCH");
+    await captain.page.getByRole("button", { name: "恢复招募", exact: true }).click();
+    assert.equal((await reopen).status(), 200);
+    await captain.page.getByText("招募中", { exact: true }).waitFor();
+    assert.equal((await get(member.context, "/api/teams?competitionId=" + fixture.competitionId)).total, 1);
   });
   await check("member receives a private durable notification and can mark it read", async () => {
     await member.page.goto(new URL("/me/teams", origin).href);
@@ -193,19 +211,26 @@ try {
   let registrationNo, submittedRoster;
   await check("verified submission displays a read-only roster and sends only membership references", async () => {
     await captain.page.reload();
-    await captain.page.getByRole("link", { name: "确认名单并正式报名", exact: true }).click();
+    await captain.page.getByRole("button", { name: "确认组队，前往报名", exact: true }).click();
     await captain.page.getByRole("heading", { name: "确认队伍名单并报名", exact: true }).waitFor();
+    assert.equal((await get(member.context, "/api/teams?competitionId=" + fixture.competitionId)).total, 0);
+    assert.equal((await get(captain.context, "/api/teams/" + teamId)).team.status, "closed");
     await noOverflow(captain.page);
-    assert.equal(await captain.page.getByLabel("姓名", { exact: true }).count(), 0);
-    await captain.page.getByLabel("报名说明", { exact: true }).fill("浏览器正式报名");
+    assert.equal(await captain.page.getByLabel("姓名", { exact: true }).count(), 1);
+    assert.equal(await captain.page.getByLabel("报名说明", { exact: true }).inputValue(), statement);
+    for (const [field, value] of Object.entries(advisor)) {
+      assert.equal(await captain.page.locator('input[name="advisors.0.' + field + '"]').inputValue(), value);
+    }
     const pending = responseFor(captain.page, "/api/applications", "POST");
     await captain.page.getByRole("button", { name: "确认名单并提交报名", exact: true }).click();
     const response = await pending; assert.equal(response.status(), 201);
     const body = response.request().postDataJSON();
+    assert.equal(body.statement, statement);
+    assert.deepEqual(body.advisors, [advisor]);
     for (const field of ["teamMembers", "applicantName", "studentId", "phone", "email", "teamName"]) assert.equal(field in body, false);
     registrationNo = (await response.json()).application.id;
     await captain.page.waitForURL(url => url.pathname === "/me/applications/" + registrationNo);
-    await captain.page.getByText(/成员来源：本人申请并经双审确认/).waitFor();
+    await captain.page.getByText(/成员来源：本人申请，队长确认入队/).waitFor();
     assert.equal((await get(captain.context, "/api/teams/" + teamId)).team.status, "frozen");
     submittedRoster = (await get(captain.context, "/api/me/applications/" + registrationNo)).application.teamMembers.map(item => item.name);
     await noOverflow(captain.page);
@@ -218,7 +243,7 @@ try {
   });
   await check("administrator returns registration materials for correction at 360px", async () => {
     await reviewer.page.goto(new URL("/admin/applications", origin).href);
-    await reviewer.page.getByRole("button", { name: "审核", exact: true }).first().click();
+    await reviewer.page.getByRole("button", { name: /^审核 合成组队挑战赛 \/ 合成队长/ }).first().click();
     const dialog = reviewer.page.getByRole("dialog");
     await dialog.getByLabel("审核意见", { exact: true }).fill("请补充合成报名说明");
     await dialog.getByRole("button", { name: "驳回补充", exact: true }).click();
@@ -228,7 +253,7 @@ try {
   await check("resubmission preserves the frozen roster and creates revision two", async () => {
     await captain.page.goto(new URL("/me/applications/" + registrationNo + "/edit", origin).href);
     await captain.page.getByRole("heading", { name: "修改已确认队伍的报名", exact: true }).waitFor();
-    assert.equal(await captain.page.getByLabel("姓名", { exact: true }).count(), 0);
+    assert.equal(await captain.page.getByLabel("姓名", { exact: true }).count(), 1);
     await captain.page.getByLabel("报名说明", { exact: true }).fill("补充后的浏览器报名说明");
     const pending = responseFor(captain.page, "/api/applications/" + registrationNo, "PUT");
     await captain.page.getByRole("button", { name: "重新提交报名", exact: true }).click();

@@ -17,7 +17,7 @@ export default async function TeamPage({ params, searchParams }: {
   const { id } = await params;
   const query = await searchParams;
   const filters = new URLSearchParams();
-  for (const key of ["competitionId", "selectedSubTrack", "recruiting", "page"]) {
+  for (const key of ["competitionId", "selectedSubTrack", "page"]) {
     const value = query[key];
     if (typeof value === "string" && value) filters.set(key, value);
   }
@@ -30,14 +30,14 @@ export default async function TeamPage({ params, searchParams }: {
     <PageHeader
       eyebrow="Teams"
       title="队伍详情"
-      description="初审及复审前不占名额。成员确认后仍需审核报名。报名后名单冻结，历史报名资料按提交时保存。"
+      description="队长通过申请后即确认入队。队长提交正式报名后，系统会锁定成员名单。"
       actions={<>
         <Button asChild variant="outline"><Link href={"/teams" + suffix}>返回广场</Link></Button>
         <Button asChild variant="outline"><Link href="/me/teams">我的队伍与完整申请队列</Link></Button>
       </>}
     />
     <TeamCard team={detail.team} filters={filters.toString()} />
-    {detail.members.length ? <Card asChild className="gap-3 p-5"><section><h2 className="font-semibold">已确认成员</h2><ul className="space-y-2">{detail.members.map(member => <li className="break-words" key={member.id}>{member.name} · {member.role === "captain" ? "队长（创建者）" : "成员（复审确认）"}</li>)}</ul></section></Card> : null}
+    {detail.members.length ? <Card asChild className="gap-3 p-5"><section><h2 className="font-semibold">已确认成员</h2><ul className="space-y-2">{detail.members.map(member => <li className="break-words" key={member.id}>{member.name} · {member.role === "captain" ? "队长（创建者）" : "成员"}</li>)}</ul></section></Card> : null}
     {session?.user?.id ? <TeamDetailActions detail={detail} /> : <Button asChild><Link href={"/sign-in?callbackUrl=" + encodeURIComponent("/teams/" + encodeURIComponent(id) + suffix)}>登录后创建队伍或申请加入</Link></Button>}
     {detail.logs.length ? <Card asChild className="gap-3 p-5"><section><h2 className="font-semibold">审核与操作记录（最近 100 条）</h2>
       <ol className="space-y-4">{detail.logs.map(log => <li key={log.id} className="break-words border-b pb-3 text-sm last:border-0">
