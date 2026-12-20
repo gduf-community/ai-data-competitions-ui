@@ -50,6 +50,7 @@ export function createApplicationSchema(
   subTrackRequired: boolean,
   teamMembersRequired: boolean,
   maxAdvisors: number,
+  minTeamSize: number,
 ) {
   return applicationSchema.extend({
     advisors: advisorsRequired
@@ -74,11 +75,11 @@ export function createApplicationSchema(
       });
     }
 
-    if (teamMembersRequired && value.teamMembers.length < 1) {
+    if (teamMembersRequired && value.teamMembers.length < minTeamSize - 1) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["teamMembers"],
-        message: "团队报名至少填写 1 名队员信息",
+        message: `团队报名至少填写 ${minTeamSize - 1} 名队员信息`,
       });
     }
   });
@@ -173,7 +174,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
   );
 
   const schema = useMemo(
-    () => createApplicationSchema(advisorsRequired, competition.subTracks.length > 0, isTeamMode, maxAdvisors),
+    () => createApplicationSchema(advisorsRequired, competition.subTracks.length > 0, isTeamMode, maxAdvisors, competition.minTeamSize ?? 2),
     [advisorsRequired, competition.subTracks.length, isTeamMode, maxAdvisors],
   );
 
@@ -543,7 +544,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
                     <div>
                       <p className="text-sm font-semibold">队员信息</p>
                       <p className="text-xs text-muted-foreground">
-                        队长统一为同组成员报名，至少添加 1 名队员。
+                        队长统一为同组成员报名，至少添加 {(competition.minTeamSize ?? 2) - 1} 名队员。
                       </p>
                       <p className="text-xs text-muted-foreground">
                         当前比赛每队最多 {maxTeamSize} 人（含队长）。
