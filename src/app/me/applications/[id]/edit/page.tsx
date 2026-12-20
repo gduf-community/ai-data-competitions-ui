@@ -93,6 +93,8 @@ export default async function ApplicationEditPage({ params }: PageProps) {
             advisorsRequired={competition.advisorsRequired ?? false} maxAdvisors={competition.maxAdvisors ?? 5}
             initialData={{ statement: application.statement ?? "", advisors: (application.advisors ?? []).map(advisor => ({ ...advisor, phone: advisor.phone ?? "", email: advisor.email ?? "" })) }}
           /> : <p role="alert">已确认队伍的报名来源信息缺失，请返回详情后重试。</p> : <ApplicationForm
+            key={session.user.id}
+            userId={session.user.id}
             competition={competition}
             registrationId={id}
             initialData={{

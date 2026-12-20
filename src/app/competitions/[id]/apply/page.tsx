@@ -97,7 +97,7 @@ export default async function CompetitionApplyPage({
               advisorsRequired={competition.advisorsRequired ?? false} maxAdvisors={competition.maxAdvisors ?? 5}
             /> : <div role="alert" className="space-y-3 rounded-xl border p-5"><p>仅队长可为至少两名成员、尚未冻结的队伍报名。请检查名单与报名时间。</p><Link className="underline" href="/me/teams">返回我的队伍</Link></div>
               : verifiedRequired ? <div className="space-y-3 rounded-xl border p-5"><p>本比赛须使用已确认队伍报名。请先由队长确认成员，再从队伍详情进入报名。</p><Link className="underline" href="/me/teams">选择或创建我的队伍</Link></div>
-              : <ApplicationForm competition={competition} />
+              : <ApplicationForm key={session.user.id} userId={session.user.id} competition={competition} />
           )}
         </div>
       </Section>

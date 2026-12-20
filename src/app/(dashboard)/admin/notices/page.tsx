@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 
 import {
@@ -12,7 +12,9 @@ import { confirmI18n, useI18nText } from "@/lib/i18n/client";
 import { toast } from "@/lib/i18n/toast";
 import { formatNoticeDate } from "@/lib/notice-format";
 import { requestJSON } from "@/lib/http-client";
+import { useEditorRequests } from "@/hooks/use-editor-requests";
 import { useJSONResource } from "@/hooks/use-json-resource";
+import { usePortalSession } from "@/components/notifications/notice-popup";
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { PageHeader } from "@/components/shared/page-header";
@@ -84,10 +86,6 @@ function buildExcerpt(content: string | undefined) {
   return plain.length > 48 ? `${plain.slice(0, 48)}...` : plain;
 }
 
-function getDraftStorageKey(editingId: string | null) {
-  return `admin-notice-draft:${editingId ?? "new"}`;
-}
-
 interface NoticeListResponse { notices: NoticeRecord[]; competitions: CompetitionOption[]; canManageGlobal: boolean }
 function parseNotices(payload: unknown): NoticeListResponse {
   if (!payload || typeof payload !== "object" || !("notices" in payload) || !Array.isArray(payload.notices) || !("competitions" in payload) || !Array.isArray(payload.competitions) || !("canManageGlobal" in payload) || typeof payload.canManageGlobal !== "boolean") throw new Error("通知列表响应不完整，请重试");
@@ -100,18 +98,18 @@ export default function AdminNoticesPage() {
   const notices = resource.data?.notices ?? [];
   const competitions = resource.data?.competitions ?? [];
   const canManageGlobal = resource.data?.canManageGlobal ?? false;
-  const [saving, setSaving] = useState(false);
+  const { user, status } = usePortalSession();
+  const [ownerId, setOwnerId] = useState<string>();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formValues, setFormValues] = useState<NoticeFormValues>(defaultFormValues);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const detailRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => detailRequest.current?.abort(), []);
-  function cancelDetail() { detailRequest.current?.abort(); detailRequest.current = null; setDetailLoading(false); }
+  const { saving, busy, detailLoading, cancelDetail, loadDetail, write } = useEditorRequests(resource.reload);
+  const draftKey = ownerId && ownerId === user?.id ? "admin-notice-draft:" + ownerId + ":" + (editingId ?? "new") : null;
 
   function openCreateForm() {
-    if (saving) return;
+    if (busy() || !user?.id) return;
     cancelDetail();
+    setOwnerId(user.id);
     const competitionId = competitions[0]?.id ?? (canManageGlobal ? GLOBAL_NOTICE_VALUE : "");
     setEditingId(null);
     setFormValues({
@@ -121,22 +119,20 @@ export default function AdminNoticesPage() {
     setShowForm(true);
   }
 
-  async function openEditForm(notice: NoticeRecord) {
-    if (saving) return;
-    cancelDetail(); setShowForm(false);
-    const controller = new AbortController(); detailRequest.current = controller; setDetailLoading(true);
-    try {
-      const payload = await requestJSON<{notice: NoticeRecord}>(`/api/admin/notices?id=${encodeURIComponent(notice.id)}`, { cache: "no-store", signal: controller.signal });
-      if (controller.signal.aborted) return;
-      if (payload.notice.id !== notice.id || typeof payload.notice.content !== "string") throw new Error("通知详情响应不完整");
+  function openEditForm(notice: NoticeRecord) {
+    if (busy() || !user?.id) return;
+    setShowForm(false);
+    return loadDetail<{ notice: NoticeRecord }>("/api/admin/notices?id=" + encodeURIComponent(notice.id), payload => {
+      if (payload.notice?.id !== notice.id || typeof payload.notice.content !== "string") throw new Error("通知详情响应不完整");
+      setOwnerId(user?.id);
       setEditingId(notice.id);
       setFormValues({ competitionId: payload.notice.competitionId ?? GLOBAL_NOTICE_VALUE, title: payload.notice.title, content: payload.notice.content, status: payload.notice.status });
       setShowForm(true);
-    } catch (error) { if (!controller.signal.aborted) toast.error(error instanceof Error ? error.message : "读取通知失败"); }
-    finally { if (detailRequest.current === controller) setDetailLoading(false); }
+    }, "读取通知失败");
   }
 
   function closeForm() {
+    if (busy()) return;
     cancelDetail();
     setShowForm(false);
     setEditingId(null);
@@ -144,7 +140,7 @@ export default function AdminNoticesPage() {
   }
 
   function saveDraftToLocal() {
-    const draftKey = getDraftStorageKey(editingId);
+    if (!draftKey) return;
     const ok = setSafeStorageItem(
       draftKey,
       JSON.stringify({
@@ -160,7 +156,7 @@ export default function AdminNoticesPage() {
   }
 
   function restoreDraftFromLocal() {
-    const draftKey = getDraftStorageKey(editingId);
+    if (!draftKey) return;
     const raw = getSafeStorageItem(draftKey);
     if (!raw) {
       toast.error("没有可恢复的草稿");
@@ -183,6 +179,7 @@ export default function AdminNoticesPage() {
   }
 
   async function submitForm() {
+    if (!draftKey || busy()) return;
     if (!formValues.competitionId) {
       toast.error("请选择归属比赛或全站通知");
       return;
@@ -201,49 +198,30 @@ export default function AdminNoticesPage() {
     const competitionId =
       formValues.competitionId === GLOBAL_NOTICE_VALUE ? null : formValues.competitionId;
 
-    setSaving(true);
     try {
-      const url = editingId
-        ? `/api/admin/notices/${editingId}`
-        : "/api/admin/notices";
-      const method = editingId ? "PATCH" : "POST";
-      await requestJSON(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          competitionId,
-          title: formValues.title.trim(),
-          content: formValues.content,
-          status: formValues.status,
-        }),
-      });
-
-      removeSafeStorageItem(getDraftStorageKey(editingId));
+      const url = editingId ? "/api/admin/notices/" + editingId : "/api/admin/notices";
+      const saved = await write(() => requestJSON(url, {
+        method: editingId ? "PATCH" : "POST",
+        json: { competitionId, title: formValues.title.trim(), content: formValues.content, status: formValues.status },
+      }));
+      if (!saved) return;
+      if (!removeSafeStorageItem(draftKey)) toast.error("通知已提交，但无法确认本地草稿清除结果");
       toast.success(editingId ? "通知已更新" : "通知已创建");
       closeForm();
-      resource.reload();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "保存通知失败";
-      toast.error(message);
-    } finally {
-      setSaving(false);
+      toast.error(error instanceof Error ? error.message : "保存通知失败");
     }
   }
 
   async function removeNotice(notice: NoticeRecord) {
-    if (!confirmI18n(`确认删除通知《${notice.title}》吗？`)) {
-      return;
-    }
-
+    if (busy() || !user?.id || !confirmI18n("确认删除通知《" + notice.title + "》吗？")) return;
     try {
-      await requestJSON(`/api/admin/notices/${notice.id}`, {
-        method: "DELETE", expect: "empty",
-      });
-      toast.success("通知已删除");
-      resource.reload();
+      if (await write(() => requestJSON("/api/admin/notices/" + notice.id, { method: "DELETE", expect: "empty" }))) {
+        if (editingId === notice.id) closeForm();
+        toast.success("通知已删除");
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "删除通知失败";
-      toast.error(message);
+      toast.error(error instanceof Error ? error.message : "删除通知失败");
     }
   }
 
@@ -285,6 +263,7 @@ export default function AdminNoticesPage() {
           <Button
             variant="outline"
             size="sm"
+            disabled={saving || !user?.id}
             onClick={() => openEditForm(row.original)}
           >
             编辑
@@ -292,6 +271,7 @@ export default function AdminNoticesPage() {
           <Button
             variant="outline"
             size="sm"
+            disabled={saving || !user?.id}
             onClick={() => void removeNotice(row.original)}
           >
             删除
@@ -304,6 +284,7 @@ export default function AdminNoticesPage() {
   return (
     <div className="px-4 lg:px-6">
       <div className="space-y-8">
+        {status === "error" ? <p role="alert">暂时无法确认登录账号，请刷新后再编辑通知。</p> : null}
         {detailLoading ? <p role="status">正在读取通知详情… <Button variant="ghost" onClick={cancelDetail}>取消</Button></p> : null}
         <PageHeader
           eyebrow="通知管理"
@@ -312,15 +293,15 @@ export default function AdminNoticesPage() {
           actions={
             <Button
               onClick={openCreateForm}
-              disabled={competitions.length === 0 && !canManageGlobal}
+              disabled={saving || !user?.id || (competitions.length === 0 && !canManageGlobal)}
             >
               发布通知
             </Button>
           }
         />
 
-        {showForm ? (
-          <Card className="border-border/70">
+        {showForm && (draftKey || status === "loading") ? (
+          <Card hidden={!draftKey} className="border-border/70">
             <CardHeader>
               <CardTitle>{editingId ? "编辑通知" : "新建通知"}</CardTitle>
             </CardHeader>
@@ -405,14 +386,14 @@ export default function AdminNoticesPage() {
               </div>
 
               <div className="flex flex-wrap gap-3">
-                <Button loading={saving} onClick={() => void submitForm()} disabled={saving}>
+                <Button loading={saving} onClick={() => void submitForm()} disabled={saving || !draftKey}>
                   {saving ? "保存中..." : editingId ? "保存修改" : "创建通知"}
                 </Button>
                 <Button
                   variant="outline"
                   type="button"
                   onClick={saveDraftToLocal}
-                  disabled={saving}
+                  disabled={saving || !draftKey}
                 >
                   暂存草稿
                 </Button>
@@ -420,7 +401,7 @@ export default function AdminNoticesPage() {
                   variant="outline"
                   type="button"
                   onClick={restoreDraftFromLocal}
-                  disabled={saving}
+                  disabled={saving || !draftKey}
                 >
                   恢复草稿
                 </Button>
