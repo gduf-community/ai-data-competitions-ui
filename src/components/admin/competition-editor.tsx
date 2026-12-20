@@ -154,6 +154,11 @@ export function CompetitionEditor({ competition, submitting, onSave, onCancel }:
       return;
     }
 
+    if (formValues.registrationMode === "team" && (formValues.minTeamSize < 1 || formValues.minTeamSize > formValues.maxTeamSize)) {
+      toast.error("每队最少人数必须在 1 到最大人数之间");
+      return;
+    }
+
     if (
       formValues.registrationStartAt &&
       formValues.registrationEndAt &&
@@ -376,6 +381,25 @@ export function CompetitionEditor({ competition, submitting, onSave, onCancel }:
                     setFormValues((p) => ({
                       ...p,
                       maxTeamSize: p.registrationMode === "team" ? Math.min(20, Math.max(2, next)) : 1,
+                    }));
+                  }}
+                  disabled={formValues.registrationMode !== "team"}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="c-min-team">每队最少人数</Label>
+                <Input
+                  id="c-min-team"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={formValues.minTeamSize}
+                  onChange={(e) => {
+                    const raw = Number(e.target.value);
+                    const next = Number.isFinite(raw) ? Math.trunc(raw) : 1;
+                    setFormValues((p) => ({
+                      ...p,
+                      minTeamSize: p.registrationMode === "team" ? Math.min(p.maxTeamSize, Math.max(1, next)) : 1,
                     }));
                   }}
                   disabled={formValues.registrationMode !== "team"}

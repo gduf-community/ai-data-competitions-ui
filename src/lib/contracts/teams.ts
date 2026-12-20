@@ -58,7 +58,7 @@ export const myTeamsSchema = z.object({
 });
 export const teamCompetitionOptionsSchema = z.object({
   items: z.array(z.object({ id: z.string(), title: z.string(), subTracks: z.array(z.string()), maxTeamSize: z.number().int().positive(),
-    advisorsRequired: z.boolean(), maxAdvisors: z.number().int().nonnegative() })),
+    minTeamSize: z.number().int().positive(), advisorsRequired: z.boolean(), maxAdvisors: z.number().int().nonnegative() })),
   enabled: z.boolean(),
 });
 export const createTeamSchema = z.object({
@@ -66,7 +66,7 @@ export const createTeamSchema = z.object({
   competitionId: z.string().min(1, "请选择比赛"), selectedSubTrack: z.string().nullable().optional(),
   name: z.string().trim().min(1, "请输入队伍名称").max(80),
   description: z.string().trim().max(2000), recruitmentText: z.string().trim().max(2000),
-  capacity: z.number().int().min(2, "队伍至少 2 人").max(100),
+  capacity: z.number().int().min(1, "队伍至少 1 人").max(100),
 }).strict();
 export type TeamSummary = z.infer<typeof teamSummarySchema>;
 export type TeamApplication = z.infer<typeof teamApplicationSchema>;
