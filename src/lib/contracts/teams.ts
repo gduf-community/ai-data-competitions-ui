@@ -58,7 +58,7 @@ export const myTeamsSchema = z.object({
 });
 export const teamCompetitionOptionsSchema = z.object({
   items: z.array(z.object({ id: z.string(), title: z.string(), subTracks: z.array(z.string()), maxTeamSize: z.number().int().positive(),
-    minTeamSize: z.number().int().positive(), advisorsRequired: z.boolean(), maxAdvisors: z.number().int().nonnegative() })),
+    minTeamSize: z.number().int().positive().optional(), advisorsRequired: z.boolean(), maxAdvisors: z.number().int().nonnegative() })),
   enabled: z.boolean(),
 });
 export const createTeamSchema = z.object({
