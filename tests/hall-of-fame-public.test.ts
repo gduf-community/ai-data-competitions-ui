@@ -172,7 +172,7 @@ test("new hall wall renders compact certificate-style cards with title, project 
   assert.match(wallHtml, /地英/);
   assert.match(wallHtml, /人杰/);
   assert.match(wallHtml, /王现役/);
-  assert.match(wallHtml, /算法先锋/);
+  assert.match(wallHtml, /25-01-001/);
   assert.match(wallHtml, /ACM 程序设计竞赛省级金奖/);
   assert.doesNotMatch(wallHtml, /长期参与算法设计与数据建模赛事/);
   assert.match(
@@ -201,7 +201,7 @@ test("new hall person page shows full profile, testimonial and safe return link"
   assert.match(profileHtml, /href="\/hall-of-fame#diying"/);
   assert.match(profileHtml, /返回地英光荣榜/);
   assert.match(profileHtml, /王现役/);
-  assert.match(profileHtml, /算法先锋/);
+  assert.match(profileHtml, /25-01-001/);
   assert.match(profileHtml, /ACM 程序设计竞赛省级金奖/);
   assert.match(profileHtml, /代表获奖项目/);
   assert.match(profileHtml, /获奖感言/);
