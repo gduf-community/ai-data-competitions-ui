@@ -35,6 +35,7 @@ export interface CompetitionFormValues {
   department: string;
   registrationMode: RegistrationMode;
   maxTeamSize: number;
+  minTeamSize: number;
   advisorsRequired: boolean;
   status: CompetitionStatus;
   officialUrl: string;
@@ -68,6 +69,7 @@ export function createDefaultCompetitionFormValues(): CompetitionFormValues {
     department: "",
     registrationMode: "individual",
     maxTeamSize: 1,
+    minTeamSize: 2,
     advisorsRequired: false,
     status: "draft",
     officialUrl: "",
@@ -101,6 +103,7 @@ export function competitionToForm(item: Competition): CompetitionFormValues {
     department: item.department,
     registrationMode: item.registrationMode,
     maxTeamSize: item.maxTeamSize ?? (item.registrationMode === "team" ? 5 : 1),
+    minTeamSize: item.minTeamSize ?? 2,
     advisorsRequired: item.advisorsRequired ?? false,
     status: item.status,
     officialUrl: item.officialUrl ?? "",
@@ -138,6 +141,8 @@ export function buildCompetitionRequest(
     registrationMode: formValues.registrationMode,
     maxTeamSize:
       formValues.registrationMode === "team" ? formValues.maxTeamSize : 1,
+    minTeamSize:
+      formValues.registrationMode === "team" ? formValues.minTeamSize : 1,
     advisorsRequired: formValues.advisorsRequired,
     status: formValues.status,
     officialUrl: normalizeText(formValues.officialUrl),

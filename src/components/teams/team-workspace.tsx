@@ -103,7 +103,7 @@ export function TeamCreateForm({ options, enabled, profileComplete }: { options:
         </FormControl><FormMessage /></FormItem>} />
         <FormTextField control={form.control} name="name" label="队伍名称" maxLength={80} />
         <FormField control={form.control} name="capacity" render={({ field }) => <FormItem><FormLabel>人数上限（含队长）</FormLabel><FormControl>
-          <Input type="number" min={2} max={competition?.maxTeamSize ?? 100} value={field.value} onChange={event => field.onChange(Number(event.target.value))} />
+          <Input type="number" min={competition?.minTeamSize ?? 2} max={competition?.maxTeamSize ?? 100} value={field.value} onChange={event => field.onChange(Number(event.target.value))} />
         </FormControl><FormMessage /></FormItem>} />
         {(["description", "recruitmentText"] as const).map(name => <FormField key={name} control={form.control} name={name} render={({ field }) => <FormItem className="sm:col-span-2">
           <FormLabel>{name === "description" ? "队伍简介" : "招募要求"}</FormLabel><FormControl><Textarea {...field} maxLength={2000} /></FormControl><FormMessage />
