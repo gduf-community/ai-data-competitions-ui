@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -99,40 +99,13 @@ type TeamMemberValues = z.infer<typeof applicationTeamMemberSchema>;
 type ApplicationValues = z.infer<typeof applicationSchema>;
 
 interface ApplicationFormProps {
+  userId: string;
   competition: Competition;
   registrationId?: string;
   initialData?: ApplicationValues;
 }
 
-interface SafeApplicationDraft {
-  applicantName?: string;
-  studentId?: string;
-  college?: string;
-  major?: string;
-  grade?: string;
-  phone?: string;
-  email?: string;
-  selectedSubTrack?: string;
-  statement?: string;
-  teamName?: string;
-  teamMembers?: Array<{
-    name: string;
-    studentId: string;
-    college: string;
-    major: string;
-    grade: string;
-    phone: string;
-    email: string;
-  }>;
-  advisors?: Array<{
-    name: string;
-    college: string;
-    major: string;
-    phone: string;
-    email: string;
-  }>;
-  savedAt?: number;
-}
+type SafeApplicationDraft = Partial<ApplicationValues> & { savedAt?: number };
 
 // One complete RHF value replaces both scalar and array state, including empty arrays.
 function draftValues(draft: SafeApplicationDraft, isTeamMode: boolean, subTracks: string[]): ApplicationValues {
@@ -160,7 +133,7 @@ function createEmptyTeamMember(): TeamMemberValues {
   };
 }
 
-export function ApplicationForm({ competition, registrationId, initialData }: ApplicationFormProps) {
+export function ApplicationForm({ userId, competition, registrationId, initialData }: ApplicationFormProps) {
   const { tt } = useI18nText();
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -171,8 +144,8 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
   const router = useRouter();
   const isEditMode = !!registrationId;
   const draftStorageKey = isEditMode
-    ? `application-edit:${registrationId}`
-    : `application-draft:${competition.id}`;
+    ? `application-edit:${userId}:${registrationId}`
+    : `application-draft:${userId}:${competition.id}`;
   const isTeamMode = competition.registrationMode === "team";
   const advisorsRequired = competition.advisorsRequired ?? false;
   const maxAdvisors = Math.min(MAX_APPLICATION_ADVISORS, Math.max(1, competition.maxAdvisors ?? 2));
@@ -241,23 +214,31 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
     });
   };
 
-  useEffect(() => {
-    form.reset(defaultValues);
-    if (isEditMode) return;
+  const restoreDraft = useCallback((automatic = false) => {
     const raw = getSafeStorageItem(draftStorageKey);
-    if (!raw) return;
+    if (raw === null) {
+      if (automatic) return;
+      toast.error(
+        isSafeStorageAvailable()
+          ? "没有可恢复的本地草稿"
+          : "当前浏览器无法读取本地存储，不能恢复草稿",
+      );
+      return;
+    }
+
     try {
       form.reset(draftValues(JSON.parse(raw) as SafeApplicationDraft, isTeamMode, competition.subTracks), { keepDefaultValues: true });
       toast.success("已恢复本地草稿");
     } catch {
       const removed = removeSafeStorageItem(draftStorageKey);
-      toast.error(
-        removed
-          ? "草稿数据异常，已清除"
-          : "草稿数据异常，无法确认是否清除",
-      );
+      toast.error(removed ? "草稿数据异常，已清除" : "草稿数据异常，无法确认是否清除");
     }
-  }, [draftStorageKey, defaultValues, form, isEditMode, isTeamMode, competition.subTracks]);
+  }, [draftStorageKey, form, isTeamMode, competition.subTracks]);
+
+  useEffect(() => {
+    form.reset(defaultValues);
+    if (!isEditMode) restoreDraft(true);
+  }, [defaultValues, form, isEditMode, restoreDraft]);
 
   const saveDraft = () => {
     const current = form.getValues();
@@ -295,26 +276,6 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
       toast.success("本地草稿已清除");
     } else {
       toast.error("无法确认本地草稿清除结果");
-    }
-  };
-
-  const restoreDraft = () => {
-    const raw = getSafeStorageItem(draftStorageKey);
-    if (raw === null) {
-      toast.error(
-        isSafeStorageAvailable()
-          ? "没有可恢复的本地草稿"
-          : "当前浏览器无法读取本地存储，不能恢复草稿",
-      );
-      return;
-    }
-
-    try {
-      form.reset(draftValues(JSON.parse(raw) as SafeApplicationDraft, isTeamMode, competition.subTracks), { keepDefaultValues: true });
-      toast.success("已恢复本地草稿");
-    } catch {
-      const removed = removeSafeStorageItem(draftStorageKey);
-      toast.error(removed ? "草稿数据异常，已清除" : "草稿数据异常，无法确认是否清除");
     }
   };
 
@@ -896,7 +857,7 @@ export function ApplicationForm({ competition, registrationId, initialData }: Ap
                   <Button loading={submitting}
                     type="button"
                     variant="outline"
-                    onClick={restoreDraft}
+                    onClick={() => restoreDraft()}
                     disabled={submitting}
                   >
                     {tt("恢复草稿")}

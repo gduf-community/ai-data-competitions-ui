@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { type PaginationState } from "@tanstack/react-table";
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { confirmI18n, useI18nText } from "@/lib/i18n/client";
 import { toast } from "@/lib/i18n/toast";
 import { formatRegistrationWindow } from "@/lib/competition-date";
-import { isAbortError, requestJSON } from "@/lib/http-client";
+import { requestJSON } from "@/lib/http-client";
+import { useEditorRequests } from "@/hooks/use-editor-requests";
 import { useJSONResource } from "@/hooks/use-json-resource";
 import type { Competition, CompetitionCtaType, CompetitionRecognition } from "@/lib/types";
 import type { PublicCompetitionSummary } from "@/lib/contracts/public-portal";
@@ -34,46 +35,45 @@ export default function AdminCompetitionsPage() {
   const [editing, setEditing] = useState<Competition>();
   const [showForm, setShowForm] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const detailRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => detailRequest.current?.abort(), []);
-  function cancelDetail() { detailRequest.current?.abort(); detailRequest.current = null; setDetailLoading(false); }
+  const { saving, busy, detailLoading, cancelDetail, loadDetail, write } = useEditorRequests(resource.reload);
   function startCreate() {
-    if (saving) return;
+    if (busy()) return;
     cancelDetail(); setEditing(undefined); setEditorKey(key => key + 1); setShowForm(true);
   }
-  async function startEdit(item: PublicCompetitionSummary) {
-    if (saving) return;
-    cancelDetail();
-    setShowForm(false); setEditing(undefined);
-    const controller = new AbortController();
-    detailRequest.current = controller; setDetailLoading(true);
-    try {
-      const payload = await requestJSON<{ competition?: Competition }>("/api/admin/competitions/" + item.id, { cache: "no-store", signal: controller.signal });
-      if (controller.signal.aborted) return;
-      if (!payload.competition || payload.competition.id !== item.id) throw new Error("比赛详情响应不完整");
-      setEditing(payload.competition); setEditorKey(key => key + 1); setShowForm(true);
-    } catch (error) {
-      if (!controller.signal.aborted && !isAbortError(error)) toast.error(error instanceof Error ? error.message : "加载比赛详情失败");
-    } finally { if (detailRequest.current === controller) setDetailLoading(false); }
+  function startEdit(item: PublicCompetitionSummary) {
+    if (busy()) return;
+    setShowForm(false);
+    setEditing(undefined);
+    return loadDetail<{ competition?: Competition }>("/api/admin/competitions/" + item.id, payload => {
+      if (payload.competition?.id !== item.id) throw new Error("比赛详情响应不完整");
+      setEditing(payload.competition);
+      setEditorKey(key => key + 1);
+      setShowForm(true);
+    }, "加载比赛详情失败");
   }
-  function cancelForm() { cancelDetail(); setShowForm(false); setEditing(undefined); }
+  function cancelForm() {
+    if (busy()) return;
+    cancelDetail();
+    setShowForm(false);
+    setEditing(undefined);
+  }
   async function saveCompetition(input: CompetitionFormRequest) {
-    setSaving(true);
-    try {
-      await requestJSON(editing ? "/api/admin/competitions/" + editing.id : "/api/admin/competitions", { method: editing ? "PATCH" : "POST", json: input });
-      toast.success(editing ? "比赛已更新" : "比赛已创建"); cancelForm(); resource.reload();
-    } finally { setSaving(false); }
+    const url = editing ? "/api/admin/competitions/" + editing.id : "/api/admin/competitions";
+    if (await write(() => requestJSON(url, { method: editing ? "PATCH" : "POST", json: input }))) {
+      toast.success(editing ? "比赛已更新" : "比赛已创建");
+      cancelForm();
+    }
   }
   async function handleDelete(item: PublicCompetitionSummary) {
-    if (saving || !confirmI18n("确认删除比赛「" + item.title + "」吗？")) return;
-    setSaving(true);
+    if (busy() || !confirmI18n("确认删除比赛「" + item.title + "」吗？")) return;
     try {
-      await requestJSON("/api/admin/competitions/" + item.id, { method: "DELETE", expect: "empty" });
-      toast.success("比赛已删除"); resource.reload();
-    } catch (error) { toast.error(error instanceof Error ? error.message : "删除比赛失败"); }
-    finally { setSaving(false); }
+      if (await write(() => requestJSON("/api/admin/competitions/" + item.id, { method: "DELETE", expect: "empty" }))) {
+        if (editing?.id === item.id) cancelForm();
+        toast.success("比赛已删除");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "删除比赛失败");
+    }
   }
   const columns: ColumnDef<PublicCompetitionSummary>[] = [
     {

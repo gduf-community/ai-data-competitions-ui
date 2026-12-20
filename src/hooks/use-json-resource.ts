@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { requestJSON } from "@/lib/http-client";
+import { HttpRequestError, requestJSON } from "@/lib/http-client";
 
-// Shared only by full-list readers; mutations remain explicit in their business page.
+// The URL identifies the whole response, including the page and filters.
 export function useJSONResource<T>(url: string, parse: (payload: unknown) => T) {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ url: string; revision: number; data?: T; error?: string }>();
@@ -16,8 +16,10 @@ export function useJSONResource<T>(url: string, parse: (payload: unknown) => T) 
         if (!controller.signal.aborted) setResult({ url, revision, data });
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setResult(current => ({ url, revision,
-          data: current?.url === url ? current.data : undefined,
+        if (controller.signal.aborted) return;
+        const denied = error instanceof HttpRequestError && [401, 403, 404].includes(error.status);
+        setResult(current => ({ url, revision,
+          data: !denied && current?.url === url ? current.data : undefined,
           error: error instanceof Error ? error.message : "加载失败，请重试",
         }));
       });

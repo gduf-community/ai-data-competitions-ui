@@ -200,6 +200,18 @@ test("disabled storage returns the existing safe fallback without crashing", (t)
   assert.equal(removeSafeStorageItem("application-draft:test"), false);
 });
 
+test("application drafts isolate users, competitions and edits without adopting unowned storage", () => {
+  const key = (userId: string, registrationId?: string, id = competition.id) =>
+    evaluate((declaration("draftStorageKey") as ts.VariableDeclaration).initializer!.getText(source), {
+      competition: { id }, userId, registrationId, isEditMode: !!registrationId,
+    });
+  const keys = [key("a"), key("b"), key("a", "record"), key("b", "record"), key("a", undefined, "another")];
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(!keys.includes("application-draft:" + competition.id));
+  assert.ok(!keys.includes("application-edit:record"));
+  assert.equal(key("a"), keys[0]);
+});
+
 test("application draft feedback confirms deletion only after storage succeeds", () => {
   const draftKey = "application-draft:behavior-fixture";
   for (const canRemove of [true, false]) {
@@ -209,6 +221,7 @@ test("application draft feedback confirms deletion only after storage succeeds",
       let removals = 0;
       const node = declaration(action) as ts.VariableDeclaration;
       const handler = evaluate(node.initializer!.getText(source), {
+        useCallback: (fn: unknown) => fn, form: {}, competition, isTeamMode: false,
         draftStorageKey: draftKey,
         getSafeStorageItem: (key: string) => { assert.equal(key, draftKey); return storageValue; },
         removeSafeStorageItem: (key: string) => {

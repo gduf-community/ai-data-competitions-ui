@@ -415,7 +415,10 @@ test("registration uses the competition policy even when there are no team creat
     "@/lib/web-session": { getWebSession: async () => ({ user: { id: "captain" } }) },
     "@/lib/web-data": { getCompetitionById: async () => competition },
     "@/lib/web-api": { readAPI: () => assert.fail("must not derive eligibility from the lobby") },
-    "@/components/competitions/application-form": { ApplicationForm: () => "普通报名表" },
+    "@/components/competitions/application-form": { ApplicationForm: ({ userId }) => {
+      assert.equal(userId, "captain");
+      return "普通报名表";
+    } },
     "@/components/marketing/portal-navbar": { PortalNavbar: empty },
     "@/components/marketing/portal-footer": { PortalFooter: empty },
     "@/components/marketing/section": { Section: block },
@@ -433,6 +436,84 @@ test("registration uses the competition policy even when there are no team creat
   assert.match(await render(), /普通报名表/);
   competition.registrationMode = "individual";
   assert.match(await render(), /普通报名表/);
+});
+
+test("competition and notice editors cancel old details and serialize writes before the next render", async () => {
+  for (const section of ["competitions", "notices"]) {
+    const requests = [];
+    let reloads = 0;
+    const dependencies = {
+      react: { useState: value => [value, () => {}], useRef: current => ({ current }), useEffect: fn => fn() },
+      "next/dynamic": () => empty,
+      "@/lib/i18n/client": { confirmI18n: () => true, useI18nText: () => ({ tt: value => value }) },
+      "@/lib/i18n/toast": { toast: { success() {}, error: assert.fail } },
+      "@/hooks/use-json-resource": { useJSONResource: url => {
+        if (section === "competitions") assert.match(url, /page=1&pageSize=20&keyword=/);
+        return { reload: () => reloads++ };
+      } },
+      "@/components/notifications/notice-popup": { usePortalSession: () => ({ user: { id: "owner" }, status: "ready" }) },
+      "@/lib/http-client": { isAbortError: () => false, requestJSON: (url, options) =>
+        new Promise(resolve => requests.push({ url, options, resolve })) },
+    };
+    dependencies["@/hooks/use-editor-requests"] = evaluate("src/hooks/use-editor-requests.ts", dependencies, { AbortController });
+    const { default: Page } = evaluate("src/app/(dashboard)/admin/" + section + "/page.tsx", dependencies, { AbortController });
+    const table = Page().props.children.props.children.find(item => item?.props?.columns);
+    const row = { original: { id: "test", title: "合成记录" } };
+    const [edit, remove] = table.props.columns.find(c => c.id === "actions").cell({ row }).props.children;
+    edit.props.onClick();
+    remove.props.onClick();
+    remove.props.onClick();
+    edit.props.onClick();
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].options.signal.aborted, true);
+    assert.equal(requests[1].options.method, "DELETE");
+    requests[0].resolve({});
+    requests[1].resolve();
+    await turn();
+    assert.equal(reloads, 1);
+    edit.props.onClick();
+    assert.equal(requests.length, 3);
+  }
+});
+
+test("failed writes unlock the editor and unmounted editors ignore late success", async () => {
+  let unmount, finish;
+  const { useEditorRequests } = evaluate("src/hooks/use-editor-requests.ts", {
+    react: { useState: initial => [initial, () => {}], useRef: current => ({ current }), useEffect: fn => { unmount = fn(); } },
+    "@/lib/i18n/toast": { toast: { error: assert.fail } },
+    "@/lib/http-client": {},
+  });
+  const editor = useEditorRequests(() => assert.fail("unexpected list refresh"));
+  await assert.rejects(editor.write(async () => { throw new Error("failed"); }), /failed/);
+  assert.equal(editor.busy(), false);
+  const pending = editor.write(() => new Promise(resolve => { finish = resolve; }));
+  assert.equal(await editor.write(() => assert.fail("duplicate write")), false);
+  unmount();
+  finish();
+  assert.equal(await pending, false);
+});
+
+test("resource refresh drops inaccessible rows but keeps a transient failure retryable", async () => {
+  class HttpRequestError extends Error { constructor(status) { super("failed"); this.status = status; } }
+  for (const status of [401, 403, 404, 503]) {
+    let result, failure;
+    const { useJSONResource } = evaluate("src/hooks/use-json-resource.ts", {
+      react: { useState: initial => initial === 0 ? [0, () => {}] : [result, value => {
+        result = typeof value === "function" ? value(result) : value;
+      }], useCallback: fn => fn, useEffect: fn => fn() },
+      "@/lib/http-client": { HttpRequestError, requestJSON: async () => {
+        if (failure) throw failure;
+        return { canManageGlobal: true };
+      } },
+    }, { AbortController, Error });
+    const Resource = () => useJSONResource("/api/admin/notices", value => value);
+    Resource(); await turn();
+    assert.equal(result.data.canManageGlobal, true);
+    failure = new HttpRequestError(status);
+    Resource(); await turn();
+    assert.equal(result.error, "failed");
+    assert.equal(result.data?.canManageGlobal, status === 503 ? true : undefined);
+  }
 });
 
 test("team filters submit the native GET fields and preserve the query across pages", async () => {

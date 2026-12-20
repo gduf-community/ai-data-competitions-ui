@@ -114,6 +114,7 @@ test("restoreDraft distinguishes unavailable storage from an empty draft", () =>
   for (const available of [true, false]) {
     const notifications: string[] = [];
     const handler = evaluate(node.initializer!.getText(source), {
+      useCallback: (fn: unknown) => fn, form: {}, competition: { subTracks: [] }, isTeamMode: false,
       draftStorageKey: "application-draft:test",
       getSafeStorageItem: () => null,
       isSafeStorageAvailable: () => available,
@@ -126,6 +127,8 @@ test("restoreDraft distinguishes unavailable storage from an empty draft", () =>
       },
     });
 
+    handler(true);
+    assert.deepEqual(notifications, [], "automatic recovery is silent for a missing draft");
     handler();
 
     assert.deepEqual(notifications, [
