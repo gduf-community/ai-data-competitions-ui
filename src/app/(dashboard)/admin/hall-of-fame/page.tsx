@@ -356,6 +356,7 @@ export default function AdminHallOfFamePage() {
           [
             resolveAdminEntryDisplayName(entry),
             entry.userName,
+            entry.memberNumber,
             entry.college,
             entry.displayCollege,
             entry.tag,
@@ -507,7 +508,7 @@ export default function AdminHallOfFamePage() {
                   <Input
                     value={keyword}
                     onChange={(event) => setKeyword(event.target.value)}
-                    placeholder="搜索姓名 / 标签 / 学院"
+                    placeholder="搜索姓名 / 编号 / 标签 / 学院"
                     aria-label="搜索名人堂成员"
                     className="h-9"
                   />
@@ -653,6 +654,9 @@ export default function AdminHallOfFamePage() {
                             ) : null}
                           </div>
 
+                          {entry.memberNumber ? (
+                            <p className="text-sm text-muted-foreground">学生编号：{entry.memberNumber}</p>
+                          ) : null}
                           <p className="text-xs text-muted-foreground break-words">
                             {[
                               entry.displayGrade || null,

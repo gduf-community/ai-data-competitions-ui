@@ -273,9 +273,9 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | GET `/api/admin/experience-posts` | `status=draft/pending_review/published/offline` 可选；`id=UUID`取单条正文 | 列表 `{data,permissions}` 中data为含excerpt的摘要；单条 `{data}` |
 | POST `/api/admin/experience-posts/invite` | `{userId,competitionId,awardLevel?,title?}`，前两个为 UUID | 201 `{data}`，为用户创建受邀草稿 |
 | POST `/api/admin/experience-posts/[id]/review` | `{action:approve/reject/offline,comment?}` | `{success:true}` |
-| GET / POST `/api/admin/hall-of-fame` | POST `{userId,level,memberStatus,achievementYear,eventYear,inductionReason,tag?}` | GET `{data,permissions}`；POST 201 `{data}`，默认 invited（API 过渡期兼容旧 email） |
+| GET / POST `/api/admin/hall-of-fame` | POST `{userId,level,memberStatus,achievementYear,eventYear,inductionReason,tag?,memberNumber?}` | GET `{data,permissions}`；POST 201 `{data}`，默认 invited（API 过渡期兼容旧 email） |
 | GET `/api/admin/hall-of-fame/candidates` | `?q=` 非空姓名关键词 | `{users:[{id,name,grade,college,major,alreadyInvited,maskedHint?}]}`；空白不请求 |
-| GET / PUT / DELETE `/api/admin/hall-of-fame/[id]` | PUT 携带 `expectedRevision`、展示快照、memberStatus、status、tag、bio、adminBio、displayOrder（不可直接改 level） | GET/PUT `{data}`；409 冲突保留本地输入；DELETE 仅受控撤回未公开邀请，正式成员使用隐藏归档 |
+| GET / PUT / DELETE `/api/admin/hall-of-fame/[id]` | PUT 携带 `expectedRevision`、展示快照、memberStatus、status、tag、bio、adminBio、displayOrder、可选的 memberNumber（学生编号，形如 25-01-001，可置 null 清除）（不可直接改 level） | GET/PUT `{data}`；409 冲突保留本地输入；DELETE 仅受控撤回未公开邀请，正式成员使用隐藏归档 |
 | POST `/api/admin/hall-of-fame/[id]/milestones` | `{eventType,fromLevel,toLevel,achievementYear,eventYear,reason,expectedRevision}` | 事务写入履历与等级并推进 revision；409 不静默覆盖 |
 | GET `/api/admin/hall-of-fame/photo-requests` | `status?,page?,pageSize?` | `{data,total?,page?,pageSize?,permissions:{canManage,canViewPreview}}` |
 | GET `/api/admin/hall-of-fame/photo-requests/[id]/preview` | 申请 ID | 授权私有待审新照二进制流，BFF 强制 `private, no-store` |
