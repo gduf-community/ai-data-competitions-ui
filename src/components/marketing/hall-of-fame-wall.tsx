@@ -23,7 +23,7 @@ export function HallOfFamePersonCard({ member }: { member: PublicHallOfFameLevel
   const portrait = sanitizePublicPortraitSrc(
     member.portraitThumbUrl ?? member.portraitUrl ?? null,
   );
-  const title = member.honorTitle?.trim();
+  const title = member.memberNumber?.trim();
   const project = member.awardProject?.trim();
 
   return (

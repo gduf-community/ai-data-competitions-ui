@@ -83,7 +83,7 @@ test("W1 invite payload requires explicit user selection and confirmation and st
     eventYear: 2026,
     inductionReason: "2024年获奖，2026年入选二级成员",
     tag: "ACM 区域赛金牌",
-    honorTitle: "算法竞赛先锋",
+    memberNumber: "25-01-001",
     awardProject: "ACM 程序设计竞赛省级金牌",
   });
   assert.equal(valid.ok, true);
@@ -96,7 +96,7 @@ test("W1 invite payload requires explicit user selection and confirmation and st
       eventYear: 2026,
       inductionReason: "2024年获奖，2026年入选二级成员",
       tag: "ACM 区域赛金牌",
-      honorTitle: "算法竞赛先锋",
+      memberNumber: "25-01-001",
       awardProject: "ACM 程序设计竞赛省级金牌",
     });
     assert.equal("name" in valid.data, false);
@@ -182,7 +182,7 @@ test("W3 update payload requires expectedRevision and forbids direct level edits
     status: "active",
     displayOrder: 1,
     tag: "算法竞赛一等奖",
-    honorTitle: "算法先锋",
+    memberNumber: "25-01-001",
     awardProject: "ACM 程序设计竞赛省级金奖",
     bio: "长期参与算法设计与数据建模赛事。",
     adminBio: "",
@@ -191,7 +191,7 @@ test("W3 update payload requires expectedRevision and forbids direct level edits
   if (update.ok) {
     assert.equal(update.data.expectedRevision, 3);
     assert.equal(update.data.memberStatus, "honorary");
-    assert.equal(update.data.honorTitle, "算法先锋");
+    assert.equal(update.data.memberNumber, "25-01-001");
     assert.equal(update.data.awardProject, "ACM 程序设计竞赛省级金奖");
     assert.equal("level" in update.data, false);
   }

@@ -161,8 +161,8 @@ function AdminAssignedSummary({ entry }: { entry: MeHallOfFameEntry }) {
         <p className="font-medium">{statusLabel}</p>
       </div>
       <div>
-        <span className="text-xs text-muted-foreground">老师授予称号</span>
-        <p className="break-words font-medium">{entry.honorTitle || "待管理员补充"}</p>
+        <span className="text-xs text-muted-foreground">学生编号</span>
+        <p className="break-words font-medium">{entry.memberNumber || "待管理员补充"}</p>
       </div>
       <div>
         <span className="text-xs text-muted-foreground">获奖项目</span>

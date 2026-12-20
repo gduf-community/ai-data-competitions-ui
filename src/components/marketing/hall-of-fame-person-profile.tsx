@@ -55,9 +55,9 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
             <p className="mt-2 text-sm font-medium text-muted-foreground">
               {[levelMeta.name, memberStatusLabel].filter(Boolean).join(" · ")}
             </p>
-            {entry.honorTitle && (
+            {entry.memberNumber && (
               <p className="mt-3 break-words text-lg font-medium text-primary dark:text-secondary-foreground">
-                {entry.honorTitle}
+                {entry.memberNumber}
               </p>
             )}
             {identity && <p className="mt-3 break-words text-sm leading-6 text-muted-foreground">{identity}</p>}
