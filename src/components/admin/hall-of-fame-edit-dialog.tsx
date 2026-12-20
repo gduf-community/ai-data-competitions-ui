@@ -108,7 +108,7 @@ export function HallOfFameEditDialog({
     String(entry?.displayOrder ?? 0),
   );
   const [tag, setTag] = useState<string>(entry?.tag ?? "");
-  const [honorTitle, setHonorTitle] = useState<string>(entry?.honorTitle ?? "");
+  const [memberNumber, setMemberNumber] = useState<string>(entry?.memberNumber ?? "");
   const [awardProject, setAwardProject] = useState<string>(
     entry?.awardProject ?? "",
   );
@@ -137,7 +137,7 @@ export function HallOfFameEditDialog({
       eventYear: Number(eventYear),
       inductionReason,
       tag,
-      honorTitle,
+      memberNumber,
       awardProject,
     });
 
@@ -184,7 +184,7 @@ export function HallOfFameEditDialog({
       status,
       displayOrder: Number(displayOrder),
       tag,
-      honorTitle,
+      memberNumber,
       awardProject,
       bio,
       adminBio,
@@ -261,7 +261,7 @@ export function HallOfFameEditDialog({
     setStatus(latestServerEntry.status);
     setDisplayOrder(String(latestServerEntry.displayOrder));
     setTag(latestServerEntry.tag);
-    setHonorTitle(latestServerEntry.honorTitle ?? "");
+    setMemberNumber(latestServerEntry.memberNumber ?? "");
     setAwardProject(latestServerEntry.awardProject ?? "");
     setBio(latestServerEntry.bio);
     setAdminBio(latestServerEntry.adminBio ?? "");
@@ -561,13 +561,13 @@ export function HallOfFameEditDialog({
               ) : null}
 
               <div className="grid gap-1.5">
-                <Label htmlFor="hof-edit-honor-title">老师授予称号</Label>
+                <Label htmlFor="hof-edit-member-number">学生编号（选填）</Label>
                 <Input
-                  id="hof-edit-honor-title"
-                  maxLength={120}
-                  value={honorTitle}
-                  onChange={(event) => setHonorTitle(event.target.value)}
-                  placeholder="按老师提供表格填写，例如：竞赛先锋"
+                  id="hof-edit-member-number"
+                  maxLength={9}
+                  value={memberNumber}
+                  onChange={(event) => setMemberNumber(event.target.value)}
+                  placeholder="例如：25-01-001"
                 />
               </div>
 
@@ -713,13 +713,13 @@ export function HallOfFameEditDialog({
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="hof-invite-honor-title">老师授予称号</Label>
+                <Label htmlFor="hof-invite-member-number">学生编号（选填）</Label>
                 <Input
-                  id="hof-invite-honor-title"
-                  maxLength={120}
-                  value={honorTitle}
-                  onChange={(event) => setHonorTitle(event.target.value)}
-                  placeholder="按老师提供表格填写"
+                  id="hof-invite-member-number"
+                  maxLength={9}
+                  value={memberNumber}
+                  onChange={(event) => setMemberNumber(event.target.value)}
+                  placeholder="例如：25-01-001"
                 />
               </div>
 

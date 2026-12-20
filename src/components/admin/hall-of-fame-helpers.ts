@@ -125,7 +125,7 @@ export function buildHallOfFameInvitePayload(input: {
   eventYear: number;
   inductionReason: string;
   tag: string;
-  honorTitle?: string;
+  memberNumber?: string;
   awardProject?: string;
 }):
   | { ok: true; data: HallOfFameInviteRequest }
@@ -145,7 +145,7 @@ export function buildHallOfFameInvitePayload(input: {
     eventYear: input.eventYear,
     inductionReason: input.inductionReason,
     ...(input.tag.trim() ? { tag: input.tag.trim() } : {}),
-    ...(input.honorTitle?.trim() ? { honorTitle: input.honorTitle.trim() } : {}),
+    ...(input.memberNumber?.trim() ? { memberNumber: input.memberNumber.trim() } : {}),
     ...(input.awardProject?.trim() ? { awardProject: input.awardProject.trim() } : {}),
   });
 
@@ -169,7 +169,7 @@ export function buildHallOfFameUpdatePayload(input: {
   status: HallOfFameStatus;
   displayOrder: number;
   tag: string;
-  honorTitle?: string;
+  memberNumber?: string;
   awardProject?: string;
   bio: string;
   adminBio: string;
@@ -188,9 +188,9 @@ export function buildHallOfFameUpdatePayload(input: {
       ? Math.trunc(input.displayOrder)
       : 0,
     tag: input.tag,
-    ...(input.honorTitle === undefined
+    ...(input.memberNumber === undefined
       ? {}
-      : { honorTitle: input.honorTitle.trim() || null }),
+      : { memberNumber: input.memberNumber.trim() || null }),
     ...(input.awardProject === undefined
       ? {}
       : { awardProject: input.awardProject.trim() || null }),
