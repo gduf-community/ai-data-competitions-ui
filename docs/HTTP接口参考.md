@@ -172,7 +172,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 
 | 方法/路径 | 输入 | 输出/用途 |
 | --- | --- | --- |
-| SSR GET `/api/competitions/[id]` | 比赛 ID，限 trusted | `competition.teamRegistration` 决定团队报名入口。`manual` 允许原表单，`required` 必须使用已确认队伍，`closed` 关闭新增报名 |
+| SSR GET `/api/competitions/[id]` | 比赛 ID，限 trusted | `competition.teamRegistration` 决定团队报名入口。`manual` 允许原表单，队长也可从符合条件的队伍详情带 `teamId` 报名。`required` 必须使用已确认队伍，`closed` 关闭新增报名 |
 | POST `/api/applications` | `ApplicationSubmission` | 201 `{application}` |
 | PUT `/api/applications/[id]` | `ApplicationFields`，身份/既有模式不由客户端改写 | `{application}` |
 | POST `/api/applications/[id]/withdraw` | `{comment?}`，最长 300 字符 | `{application}` |

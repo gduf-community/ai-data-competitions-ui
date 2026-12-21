@@ -796,7 +796,7 @@
         {
           "file": "tests/public-ssr.test.mjs",
           "name": "navigation and focus keep the navbar stable until revalidation, but an explicit account change clears it",
-          "sha256": "6f7e70b3f32cd68e5272e0a5e8441ddd7068744ea29419469b635f4fc0134a80"
+          "sha256": "4cc89c1bd56730d24c476075976a830a483a66373d226ca4eadc474215aa54a4"
         }
       ]
     },
