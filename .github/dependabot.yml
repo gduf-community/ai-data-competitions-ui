@@ -8,6 +8,8 @@ updates:
     groups:
       next-framework:
         patterns: [next, eslint-config-next]
+      radix-ui:
+        patterns: ["@radix-ui/*"]
       auth:
         patterns: [next-auth, "@auth/*"]
   - package-ecosystem: github-actions

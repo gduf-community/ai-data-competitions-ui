@@ -64,7 +64,9 @@ Web 传输层的 `permittedBrowserRequest` 只有在 handler 顶层明确 `if (!
 
 本地复现：先冻结安装，再运行 `SECURITY_BASE_SHA=<完整基线SHA> pnpm security:check`（PowerShell 使用 `$env:SECURITY_BASE_SHA`）；`node scripts/check-security.mjs snapshot` 输出当前入口摘要。`pnpm audit --json > build/security/audit.json` 后运行 `pnpm security:audit`；CodeQL `security-extended` 输出目录交给 `pnpm security:sast`。依赖扫描覆盖生产和开发依赖；moderate/high/critical、CodeQL 高危或 error、分析失败/缺失、密钥发现均失败。依赖例外绑定 GHSA/包/精确版本，SAST 例外绑定 finding fingerprint，均须原因和不超过 91 天的到期日并经 Review；初始无例外。Gitleaks 扫描 base..head 的提交范围，手动同 SHA 扫描最新提交；既有历史另由 GitHub 原生 Secret Scanning 覆盖，不能从增量通过推断历史无泄露。
 
-Dependabot 每周检查 npm/pnpm 和 Actions，框架与认证依赖分别分组。2026-10-31门禁阶段曾将Next/ESLint升至16.4.1、Auth.js beta.32、Zod 4.6.6和sanitize-html 2.18.x；当前Web Next/ESLint为16.5.0、React/DOM为19.3.1、Zod为4.6.7，以package.json及冻结锁为准。API 另升级 Drizzle/Sharp，SheetJS 使用官方 0.20.3 tarball（锁文件固定 integrity），并限定旧版工具传递依赖的安全修复版本。该环境变化影响开发、CI 和今后构建的运行产物；**本次不改变现有生产实例**。
+Dependabot 每周检查 npm/pnpm 和 Actions。Next.js、认证依赖和 Radix UI 各自分组。Dependabot 将同一轮 `@radix-ui/*` 的常规版本更新放在同一个 PR 中，减少多个 PR 对锁文件中共享依赖的重复修改。
+
+2026-10-31 门禁阶段曾将 Next/ESLint 升至 16.4.1、Auth.js beta.32、Zod 4.6.6 和 sanitize-html 2.18.x。当前 Web 采用 Next/ESLint 16.5.3、React/DOM 19.3.1、Zod 4.6.7 和 sanitize-html 2.19.0，以 `package.json` 和 `pnpm-lock.yaml` 为准。API 另升级 Drizzle/Sharp，SheetJS 使用官方 0.20.3 tarball（锁文件固定 integrity），并限定旧版工具传递依赖的安全修复版本。该环境变化影响开发、CI 和今后构建的运行产物；**本次不改变现有生产实例**。
 
 当前发布打包显式使用 `tar@8.0.2`，要求 Node >=22，与仓库固定的 Node 22.24.0 一致。工具链传递依赖通过 `pnpm.overrides` 固定 `cross-spawn@7.1.2` 与 `minimatch@11.0.8`，修复相应安全公告；按原有冻结安装、全依赖审计及发布打包回归验证，不新增安全例外。
 
