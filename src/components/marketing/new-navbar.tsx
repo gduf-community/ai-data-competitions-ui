@@ -90,11 +90,12 @@ function NavLink({
 
 export function NewNavbar({ currentUser }: NewNavbarProps) {
   const pathname = usePathname();
-  const { user: clientUser } = usePortalSession();
+  const { navbarUser, status } = usePortalSession();
   const [hasScrolled, setHasScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const resolvedUser = currentUser === undefined ? clientUser : currentUser;
+  const resolvedUser = navbarUser === undefined ? currentUser : navbarUser;
+  const awaitingSession = status === "loading" && resolvedUser === undefined;
   const isCompact = pathname !== "/" || hasScrolled;
   const showAdminEntry = resolvedUser ? canAccessAdmin(resolvedUser.role) : false;
 
@@ -175,8 +176,9 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
         </div>
 
         <div className="ml-auto flex items-center gap-1.5 md:gap-2">
-          <MessageLink />
+          <MessageLink className="size-10" />
           <NotificationBell />
+          {awaitingSession && <noscript><Link href="/sign-in">登录</Link></noscript>}
           <div className="hidden items-center gap-1.5 md:flex md:gap-2">
             {resolvedUser ? (
               <>
@@ -228,7 +230,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                 <LogOut className="size-3" />
               </Button>
             </>
-          ) : (
+          ) : awaitingSession ? null : (
             <>
               <Button
                 variant="ghost"
@@ -280,7 +282,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                   onClick={() => setMobileMenuOpen(false)}
                 />
               ))}
-              <Link
+              {!awaitingSession && <Link
                 href={resolvedUser ? "/me" : "/sign-in"}
                 className="text-base font-medium text-foreground"
                 aria-current={
@@ -291,7 +293,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 {resolvedUser ? "个人中心" : "登录"}
-              </Link>
+              </Link>}
               {showAdminEntry && (
                 <Link
                   href="/admin"
@@ -318,7 +320,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                   >
                     退出登录
                   </Button>
-                ) : (
+                ) : awaitingSession ? null : (
                   <>
                     <Button variant="outline" asChild className="min-h-11 w-full">
                       <Link href="/sign-in" onClick={() => setMobileMenuOpen(false)}>

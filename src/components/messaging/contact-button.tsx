@@ -16,14 +16,14 @@ const Conversation = dynamic(() => import("./conversation"), {
 });
 const label = { team: "联系队长", application: "私聊申请人", membership: "私聊队员", registration: "联系报名人", admin: "私聊此人" };
 
-export function ContactButton({ source }: { source: ContactSource }) {
+export function ContactButton({ source, className }: { source: ContactSource; className?: string }) {
   const { userId, access, verifying } = useMessaging();
   if (!access?.enabled) return null;
   if (source.kind === "admin" ? !access.admin || !access.canContactUsers || source.id === userId
     : source.kind === "registration" ? !access.registration : !access.team) return null;
   return <Sheet key={userId + source.kind + source.id}>
     <SheetTrigger asChild>
-      <Button disabled={verifying} type="button" className="min-h-10 self-start" variant="outline" size="sm">
+      <Button disabled={verifying} type="button" className={className ?? (source.kind === "admin" ? undefined : "min-h-10 self-start")} variant="outline" size="sm">
         <MessageCircle />{label[source.kind]}
       </Button>
     </SheetTrigger>

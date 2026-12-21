@@ -25,15 +25,15 @@
 | --- | --- |
 | GET /api/teams、/api/teams/competition-options、/api/teams/{id} | 仅可招募队伍的分页摘要、含导师要求的可选赛事和详情。公开模式仅读取公开内容 |
 | POST /api/teams、PATCH /api/teams/{id} | 创建时携带 registrationDraft（statement、advisors），修改招募信息不覆盖草稿 |
-| GET、POST /api/teams/{id}/applications | 队长查看队列、本人发起申请 |
+| GET、POST /api/teams/{id}/applications | 队长查看待审队列、本人发起申请 |
 | POST /api/teams/{id}/leave 或 /dissolve | 成员退出或队长解散 |
 | GET /api/me/teams、/api/me/team-applications | 工作台用 `?view=overview` 只取 `teams`、`profileComplete` 和 `enabled`，由后一接口按角色分页加载申请。前一接口无参数时仍带两组申请 |
 | POST /api/team-applications/{id}/cancel 或 /leader-review | 本人取消或队长直接批准、驳回 |
-| GET /api/me/team-notifications、POST /api/me/team-notifications/read | 最近 50 条私有通知、按本人通知 ID 标记已读 |
+| GET /api/me/team-notifications、POST /api/me/team-notifications/read | 最多 50 条当前有效的本人未读通知，含队名。按本人通知 ID 标记已读 |
 
 登录态读写需要 trusted 模式，Public 不转发个人身份。申请和队伍命令按原对象版本提交，写操作沿用 CSRF 保护。同一提交重试复用 Idempotency-Key，输入变更生成新键。409 后刷新状态并保留本地输入，失败不得渲染为成功空列表。
 
-队伍的 `capacity` 保留设置值，`effectiveCapacity` 用于展示名额及判断申请和报名资格。广场按当前账号的 `isCaptain` 隐藏联系自己的入口。审批后工作台重取队伍、通知和当前申请页。
+队伍的 `capacity` 保留设置值，`effectiveCapacity` 用于展示名额及判断申请和报名资格。广场按当前账号的 `isCaptain` 隐藏联系自己的入口。详情和个人申请列表仅返回待审项，计数和分页排除已结束的申请。详情不展示审核理由或操作日志。审批后工作台重取队伍、通知和当前申请页。
 
 本人队伍和详情返回 profileComplete，表示当前用户的报名资料是否齐全。队伍详情用 inWindow 表示比赛是否在组队时间内。确认组队先按当前版本 PATCH 停止招募，成功后进入报名页。只有队长的队伍详情可以返回 registrationDraft，报名页用它预填说明和导师。公开卡片、成员和管理员不会收到草稿。
 

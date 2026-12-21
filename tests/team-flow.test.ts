@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TeamCard } from "../src/components/teams/team-card";
-import { teamSummarySchema, teamListSchema, myTeamsSchema, personalTeamApplicationListSchema, verifiedTeamFormSchema, createTeamSchema, formatTeamLog, formatTeamTime } from "../src/lib/contracts/teams";
+import { teamSummarySchema, teamListSchema, myTeamsSchema, personalTeamApplicationListSchema, verifiedTeamFormSchema, createTeamSchema, teamDetailSchema, canApplyToTeam, formatTeamTime } from "../src/lib/contracts/teams";
 import { useIsMobile } from "../src/hooks/use-mobile";
 import { createTeamCommand } from "../src/hooks/use-team-command";
 import { HttpRequestError } from "../src/lib/http-client";
@@ -15,13 +15,24 @@ const team = { id: teamId, competitionId: "22222222-2222-4222-8222-222222222222"
   selectedSubTrack: "建模", name: "合成队伍", description: "简介", recruitmentText: "寻找队友", capacity: 3, memberCount: 2,
   status: "recruiting" as const, version: 4, createdAt: "2026-12-12T00:00:00.000Z" };
 
-test("team logs display the recorded actions and application decisions", () => {
-  for (const [action, label] of [["team.create", "创建队伍"], ["team.update", "修改招募"], ["membership.leave", "退出队伍"],
-    ["team.dissolve", "解散队伍"], ["registration.freeze", "报名名单已冻结"]]) {
-    assert.equal(formatTeamLog({ action, toStatus: null }), label);
+test("team detail and queues drop legacy review history and prevent duplicate applications", () => {
+  const application = { id: "current", teamId, teamName: team.name, competitionId: team.competitionId, competitionTitle: team.competitionTitle,
+    applicantName: "合成申请人", message: "本次申请", version: 1, createdAt: team.createdAt, updatedAt: team.createdAt };
+  const past = ["approved", "cancelled", "rejected_by_leader", "rejected_by_admin", "expired"].map(status =>
+    ({ ...application, id: status, status, message: "PRIVATE-OLD" }));
+  const base = { team, enabled: true, profileComplete: true, inWindow: true, members: [], isMember: false, isCaptain: false,
+    logs: [{ actorName: "PRIVATE-NAME", reason: "PRIVATE-REASON" }] };
+  assert.ok(canApplyToTeam(teamDetailSchema.parse({ ...base, applications: past })));
+  for (const status of ["pending_leader_review", "pending_admin_review"]) {
+    const current = { ...application, status };
+    const items = [...past, current];
+    const detail = teamDetailSchema.parse({ ...base, applications: items });
+    assert.deepEqual(detail.applications, [current]);
+    assert.equal(canApplyToTeam(detail), false);
+    assert.equal("logs" in detail, false);
+    assert.doesNotMatch(JSON.stringify(detail), /PRIVATE-/);
+    assert.deepEqual(personalTeamApplicationListSchema.parse({ items, total: 1, page: 1, pageSize: 20, enabled: true }).items, [current]);
   }
-  assert.equal(formatTeamLog({ action: "admin_approve", toStatus: "approved" }), "已确认加入");
-  assert.equal(formatTeamLog({ action: "unknown", toStatus: null }), "队伍状态已更新");
 });
 
 test("team public projection strips identity markers before cards or hydration", () => {

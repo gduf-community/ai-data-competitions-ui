@@ -279,6 +279,7 @@ function providerHarness(session, read = async userId => ({ noticeIds: ["server-
   };
   return { settle, requests, merged, sessions: () => sessions, tree: () => tree,
     navigate: next => { pathname = next; render(); }, invalidate: () => events.dispatchEvent(new Event("session-change")),
+    focus: () => events.dispatchEvent(new Event("focus")),
     unmount: () => slots.forEach(slot => slot.cleanup?.()) };
 }
 
@@ -292,6 +293,35 @@ test("portal bootstrap reads one session, published list once, and reads only af
     assert.equal(harness.merged.length, user ? 1 : 0);
     harness.unmount();
   }
+});
+
+test("navigation and focus keep the navbar stable until revalidation, but an explicit account change clears it", async () => {
+  const user = { id: "user-a", name: "A", role: "student_user" };
+  let session = user, finish;
+  const harness = providerHarness(() => session);
+  const state = () => harness.tree().props.value;
+  await harness.settle();
+  session = new Promise(resolve => { finish = resolve; });
+  harness.navigate("/teams");
+  await harness.settle();
+  assert.equal(state().navbarUser.name, "A");
+  harness.focus();
+  await harness.settle();
+  assert.equal(state().navbarUser.name, "A");
+  assert.equal(state().user, null, "private consumers still wait for confirmation");
+  harness.invalidate();
+  await harness.settle();
+  assert.equal(state().navbarUser, null, "an explicit reset overrides the server-rendered identity");
+  finish(null);
+  await harness.settle();
+  assert.equal(state().status, "ready");
+  assert.equal(state().navbarUser, null);
+  session = new Promise(resolve => { finish = resolve; });
+  harness.focus();
+  await harness.settle();
+  assert.equal(state().navbarUser, null, "a confirmed guest keeps the login link");
+  finish(null);
+  harness.unmount();
 });
 
 test("a late read snapshot is discarded after an identity change", async () => {

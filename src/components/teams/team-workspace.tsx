@@ -126,28 +126,24 @@ function ApplicationCard({ application, mode, enabled, refresh }: {
 }) {
   const command = useTeamCommand(refresh);
   const [reason, setReason] = useState("");
-  const pending = application.status === "pending_leader_review" || application.status === "pending_admin_review";
   const path = "/api/team-applications/" + encodeURIComponent(application.id) + "/leader-review";
-  const tone = pending ? "warning" : application.status === "approved" ? "success" : application.status.startsWith("rejected") ? "danger" : "muted";
   return <Card asChild className="min-w-0 gap-3 p-5"><article>
     <div className="flex flex-wrap justify-between gap-2"><h3 className="min-w-0 break-words font-semibold">{application.applicantName} · {application.teamName}</h3>
-      <StatusBadge tone={tone}>{teamApplicationStatusLabels[application.status]}</StatusBadge></div>
+      <StatusBadge tone="warning">{teamApplicationStatusLabels[application.status]}</StatusBadge></div>
     <p className="break-words text-sm text-muted-foreground">{application.competitionTitle} · {formatTeamTime(application.createdAt)}</p>
     <p className="whitespace-pre-wrap break-words text-sm">{application.message || "未填写申请说明"}</p>
-    {mode === "leader" && (pending || application.status === "approved") &&
-      <ContactButton source={{ kind: "application", id: application.id }} />}
-    <Button asChild variant="link" className="min-h-11 self-start px-0"><Link href={"/teams/" + encodeURIComponent(application.teamId)}>查看队伍与审核记录</Link></Button>
-    {mode === "mine" && pending ? <div><Button className="min-h-11" variant="outline" disabled={!enabled || command.pending} onClick={() => void command.run("/api/team-applications/" + encodeURIComponent(application.id) + "/cancel", { expectedVersion: application.version })}>
+    {mode === "leader" && <ContactButton source={{ kind: "application", id: application.id }} />}
+    <Button asChild variant="link" className="min-h-11 self-start px-0"><Link href={"/teams/" + encodeURIComponent(application.teamId)}>查看队伍</Link></Button>
+    {mode === "mine" ? <div><Button className="min-h-11" variant="outline" disabled={!enabled || command.pending} onClick={() => void command.run("/api/team-applications/" + encodeURIComponent(application.id) + "/cancel", { expectedVersion: application.version })}>
       {command.pending ? "正在取消…" : "取消申请"}
-    </Button></div> : null}
-    {mode === "leader" && pending ? <form className="space-y-3" onSubmit={event => event.preventDefault()}>
-      <Label htmlFor={"reason-" + application.id}>审核说明（驳回必填）</Label>
+    </Button></div> : <form className="space-y-3" onSubmit={event => event.preventDefault()}>
+      <Label htmlFor={"reason-" + application.id}>审核说明（仅内部留存，驳回必填）</Label>
       <Textarea id={"reason-" + application.id} value={reason} maxLength={1000} onChange={event => setReason(event.target.value)} disabled={command.pending} />
       <div className="flex flex-wrap gap-3">
         <Button className="min-h-11" disabled={!enabled || command.pending} onClick={() => void command.run(path, { action: "approve", reason: reason.trim(), expectedVersion: application.version })}>确认加入队伍</Button>
         <Button className="min-h-11" variant="outline" disabled={!enabled || command.pending || !reason.trim()} onClick={() => void command.run(path, { action: "reject", reason: reason.trim(), expectedVersion: application.version })}>驳回申请</Button>
       </div>
-    </form> : null}
+    </form>}
     <CommandFeedback {...command} />
   </article></Card>;
 }
@@ -156,7 +152,7 @@ export function TeamApplications({ items, ...props }: {
   items: TeamApplication[]; mode: "mine" | "leader"; enabled: boolean; refresh: () => void;
 }) {
   return items.length ? <div className="grid min-w-0 gap-4">{items.map(application => <ApplicationCard key={application.id} application={application} {...props} />)}</div>
-    : <EmptyState title="暂无申请记录。" />;
+    : <EmptyState title="暂无待处理的申请。" />;
 }
 
 export function MyTeamsWorkspace() {
@@ -238,7 +234,7 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
         <Button variant="outline" onClick={() => setEditing(value => !value)}>修改招募信息</Button>
         <Button variant="outline" disabled={command.pending} onClick={() => void setRecruitment(recruiting ? "closed" : "recruiting")}>{recruiting ? "停止招募" : "恢复招募"}</Button>
         <Button variant="outline" disabled={command.pending || team.memberCount !== 1} onClick={() => {
-          if (window.confirm("解散后不能恢复，申请和审核记录会保留。确定解散？")) void command.run(teamPath + "/dissolve", { expectedVersion: team.version });
+          if (window.confirm("解散后不能恢复，确定解散队伍？")) void command.run(teamPath + "/dissolve", { expectedVersion: team.version });
         }}>解散队伍</Button>
         {canRegisterTeam(detail) && <Button disabled={command.pending || editing} onClick={goToRegistration}>
           {recruiting ? "确认组队，前往报名" : "前往报名"}
@@ -262,10 +258,11 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
         : team.memberCount < 2 ? "至少确认一名队员后即可前往报名。" : "确认组队后停止招募，报名页会自动带入成员名单和报名资料。正式提交前仍可恢复招募。"}</p>
     </Card> : null}
     {detail.isMember && !detail.isCaptain && open ? <Button variant="outline" disabled={command.pending} onClick={() => {
-      if (window.confirm("确定退出队伍？原审核记录会保留。")) void command.run(teamPath + "/leave", { expectedVersion: team.version });
+      if (window.confirm("确定退出队伍？")) void command.run(teamPath + "/leave", { expectedVersion: team.version });
     }}>退出队伍</Button> : null}
     <CommandFeedback {...command} />
-    {detail.applications.length ? <section className="space-y-3"><h2 className="font-semibold">{detail.isCaptain ? "加入申请审核" : "我的加入申请"}（最近 20 条）</h2><Link className="text-sm underline" href="/me/teams">查看完整申请队列</Link>
+    {detail.applications.length ? <section className="space-y-3"><h2 className="font-semibold">{detail.isCaptain ? "待审核的入队申请" : "我的加入申请"}</h2>
+      {detail.applications.length === 20 && <Link className="text-sm underline" href="/me/teams">前往我的队伍查看全部待审申请</Link>}
       <TeamApplications items={detail.applications} mode={detail.isCaptain ? "leader" : "mine"} enabled={detail.enabled && (!detail.isCaptain || detail.inWindow)} refresh={router.refresh} />
     </section> : null}
   </section>;
@@ -281,13 +278,13 @@ export function PersonalApplicationQueue({ mode, refreshWorkspace }: { mode: "mi
     {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={reload}>重新读取</Button></div>}
     {data && <>
       <TeamApplications items={data.items} mode={mode} enabled={data.enabled && !loading && !error} refresh={() => { reload(); refreshWorkspace(); }} />
-      <nav aria-label="申请分页" className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      {(data.page > 1 || data.total > data.pageSize) && <nav aria-label="申请分页" className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <span>共 {data.total} 条 · 第 {data.page} 页</span>
         <div className="flex gap-2">
           <Button variant="outline" disabled={data.page <= 1 || loading} onClick={() => setPage(data.page - 1)}>上一页</Button>
           <Button variant="outline" disabled={data.page * data.pageSize >= data.total || loading} onClick={() => setPage(data.page + 1)}>下一页</Button>
         </div>
-      </nav>
+      </nav>}
     </>}
   </section>;
 }
@@ -295,13 +292,13 @@ export function PersonalApplicationQueue({ mode, refreshWorkspace }: { mode: "mi
 function TeamNotifications({ resource }: { resource: ReturnType<typeof useJSONResource<z.infer<typeof teamNotificationListSchema>>> }) {
   const command = useTeamCommand(resource.reload);
   return <Card asChild className="gap-3 p-5"><section>
-    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">组队站内通知（最近 50 条）</h2><Button variant="outline" disabled={resource.loading} onClick={resource.reload}>刷新通知</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">未读组队通知</h2><Button variant="outline" disabled={resource.loading} onClick={resource.reload}>刷新通知</Button></div>
     {resource.loading ? <LoadingStatus>正在读取组队通知…</LoadingStatus> : null}
     {resource.error ? <p role="alert">{resource.error}</p> : null}
     {resource.data ? resource.data.items.length ? <ul className="space-y-3">{resource.data.items.map(item => <li className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 text-sm last:border-0" key={item.id}>
-      <div><Link className="underline" href={"/teams/" + encodeURIComponent(item.teamId)}>{teamApplicationStatusLabels[item.status]}</Link><p className="text-xs text-muted-foreground">{formatTeamTime(item.createdAt)} · {item.readAt ? "已读" : "未读"}</p></div>
-      {!item.readAt ? <Button variant="outline" disabled={command.pending || resource.loading || Boolean(resource.error)} onClick={() => void command.run("/api/me/team-notifications/read", { ids: [item.id] })}>标为已读</Button> : null}
-    </li>)}</ul> : <p className="text-sm text-muted-foreground">暂无组队通知。</p> : null}
+      <div className="min-w-0 break-words"><Link className="underline" href={"/teams/" + encodeURIComponent(item.teamId)}>{item.teamName && item.teamName + " · "}{teamApplicationStatusLabels[item.status]}</Link><p className="text-xs text-muted-foreground">{formatTeamTime(item.createdAt)}</p></div>
+      <Button variant="outline" disabled={command.pending || resource.loading || Boolean(resource.error)} onClick={() => void command.run("/api/me/team-notifications/read", { ids: [item.id] })}>标为已读</Button>
+    </li>)}</ul> : <p className="text-sm text-muted-foreground">暂无未读组队通知。</p> : null}
     <CommandFeedback {...command} />
   </section></Card>;
 }

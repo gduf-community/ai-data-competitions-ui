@@ -85,10 +85,10 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
   }}>{children}</Context>;
 }
 
-export function MessageLink() {
+export function MessageLink({ className = "" }: { className?: string }) {
   const { access } = useMessaging();
   if (!access?.enabled) return null;
-  return <Button asChild size="icon" variant="ghost" className="relative size-10">
+  return <Button asChild size="icon" variant="ghost" className={`relative ${className}`}>
     <Link href="/me/messages" aria-label="我的私信" title={access.unread ? `有 ${access.unread} 条未读私信` : "我的私信"}>
       <MessageCircle className="size-5" />
       {access.unread > 0 && <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold text-white">
