@@ -24,6 +24,7 @@ Object.assign(globalThis, {
   SVGElement: win.SVGElement,
   SVGPathElement: win.SVGPathElement,
   MutationObserver: win.MutationObserver,
+  EventTarget: win.EventTarget,
   Event: win.Event,
   CustomEvent: win.CustomEvent,
   FocusEvent: win.FocusEvent,
