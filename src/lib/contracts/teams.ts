@@ -21,20 +21,9 @@ export const teamApplicationSchema = z.object({
   applicantName: z.string(), status: z.enum(teamApplicationStatuses), message: z.string(), version: z.number().int().positive(),
   createdAt: z.string(), updatedAt: z.string(),
 });
-export const teamLogSchema = z.object({
-  id: z.string(), applicationId: z.string().nullable(), action: z.string(), fromStatus: z.string().nullable(),
-  toStatus: z.string().nullable(), reason: z.string().nullable(), actorName: z.string(), createdAt: z.string(),
-});
-const teamActionLabels: Record<string, string> = {
-  "team.create": "创建队伍", "team.update": "修改招募", "membership.leave": "退出队伍",
-  "team.dissolve": "解散队伍", "registration.freeze": "报名名单已冻结",
-};
-
-export function formatTeamLog(log: Pick<z.infer<typeof teamLogSchema>, "action" | "toStatus">) {
-  if (log.toStatus === "pending_admin_review") return "队长已通过初审（历史记录）";
-  const status = teamApplicationStatuses.find(value => value === log.toStatus);
-  return status ? teamApplicationStatusLabels[status] : teamActionLabels[log.action] ?? "队伍状态已更新";
-}
+// Discard completed applications from older API responses before passing data to client components.
+const pendingApplications = z.array(teamApplicationSchema).transform(items => items.filter(item =>
+  item.status === "pending_leader_review" || item.status === "pending_admin_review"));
 
 export const teamListSchema = z.object({
   items: z.array(teamSummarySchema.extend({ isCaptain: z.boolean().optional() })), total: z.number().int().nonnegative(), page: z.number().int().positive(),
@@ -51,7 +40,7 @@ export const teamDetailSchema = z.object({
   acceptsMessages: z.boolean().optional(),
   enabled: z.boolean(), inWindow: z.boolean(), profileComplete: z.boolean(), registrationDraft: registrationDraftSchema.optional(),
   team: teamSummarySchema, members: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["captain", "member"]) })),
-  isCaptain: z.boolean(), isMember: z.boolean(), applications: z.array(teamApplicationSchema), logs: z.array(teamLogSchema),
+  isCaptain: z.boolean(), isMember: z.boolean(), applications: pendingApplications,
 });
 export const myTeamsSchema = z.object({
   teams: z.array(teamSummarySchema), profileComplete: z.boolean(), enabled: z.boolean(),
@@ -75,8 +64,8 @@ export function teamSeats(team: TeamSummary) {
   const limit = team.effectiveCapacity ?? team.capacity;
   return { limit, full: team.memberCount >= limit };
 }
-export function canApplyToTeam({ team, enabled, inWindow, isMember }: TeamDetail) {
-  return !isMember && enabled && inWindow && team.status === "recruiting" && !teamSeats(team).full;
+export function canApplyToTeam({ team, enabled, inWindow, isMember, applications }: TeamDetail) {
+  return !isMember && !applications.length && enabled && inWindow && team.status === "recruiting" && !teamSeats(team).full;
 }
 export function canRegisterTeam({ team, enabled, inWindow, isCaptain, members }: TeamDetail) {
   return isCaptain && enabled && inWindow && (team.status === "recruiting" || team.status === "closed") &&
@@ -86,14 +75,14 @@ export type MyTeams = z.infer<typeof myTeamsSchema>;
 export type TeamCompetitionOption = z.infer<typeof teamCompetitionOptionsSchema>["items"][number];
 
 export const personalTeamApplicationListSchema = z.object({
-  items: z.array(teamApplicationSchema), total: z.number().int().nonnegative(), page: z.number().int().positive(),
+  items: pendingApplications, total: z.number().int().nonnegative(), page: z.number().int().positive(),
   pageSize: z.number().int().positive(), enabled: z.boolean(),
 });
 
 export const teamNotificationListSchema = z.object({ items: z.array(z.object({
-  id: z.string(), teamId: z.string(), applicationId: z.string(), eventType: z.string(),
+  id: z.string(), teamId: z.string(), teamName: z.string().optional(),
   status: z.enum(teamApplicationStatuses), version: z.number().int().positive(), createdAt: z.string(), readAt: z.string().nullable(),
-})) });
+})).transform(items => items.filter(item => !item.readAt)) });
 
 // A fixed display zone keeps Server Component and browser hydration text identical.
 export function formatTeamTime(value: string) {

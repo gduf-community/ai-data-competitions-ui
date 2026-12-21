@@ -51,7 +51,7 @@ export default async function CompetitionApplyPage({
     (competition.registrationMode !== "team" || verifiedRequired || competition.teamRegistration === "manual");
   const teamPayload = teamId && canApply && competition.registrationMode === "team" ? await readOptionalAPI("/api/teams/" + encodeURIComponent(teamId)) : null;
   const teamDetail = teamPayload ? teamDetailSchema.parse(teamPayload) : null;
-  const validTeam = verifiedRequired && teamDetail && teamDetail.team.competitionId === competition.id && canRegisterTeam(teamDetail);
+  const validTeam = teamDetail && teamDetail.team.competitionId === competition.id && canRegisterTeam(teamDetail);
 
 
   return (

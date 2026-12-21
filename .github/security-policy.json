@@ -772,8 +772,8 @@
     },
     {
       "entry": "scripts/verify-messaging-flow.mjs",
-      "sha256": "5ce552c5d54f714916985297ff5828cb5c3fa844ea526273846d2e17e3496a2c",
-      "scope": "Messaging v1. Local browser regression for team, registration and platform conversations. Uses disposable synthetic accounts at loopback in isolated browser contexts.",
+      "sha256": "d827f2acfca2217a53898a3a0a2e580af605c547a3b9b34e274d7622999aaec1",
+      "scope": "Messaging v1. Local browser regression for team, registration and platform conversations. Uses disposable synthetic accounts at loopback in isolated browser contexts. Checks delayed session refresh, administrator button sizes, registration contact and draft preservation.",
       "controls": {
         "authentication": "not-applicable: This local runner signs in through the existing page and has no HTTP handlers or own credentials.",
         "authorization": "not-applicable: The browser uses synthetic roles whose existing permissions are checked by the actual Web and API.",
@@ -792,6 +792,11 @@
         {
           "file": "tests/messages.test.ts",
           "name": "messaging browser runner rejects non-loopback and non-synthetic fixtures before launch"
+        },
+        {
+          "file": "tests/public-ssr.test.mjs",
+          "name": "navigation and focus keep the navbar stable until revalidation, but an explicit account change clears it",
+          "sha256": "4cc89c1bd56730d24c476075976a830a483a66373d226ca4eadc474215aa54a4"
         }
       ]
     },
@@ -823,11 +828,16 @@
         {
           "file": "tests/team-flow.test.ts",
           "name": "team cards use the current seat limit and the overview does not retain application text",
-          "sha256": "65db863e71983cf9bee9505d0158ce84338c15fabb359942847a4450ce54c691"
+          "sha256": "0ab442d6be89ec34d812e781e1cc91a44931d7d6138ad0aad72b26ee19991a0d"
+        },
+        {
+          "file": "tests/team-flow.test.ts",
+          "name": "team detail and queues drop legacy review history and prevent duplicate applications",
+          "sha256": "0ab442d6be89ec34d812e781e1cc91a44931d7d6138ad0aad72b26ee19991a0d"
         }
       ],
-      "sha256": "2193faced12817ea8c7c35fa456ccdd71862198a48bc127436a3c2dbcbd48800",
-      "scope": "Team flow 2026-12-12. Local 360px regression using a disposable fixture and browser contexts, without production endpoints.\nThe loopback browser fixture checks captain-only membership, private draft prefill, closing and reopening recruitment, and formal registration review with synthetic accounts.\nThe captain approves in the personal queue, returns to the team list and verifies the new count. The synthetic account and loopback checks still precede launch."
+      "sha256": "2ed9984e8d07cd6850a305475ef9c0fb20dc9b44ee27d5a8a2ce5dd42dab20e3",
+      "scope": "Team flow 2026-12-12. Local 360px regression using a disposable fixture and browser contexts, without production endpoints.\nThe loopback browser fixture checks captain-only membership, private draft prefill, closing and reopening recruitment, and formal registration review with synthetic accounts.\nThe captain approves in the personal queue, returns to the team list and verifies the new count. The synthetic account and loopback checks still precede launch. Covers omission of review history and contact with the registered applicant during review at mobile width."
     }
   ],
   "auditExceptions": [

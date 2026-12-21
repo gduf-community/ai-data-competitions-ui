@@ -140,24 +140,26 @@ try {
     await cancel.waitFor();
     pending = member.page.waitForResponse(response => /\/api\/team-applications\/[^/]+\/cancel$/.test(new URL(response.url()).pathname) && response.request().method() === "POST");
     await cancel.click(); assert.equal((await pending).status(), 200);
-    await member.page.getByText("已取消", { exact: true }).first().waitFor();
+    await cancel.waitFor({ state: "hidden" });
+    assert.equal(await member.page.getByText("已取消", { exact: true }).count(), 0);
     pending = responseFor(member.page, "/api/teams/" + teamId + "/applications", "POST");
     await member.page.getByRole("button", { name: "提交入队申请", exact: true }).click();
     assert.equal((await pending).status(), 200);
     await noOverflow(member.page);
   });
-  await check("leader rejection reaches the applicant with its long reason and permits a new attempt", async () => {
+  await check("rejection allows a fresh attempt without exposing the internal review", async () => {
     await captain.page.reload();
     const card = captain.page.getByRole("article").filter({ has: captain.page.getByRole("button", { name: "驳回申请", exact: true }) }).first();
-    await card.getByLabel("审核说明（驳回必填）", { exact: true }).fill(rejectionReason);
+    await card.getByLabel("审核说明（仅内部留存，驳回必填）", { exact: true }).fill(rejectionReason);
     const pending = captain.page.waitForResponse(response => /\/api\/team-applications\/[^/]+\/leader-review$/.test(new URL(response.url()).pathname) && response.request().method() === "POST");
     await card.getByRole("button", { name: "驳回申请", exact: true }).click();
     assert.equal((await pending).status(), 200);
     await member.page.reload();
-    await member.page.getByRole("listitem").getByText(rejectionReason, { exact: true }).waitFor();
+    await member.page.getByLabel("申请加入", { exact: true }).waitFor();
+    assert.ok(!(await member.page.content()).includes("ReviewReason"));
     await noOverflow(member.page);
     const rejected = await get(member.context, "/api/teams/" + teamId);
-    assert.equal(rejected.applications.filter(item => item.status === "rejected_by_leader").length, 1);
+    assert.deepEqual([rejected.applications, rejected.logs], [[], []]);
     await member.page.getByLabel("申请加入", { exact: true }).fill(applicationMessage);
     const fresh = responseFor(member.page, "/api/teams/" + teamId + "/applications", "POST");
     await member.page.getByRole("button", { name: "提交入队申请", exact: true }).click();
@@ -178,7 +180,7 @@ try {
     await captain.page.goto(new URL(teamPath, origin).href);
     const data = await get(captain.context, "/api/teams/" + teamId);
     assert.equal(data.team.memberCount, 2);
-    assert.equal(data.applications.filter(item => item.status === "approved").length, 1);
+    assert.deepEqual([data.applications, data.logs], [[], []]);
     for (const actor of [member, reviewer]) {
       const detail = await get(actor.context, "/api/teams/" + teamId);
       assert.equal(detail.registrationDraft, undefined);
@@ -204,14 +206,14 @@ try {
   });
   await check("member receives a private durable notification and can mark it read", async () => {
     await member.page.goto(new URL("/me/teams", origin).href);
-    const section = member.page.locator("section").filter({ has: member.page.getByRole("heading", { name: "组队站内通知（最近 50 条）", exact: true }) });
-    const row = section.getByRole("listitem").filter({ has: member.page.getByRole("link", { name: "已确认加入", exact: true }) }).first();
+    const section = member.page.locator("section").filter({ has: member.page.getByRole("heading", { name: "未读组队通知", exact: true }) });
+    const row = section.getByRole("listitem").filter({ has: member.page.getByRole("link", { name: teamName + " · 已确认加入", exact: true }) });
     const pending = responseFor(member.page, "/api/me/team-notifications/read", "POST");
     await row.getByRole("button", { name: "标为已读", exact: true }).click();
     assert.equal((await pending).status(), 200);
-    await row.getByText(/ · 已读$/).waitFor();
+    await section.getByText("暂无未读组队通知。", { exact: true }).waitFor();
     const data = await get(member.context, "/api/me/team-notifications");
-    assert.ok(data.items.some(item => item.teamId === teamId && item.status === "approved" && item.readAt));
+    assert.deepEqual(data.items, []);
   });
   let registrationNo, submittedRoster;
   await check("verified submission displays a read-only roster and sends only membership references", async () => {
@@ -249,8 +251,23 @@ try {
   await check("administrator returns registration materials for correction at 360px", async () => {
     await reviewer.page.goto(new URL("/admin/applications", origin).href);
     await reviewer.page.getByRole("button", { name: /^审核 合成组队挑战赛 \/ 合成队长/ }).first().click();
-    const dialog = reviewer.page.getByRole("dialog");
+    const dialog = reviewer.page.getByRole("dialog", { name: "审核报名记录", exact: true });
     await dialog.getByLabel("审核意见", { exact: true }).fill("请补充合成报名说明");
+    const contact = dialog.getByRole("button", { name: "联系报名人", exact: true });
+    await contact.waitFor();
+    assert.equal(await contact.evaluate(node => node.offsetHeight),
+      await dialog.getByRole("button", { name: "驳回补充", exact: true }).evaluate(node => node.offsetHeight));
+    await contact.click();
+    const chat = reviewer.page.getByRole("dialog", { name: "私聊", exact: true });
+    await chat.getByLabel("消息内容", { exact: true }).fill("请核对比赛信息");
+    const sent = responseFor(reviewer.page, "/api/me/messages/send", "POST");
+    await chat.getByRole("button", { name: "发送", exact: true }).click();
+    assert.equal((await sent).status(), 200);
+    await chat.getByText("请核对比赛信息", { exact: true }).waitFor();
+    await noOverflow(reviewer.page);
+    await chat.getByRole("button", { name: "Close", exact: true }).click();
+    await chat.waitFor({ state: "hidden" });
+    assert.equal(await dialog.getByLabel("审核意见", { exact: true }).inputValue(), "请补充合成报名说明");
     await dialog.getByRole("button", { name: "驳回补充", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await noOverflow(reviewer.page);

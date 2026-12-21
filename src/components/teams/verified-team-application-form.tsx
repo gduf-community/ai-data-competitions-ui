@@ -39,7 +39,7 @@ export function VerifiedTeamApplicationForm({ competitionId, team, members, advi
       <p>成员来自本人入队确认，提交时由服务器保存资料快照；这里不能代填或修改身份信息。</p>
       <p>{registrationId ? "补交保留原成员快照和历史修订。" : initialData ? "已带入建队时填写的报名资料。请核对后提交，提交后名单将冻结。" : "正式提交后冻结队伍名单。"}</p>
       <ul className="space-y-1">{members.map((member, index) => <li key={index}>{member.name} · {member.role === "captain" ? "队长" : "正式成员"}</li>)}</ul>
-      <Link className="inline-flex min-h-11 items-center underline" href={"/teams/" + encodeURIComponent(team.id)}>返回队伍管理与审核记录</Link>
+      <Link className="inline-flex min-h-11 items-center underline" href={"/teams/" + encodeURIComponent(team.id)}>返回队伍管理</Link>
     </div>
     <Form {...form}><form className="space-y-5" onSubmit={form.handleSubmit(async values => {
       const payload = buildVerifiedTeamSubmission(values, team, registrationId ? undefined : competitionId);

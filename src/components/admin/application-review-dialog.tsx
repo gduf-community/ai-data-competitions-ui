@@ -45,6 +45,7 @@ const FALLBACK_NOTE: Record<ApplicationReviewAction, string> = {
 };
 
 const ACTION_ORDER: ApplicationReviewAction[] = ["reject", "withdraw", "cancel", "approve"];
+const reviewButtonSize = "min-h-11 sm:min-h-8";
 
 function actionVariant(action: ApplicationReviewAction): "outline" | "secondary" | "default" {
   if (action === "withdraw") return "secondary";
@@ -180,7 +181,7 @@ export function ApplicationReviewDialog({
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 sm:min-h-8"
+        className={reviewButtonSize}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? contentId : undefined}
@@ -208,7 +209,7 @@ export function ApplicationReviewDialog({
           <DialogDescription className="break-words">
             {application.competitionTitle} · {application.applicantName}
           </DialogDescription>
-          {detail && <ContactButton source={{ kind: "registration", id: application.id }} />}
+          {detail && <ContactButton className={`self-start ${reviewButtonSize}`} source={{ kind: "registration", id: detail.id }} />}
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm sm:px-6">

@@ -279,6 +279,7 @@ function providerHarness(session, read = async userId => ({ noticeIds: ["server-
   };
   return { settle, requests, merged, sessions: () => sessions, tree: () => tree,
     navigate: next => { pathname = next; render(); }, invalidate: () => events.dispatchEvent(new Event("session-change")),
+    focus: () => events.dispatchEvent(new Event("focus")),
     unmount: () => slots.forEach(slot => slot.cleanup?.()) };
 }
 
@@ -292,6 +293,35 @@ test("portal bootstrap reads one session, published list once, and reads only af
     assert.equal(harness.merged.length, user ? 1 : 0);
     harness.unmount();
   }
+});
+
+test("navigation and focus keep the navbar stable until revalidation, but an explicit account change clears it", async () => {
+  const user = { id: "user-a", name: "A", role: "student_user" };
+  let session = user, finish;
+  const harness = providerHarness(() => session);
+  const state = () => harness.tree().props.value;
+  await harness.settle();
+  session = new Promise(resolve => { finish = resolve; });
+  harness.navigate("/teams");
+  await harness.settle();
+  assert.equal(state().navbarUser.name, "A");
+  harness.focus();
+  await harness.settle();
+  assert.equal(state().navbarUser.name, "A");
+  assert.equal(state().user, null, "private consumers still wait for confirmation");
+  harness.invalidate();
+  await harness.settle();
+  assert.equal(state().navbarUser, null, "an explicit reset overrides the server-rendered identity");
+  finish(null);
+  await harness.settle();
+  assert.equal(state().status, "ready");
+  assert.equal(state().navbarUser, null);
+  session = new Promise(resolve => { finish = resolve; });
+  harness.focus();
+  await harness.settle();
+  assert.equal(state().navbarUser, null, "a confirmed guest keeps the login link");
+  finish(null);
+  harness.unmount();
 });
 
 test("a late read snapshot is discarded after an identity change", async () => {
@@ -411,10 +441,17 @@ test("public competition body does not wait for identity, while drafts still req
 
 test("registration uses the competition policy even when there are no team creation choices", async () => {
   const competition = { id: "c", title: "合成比赛", registrationMode: "team", status: "registration_open" };
+  const detail = {
+    enabled: true, isCaptain: true, isMember: true, inWindow: true, profileComplete: true, applications: [],
+    team: { id: "t", competitionId: "c", competitionTitle: "合成比赛", name: "合成队", selectedSubTrack: null,
+      description: "", recruitmentText: "", capacity: 2, memberCount: 2, status: "closed", version: 1, createdAt: "2026-12-20" },
+    members: [{ id: "a", name: "甲", role: "captain" }, { id: "b", name: "乙", role: "member" }],
+  };
   const Page = evaluate("src/app/competitions/[id]/apply/page.tsx", {
     "@/lib/web-session": { getWebSession: async () => ({ user: { id: "captain" } }) },
     "@/lib/web-data": { getCompetitionById: async () => competition },
-    "@/lib/web-api": { readAPI: () => assert.fail("must not derive eligibility from the lobby") },
+    "@/lib/web-api": { readOptionalAPI: async path => { assert.equal(path, "/api/teams/t"); return detail; } },
+    "@/components/teams/verified-team-application-form": { VerifiedTeamApplicationForm: () => "已确认队伍报名表" },
     "@/components/competitions/application-form": { ApplicationForm: ({ userId }) => {
       assert.equal(userId, "captain");
       return "普通报名表";
@@ -423,9 +460,10 @@ test("registration uses the competition policy even when there are no team creat
     "@/components/marketing/portal-footer": { PortalFooter: empty },
     "@/components/marketing/section": { Section: block },
   }).default;
-  const render = async () => renderToStaticMarkup(await Page({ params: { id: "c" }, searchParams: {} }));
+  const render = async (searchParams = {}) => renderToStaticMarkup(await Page({ params: { id: "c" }, searchParams }));
   competition.teamRegistration = "required";
   assert.match(await render(), /须使用已确认队伍/);
+  assert.match(await render({ teamId: "t" }), /已确认队伍报名表/);
   competition.teamRegistration = "closed";
   for (const status of ["registration_open", "previous_recording"]) {
     competition.status = status;
@@ -434,6 +472,10 @@ test("registration uses the competition policy even when there are no team creat
   }
   competition.teamRegistration = "manual";
   assert.match(await render(), /普通报名表/);
+  competition.status = "registration_open";
+  assert.match(await render({ teamId: "t" }), /已确认队伍报名表/);
+  detail.isCaptain = false;
+  assert.match(await render({ teamId: "t" }), /仅队长/);
   competition.registrationMode = "individual";
   assert.match(await render(), /普通报名表/);
 });

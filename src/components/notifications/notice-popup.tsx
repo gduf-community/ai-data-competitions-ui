@@ -19,29 +19,40 @@ import { Button } from "@/components/ui/button";
 
 const GUEST_DISMISSED_KEY = "dismissed_notice_popups:guest";
 const PublishedNoticesContext = createContext<PublishedNoticeRecord[]>([]);
-type PortalSession = { user: ClientSessionUser | null; status: "loading" | "ready" | "error" };
-const PortalSessionContext = createContext<PortalSession>({ user: null, status: "loading" });
+type PortalSession = {
+  user: ClientSessionUser | null;
+  navbarUser?: Pick<ClientSessionUser, "name" | "role"> | null;
+  status: "loading" | "ready" | "error";
+};
+const initialSession: PortalSession = { user: null, status: "loading" };
+const PortalSessionContext = createContext<PortalSession>(initialSession);
 const NoticeIdentityContext = createContext({ userId: null as string | null, ready: false });
 export function usePortalSession() { return useContext(PortalSessionContext); }
 export function useNoticeIdentity() { return useContext(NoticeIdentityContext); }
 
 export function NoticeProvider({ children }: { children: React.ReactNode }) {
   const [notices, setNotices] = useState<PublishedNoticeRecord[]>([]);
-  const [session, setSession] = useState<PortalSession>({ user: null, status: "loading" });
+  const [session, setSession] = useState<PortalSession>(initialSession);
   const [readSession, setReadSession] = useState<PortalSession | null>(null);
   const pathname = usePathname();
 
   useEffect(() => {
     let active = true;
     let generation = 0;
-    const refresh = () => {
-      if (document.visibilityState === "hidden") return;
+    const refresh = (event?: Event) => {
+      const invalidated = event?.type === CLIENT_SESSION_EVENT;
+      if (!invalidated && document.visibilityState === "hidden") return;
       const current = ++generation;
-      setSession({ user: null, status: "loading" });
+      // Only the navigation label survives revalidation. Private views wait for the new identity.
+      // Explicitly clear any server-rendered name too. Undefined permits the initial server fallback.
+      setSession(previous => ({ ...initialSession, navbarUser: invalidated ? null : previous.navbarUser }));
+      if (document.visibilityState === "hidden") return;
       void fetchClientSessionUser().then(user => {
-        if (active && current === generation) setSession({ user, status: "ready" });
+        if (active && current === generation) {
+          setSession({ user, navbarUser: user && { name: user.name, role: user.role }, status: "ready" });
+        }
       }).catch(() => {
-        if (active && current === generation) setSession({ user: null, status: "error" });
+        if (active && current === generation) setSession({ user: null, navbarUser: null, status: "error" });
       });
     };
     refresh();
