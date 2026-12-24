@@ -114,6 +114,8 @@ export function MyAwardList({ awards }: MyAwardListProps) {
   const manageLevelText = editText.value;
   const [manageYear, setManageYear] = useState("");
   const [savingLevel, setSavingLevel] = useState(false);
+  // 同一张奖状关闭后再打开，也属于新的编辑会话。
+  const editSession = useRef(0);
 
   async function handleUpload() {
     if (uploadText.invalid) return;
@@ -217,12 +219,19 @@ export function MyAwardList({ awards }: MyAwardListProps) {
   }
 
   function openManage(award: MyAwardRow) {
+    editSession.current++;
+    setSavingLevel(false);
     setManageAward(award);
     setManageMembers(award.members);
     setManageScope(award.awardScope ?? "");
     setManageLevel(award.awardLevel ?? "");
     editText.setValue(award.awardLevelText ?? "");
     setManageYear(award.awardYear != null ? String(award.awardYear) : "");
+  }
+
+  function closeManage() {
+    editSession.current++;
+    setManageAward(null);
   }
 
   function handleUploadAddMember(candidate: AwardMemberCandidate) {
@@ -334,6 +343,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       toast.error("请选择获奖年份");
       return;
     }
+    const session = editSession.current;
     setSavingLevel(true);
     try {
       const res = await fetchWithCsrf(
@@ -351,10 +361,12 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       );
       if (!res.ok) {
         const err = await res.json().catch(() => ({ message: "保存失败" }));
+        if (session !== editSession.current) return;
         editText.setServerError(awardTextError(res.status, err?.message));
         throw new Error(err.message);
       }
       const { changed } = await res.json() as { changed: boolean };
+      if (session !== editSession.current) return;
       setManageAward((prev) => prev ? {
         ...prev,
         awardScope: manageScope,
@@ -372,9 +384,10 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       }
       router.refresh();
     } catch (error) {
+      if (session !== editSession.current) return;
       toast.error(error instanceof Error ? error.message : "保存失败");
     } finally {
-      setSavingLevel(false);
+      if (session === editSession.current) setSavingLevel(false);
     }
   }
 
@@ -656,7 +669,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
         open={manageAward !== null}
         onOpenChange={(open) => {
           if (!open) {
-            setManageAward(null);
+            closeManage();
             router.refresh();
           }
         }}
@@ -786,7 +799,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
             ) : null}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setManageAward(null)}>
+            <Button variant="outline" onClick={closeManage}>
               完成
             </Button>
           </DialogFooter>
