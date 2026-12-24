@@ -29,13 +29,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { AdminHallOfFameEntry } from "@/lib/contracts/profiles";
+import type { AdminHallOfFameEntry, HallOfFameMemberStatus } from "@/lib/contracts/profiles";
 import {
   HALL_OF_FAME_LEVEL_CONFIG,
+  HALL_OF_FAME_MEMBER_STATUS_LABELS,
   HALL_OF_FAME_YEAR_MAX,
   HALL_OF_FAME_YEAR_MIN,
   getAllowedPromotionTargets,
-  type HallOfFameLevel,
 } from "@/lib/hall-of-fame";
 import { requestJSON } from "@/lib/http-client";
 import { toast } from "@/lib/i18n/toast";
@@ -64,6 +64,9 @@ export function HallOfFamePromoteDialog({
   const [toLevel, setToLevel] = useState<string>(
     targets[0] ? String(targets[0]) : "",
   );
+  const [memberStatus, setMemberStatus] = useState<HallOfFameMemberStatus | undefined>(
+    entry?.memberStatus ?? undefined,
+  );
   const [achievementYear, setAchievementYear] = useState<string>(
     String(currentYear),
   );
@@ -75,21 +78,25 @@ export function HallOfFamePromoteDialog({
   const [conflictEntry, setConflictEntry] =
     useState<AdminHallOfFameEntry | null>(null);
   const [hasConflict, setHasConflict] = useState(false);
-  const [activeRevision, setActiveRevision] = useState<number>(
-    entry?.revision ?? 0,
-  );
 
   if (!entry) {
     return null;
   }
 
-  const displayName = resolveAdminEntryDisplayName(entry);
   const effectiveEntry = conflictEntry ?? entry;
+  const displayName = resolveAdminEntryDisplayName(effectiveEntry);
+  const activeRevision = effectiveEntry.revision;
   const effectiveFromLevel = effectiveEntry.level ?? null;
-  const effectiveTargets = getAllowedPromotionTargets(effectiveFromLevel);
+  const effectiveTargets = effectiveEntry.status === "hidden"
+    ? []
+    : getAllowedPromotionTargets(effectiveFromLevel);
 
   async function handleSubmit() {
-    if (!entry || submitting || effectiveTargets.length === 0) return;
+    if (!entry || submitting || refreshing || hasConflict || effectiveTargets.length === 0) return;
+    if (activeRevision === undefined) {
+      setErrorMessage("缺少资料版本，请刷新列表后再调整等级。");
+      return;
+    }
 
     const parsedLevel = Number(toLevel);
     const targetLevel = effectiveTargets.find((item) => item === parsedLevel);
@@ -100,6 +107,7 @@ export function HallOfFamePromoteDialog({
 
     const payloadResult = buildHallOfFameMilestonePayload({
       fromLevel: effectiveFromLevel,
+      memberStatus,
       toLevel: targetLevel,
       achievementYear: Number(achievementYear),
       eventYear: Number(eventYear),
@@ -149,12 +157,11 @@ export function HallOfFamePromoteDialog({
       const latest = await onRefreshEntry(entry.id);
       if (latest) {
         setConflictEntry(latest);
-        setActiveRevision(latest.revision ?? 0);
         setHasConflict(false);
         setErrorMessage("");
-        const nextTargets = getAllowedPromotionTargets(latest.level ?? null);
-        if (nextTargets.length > 0 && !nextTargets.includes(Number(toLevel) as HallOfFameLevel)) {
-          setToLevel(String(nextTargets[0]));
+        // 其他管理员可能已完成相同调整，不能自动改选另一个等级。
+        if ((latest.level ?? null) !== effectiveFromLevel) {
+          setToLevel("");
         }
         toast.info("已读取最新版本信息，请核对后决定是否提交");
       }
@@ -175,7 +182,7 @@ export function HallOfFamePromoteDialog({
             {effectiveFromLevel === null ? "成员定级与初始履历" : "调整成员等级"}
           </DialogTitle>
           <DialogDescription>
-            成员：{displayName} · 等级调整与履历在同一事务中完成，不会根据数字大小猜测方向。
+            成员：{displayName}。提交后将同步保存等级与履历。
           </DialogDescription>
         </DialogHeader>
 
@@ -189,7 +196,7 @@ export function HallOfFamePromoteDialog({
             </div>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>当前修订版本</span>
-              <span>rev.{activeRevision}</span>
+              <span>{activeRevision === undefined ? "未知" : `rev.${activeRevision}`}</span>
             </div>
           </div>
 
@@ -261,6 +268,24 @@ export function HallOfFamePromoteDialog({
                 </Select>
               </div>
 
+              {effectiveFromLevel === null ? (
+                <div className="grid gap-2">
+                  <Label htmlFor="hof-promote-member-status">成员身份（必填）</Label>
+                  <Select
+                    value={memberStatus ?? ""}
+                    onValueChange={(value) => setMemberStatus(value as HallOfFameMemberStatus)}
+                  >
+                    <SelectTrigger id="hof-promote-member-status">
+                      <SelectValue placeholder="请选择成员身份" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="serving">{HALL_OF_FAME_MEMBER_STATUS_LABELS.serving}</SelectItem>
+                      <SelectItem value="honorary">{HALL_OF_FAME_MEMBER_STATUS_LABELS.honorary}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="hof-promote-achievement-year">成绩年份</Label>
@@ -324,7 +349,7 @@ export function HallOfFamePromoteDialog({
             <Button
               type="button"
               loading={submitting}
-              disabled={submitting || refreshing || hasConflict}
+              disabled={submitting || refreshing || hasConflict || !toLevel}
               onClick={() => void handleSubmit()}
             >
               {submitting ? "提交中..." : "确认提交"}

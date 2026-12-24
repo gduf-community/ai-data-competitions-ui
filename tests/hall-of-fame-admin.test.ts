@@ -18,6 +18,7 @@ import {
   parseAdminRequestError,
   reconcilePhotoReviewConflict,
   resolvePhotoRequestsPermissions,
+  withdrawHallOfFameInvitation,
 } from "../src/components/admin/hall-of-fame-helpers";
 import { AdminHallOfFameMilestoneHistory } from "../src/components/admin/hall-of-fame-milestone-history";
 import { HallOfFamePhotoReviewPanel } from "../src/components/admin/hall-of-fame-photo-review-dialog";
@@ -36,6 +37,26 @@ import {
   syntheticAdminPhotoRequests,
   syntheticCandidates,
 } from "./fixtures/hall-of-fame";
+
+test("admin withdrawal sends the displayed revision, including zero, and never replays conflicts", async (t) => {
+  const revisions: number[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, "/api/admin/hall-of-fame/test-id");
+    assert.equal(init.method, "DELETE");
+    assert.equal(new Headers(init.headers).get("content-type"), "application/json");
+    const body = JSON.parse(String(init.body));
+    assert.deepEqual(Object.keys(body), ["expectedRevision"]);
+    revisions.push(body.expectedRevision);
+    return revisions.length === 1
+      ? Response.json({ success: true })
+      : Response.json({ message: "版本冲突" }, { status: 409 });
+  });
+  await withdrawHallOfFameInvitation({ id: "test-id", revision: 0 });
+  await assert.rejects(withdrawHallOfFameInvitation({ id: "test-id", revision: 7 }),
+    (error) => error instanceof HttpRequestError && error.status === 409);
+  await assert.rejects(withdrawHallOfFameInvitation({ id: "test-id" }), /缺少资料版本/);
+  assert.deepEqual(revisions, [0, 7]);
+});
 
 test("W1 invite payload requires explicit user selection and confirmation and strips client identity snapshots", () => {
   const missingUser = buildHallOfFameInvitePayload({
@@ -198,26 +219,30 @@ test("W3 update payload requires expectedRevision and forbids direct level edits
 
   // 等级纠错目标严格查配置表，不根据数字大小推断方向。
   assert.deepEqual(getAllowedPromotionTargets(1), [2, 3]);
-  assert.deepEqual(getAllowedPromotionTargets(2), [3]);
-  assert.deepEqual(getAllowedPromotionTargets(3), []);
+  assert.deepEqual(getAllowedPromotionTargets(2), [1, 3]);
+  assert.deepEqual(getAllowedPromotionTargets(3), [1, 2]);
   assert.deepEqual(getAllowedPromotionTargets(null), [1, 2, 3]);
   assert.deepEqual(getAllowedPromotionTargets(3, { 3: [1] }), [1]);
 
-  const initialInduct = buildHallOfFameMilestonePayload({
+  const induction = {
     fromLevel: null,
     toLevel: 2,
     achievementYear: 2023,
     eventYear: 2025,
     reason: "历史成员人工核对定级为二级",
     expectedRevision: 0,
-  });
+  } as const;
+  assert.equal(buildHallOfFameMilestonePayload(induction).ok, false);
+  const initialInduct = buildHallOfFameMilestonePayload({ ...induction, memberStatus: "honorary" });
   assert.equal(initialInduct.ok, true);
   if (initialInduct.ok) {
     assert.equal(initialInduct.data.eventType, "inducted");
+    assert.equal(initialInduct.data.memberStatus, "honorary");
   }
 
   const promote = buildHallOfFameMilestonePayload({
-    fromLevel: 1,
+    fromLevel: 3,
+    memberStatus: "serving",
     toLevel: 2,
     achievementYear: 2025,
     eventYear: 2026,
@@ -227,6 +252,7 @@ test("W3 update payload requires expectedRevision and forbids direct level edits
   assert.equal(promote.ok, true);
   if (promote.ok) {
     assert.equal(promote.data.eventType, "promoted");
+    assert.equal("memberStatus" in promote.data, false);
   }
 
   const conflictErr = parseAdminRequestError(

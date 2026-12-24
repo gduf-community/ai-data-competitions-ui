@@ -304,7 +304,7 @@ export function HallOfFameEditDialog({
                     为保障等级调整与履历一致，普通编辑不可直接修改等级。
                   </p>
                 </div>
-                {onOpenPromote ? (
+                {onOpenPromote && entry.status !== "hidden" ? (
                   <Button
                     type="button"
                     size="sm"

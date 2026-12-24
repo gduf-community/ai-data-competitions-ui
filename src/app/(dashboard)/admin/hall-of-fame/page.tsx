@@ -27,6 +27,7 @@ import {
   hasActiveAdminHallOfFameFilters,
   parseAdminRequestError,
   resolveAdminEntryDisplayName,
+  withdrawHallOfFameInvitation,
   type AdminHallOfFameFilters,
 } from "@/components/admin/hall-of-fame-helpers";
 import { HallOfFamePhotoRequestsTab } from "@/components/admin/hall-of-fame-photo-requests-tab";
@@ -205,7 +206,7 @@ export default function AdminHallOfFamePage() {
     if (busyEntryId || canManage !== true) return;
     if (
       !confirm(
-        `确定撤回「${resolveAdminEntryDisplayName(entry)}」尚未公开的名人堂邀请吗？撤回后可重新发起邀请。`,
+        `确定撤回「${resolveAdminEntryDisplayName(entry)}」尚未公开的名人堂邀请吗？撤回后该条目将隐藏，已有履历会保留。`,
       )
     ) {
       return;
@@ -213,13 +214,7 @@ export default function AdminHallOfFamePage() {
 
     setBusyEntryId(entry.id);
     try {
-      await requestJSON(
-        `/api/admin/hall-of-fame/${encodeURIComponent(entry.id)}`,
-        {
-          method: "DELETE",
-          expect: "empty",
-        },
-      );
+      await withdrawHallOfFameInvitation(entry);
       toast.success("已撤回未公开名人堂邀请");
       await reloadEntries();
     } catch (error) {
@@ -662,7 +657,7 @@ export default function AdminHallOfFamePage() {
                               .filter(Boolean)
                               .join(" · ")}{" "}
                             | 排序：{entry.displayOrder} | 资料版本：
-                            {entry.revision ?? 0}
+                            {entry.revision ?? "未知"}
                             {entry.updatedAt
                               ? ` | 最近更新：${formatAdminDateTime(entry.updatedAt)}`
                               : ""}
@@ -698,11 +693,11 @@ export default function AdminHallOfFamePage() {
                                   />
                                 </div>
                               </details>
-                            ) : (
+                            ) : !entry.level && entry.status !== "hidden" ? (
                               <p className="text-xs text-muted-foreground">
-                                履历记录：暂无入选或等级调整履历（待定级/补录）
+                                尚未定级，请补录入选履历。
                               </p>
-                            )}
+                            ) : null}
                           </div>
                         </div>
 
@@ -776,7 +771,7 @@ export default function AdminHallOfFamePage() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                disabled={isBusy}
+                                disabled={isBusy || entry.status === "hidden"}
                                 onClick={() => {
                                   setPromoting(entry);
                                   setPromoteOpen(true);
