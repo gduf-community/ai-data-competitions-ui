@@ -1,7 +1,9 @@
 "use client";
 
-import { AWARD_LEVEL_MAX_LENGTH, AWARD_LEVEL_TEXT_MAX_LENGTH } from "@/lib/contracts/profiles";
+import { AWARD_LEVEL_MAX_LENGTH } from "@/lib/contracts/profiles";
+import { awardLevelTextRule } from "@/lib/award-level-text";
 
+import { LimitedInput, useLimitedText } from "@/components/ui/limited-input";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -67,6 +69,12 @@ const statusConfig: Record<
   rejected: { label: "已驳回", variant: "destructive" },
 };
 
+function awardTextError(status: number, message: unknown) {
+  return status === 400 && typeof message === "string" && message.startsWith("显示奖项等级")
+    ? message
+    : "";
+}
+
 function statusDisplay(status: string) {
   return Object.prototype.hasOwnProperty.call(statusConfig, status)
     ? statusConfig[status]
@@ -93,7 +101,8 @@ export function MyAwardList({ awards }: MyAwardListProps) {
   } | null>(null);
   const [awardScope, setAwardScope] = useState("");
   const [awardLevel, setAwardLevel] = useState("");
-  const [awardLevelText, setAwardLevelText] = useState("");
+  const uploadText = useLimitedText(awardLevelTextRule);
+  const awardLevelText = uploadText.value;
   const [awardYear, setAwardYear] = useState("");
   const [members, setMembers] = useState<AwardMemberRow[]>([]);
   const [manageAward, setManageAward] = useState<MyAwardRow | null>(null);
@@ -101,11 +110,15 @@ export function MyAwardList({ awards }: MyAwardListProps) {
   const [managing, setManaging] = useState(false);
   const [manageScope, setManageScope] = useState("");
   const [manageLevel, setManageLevel] = useState("");
-  const [manageLevelText, setManageLevelText] = useState("");
+  const editText = useLimitedText(awardLevelTextRule);
+  const manageLevelText = editText.value;
   const [manageYear, setManageYear] = useState("");
   const [savingLevel, setSavingLevel] = useState(false);
+  // 同一张奖状关闭后再打开，也属于新的编辑会话。
+  const editSession = useRef(0);
 
   async function handleUpload() {
+    if (uploadText.invalid) return;
     const file = fileRef.current?.files?.[0];
     if (!file) {
       toast.error("请选择奖状图片");
@@ -161,6 +174,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({ message: "上传失败" }));
+        uploadText.setServerError(awardTextError(res.status, err?.message));
         throw new Error(err.message);
       }
 
@@ -169,7 +183,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       setCompetition(null);
       setAwardScope("");
       setAwardLevel("");
-      setAwardLevelText("");
+      uploadText.setValue("");
       setAwardYear("");
       setMembers([]);
       if (fileRef.current) {
@@ -205,12 +219,19 @@ export function MyAwardList({ awards }: MyAwardListProps) {
   }
 
   function openManage(award: MyAwardRow) {
+    editSession.current++;
+    setSavingLevel(false);
     setManageAward(award);
     setManageMembers(award.members);
     setManageScope(award.awardScope ?? "");
     setManageLevel(award.awardLevel ?? "");
-    setManageLevelText(award.awardLevelText ?? "");
+    editText.setValue(award.awardLevelText ?? "");
     setManageYear(award.awardYear != null ? String(award.awardYear) : "");
+  }
+
+  function closeManage() {
+    editSession.current++;
+    setManageAward(null);
   }
 
   function handleUploadAddMember(candidate: AwardMemberCandidate) {
@@ -306,6 +327,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
   }
 
   async function handleSaveLevel() {
+    if (editText.invalid) return;
     if (!manageAward) {
       return;
     }
@@ -321,6 +343,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       toast.error("请选择获奖年份");
       return;
     }
+    const session = editSession.current;
     setSavingLevel(true);
     try {
       const res = await fetchWithCsrf(
@@ -338,9 +361,12 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       );
       if (!res.ok) {
         const err = await res.json().catch(() => ({ message: "保存失败" }));
+        if (session !== editSession.current) return;
+        editText.setServerError(awardTextError(res.status, err?.message));
         throw new Error(err.message);
       }
       const { changed } = await res.json() as { changed: boolean };
+      if (session !== editSession.current) return;
       setManageAward((prev) => prev ? {
         ...prev,
         awardScope: manageScope,
@@ -358,9 +384,10 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       }
       router.refresh();
     } catch (error) {
+      if (session !== editSession.current) return;
       toast.error(error instanceof Error ? error.message : "保存失败");
     } finally {
-      setSavingLevel(false);
+      if (session === editSession.current) setSavingLevel(false);
     }
   }
 
@@ -579,14 +606,12 @@ export function MyAwardList({ awards }: MyAwardListProps) {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="award-level-text">
-                显示奖项等级（选填，最多 {AWARD_LEVEL_TEXT_MAX_LENGTH} 字符）
+                显示奖项等级（选填）
               </Label>
-              <Input
+              <LimitedInput
                 id="award-level-text"
-                value={awardLevelText}
-                onChange={(event) => setAwardLevelText(event.target.value)}
+                {...uploadText.props}
                 placeholder="留空则使用下方组合结果"
-                maxLength={AWARD_LEVEL_TEXT_MAX_LENGTH}
                 disabled={uploading}
               />
               {displayAwardLevel({
@@ -633,7 +658,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
             >
               取消
             </Button>
-            <Button loading={uploading} onClick={handleUpload} disabled={uploading}>
+            <Button loading={uploading} onClick={handleUpload} disabled={uploading || uploadText.invalid}>
               {uploading ? "上传中..." : "提交"}
             </Button>
           </DialogFooter>
@@ -644,7 +669,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
         open={manageAward !== null}
         onOpenChange={(open) => {
           if (!open) {
-            setManageAward(null);
+            closeManage();
             router.refresh();
           }
         }}
@@ -716,14 +741,12 @@ export function MyAwardList({ awards }: MyAwardListProps) {
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor="manage-level-text">
-                      显示奖项等级（选填，最多 {AWARD_LEVEL_TEXT_MAX_LENGTH} 字符）
+                      显示奖项等级（选填）
                     </Label>
-                    <Input
+                    <LimitedInput
                       id="manage-level-text"
-                      value={manageLevelText}
-                      onChange={(event) => setManageLevelText(event.target.value)}
+                      {...editText.props}
                       placeholder="留空则使用下方组合结果"
-                      maxLength={AWARD_LEVEL_TEXT_MAX_LENGTH}
                       disabled={savingLevel}
                     />
                   </div>
@@ -745,7 +768,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
                     variant="outline"
                     size="sm"
                     className="w-full"
-                    disabled={savingLevel || !manageScope || !manageLevel || !manageYear}
+                    disabled={savingLevel || editText.invalid || !manageScope || !manageLevel || !manageYear}
                     onClick={() => void handleSaveLevel()}
                   >
                     {savingLevel ? "保存中..." : "保存获奖等级"}
@@ -776,7 +799,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
             ) : null}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setManageAward(null)}>
+            <Button variant="outline" onClick={closeManage}>
               完成
             </Button>
           </DialogFooter>
