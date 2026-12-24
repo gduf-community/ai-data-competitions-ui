@@ -10,7 +10,11 @@ import {
 } from "@/lib/safe-storage";
 import { confirmI18n, useI18nText } from "@/lib/i18n/client";
 import { toast } from "@/lib/i18n/toast";
-import { formatNoticeDate } from "@/lib/notice-format";
+import {
+  formatNoticeDate,
+  formatNoticeLastOperator,
+  type NoticeLastOperator,
+} from "@/lib/notice-format";
 import { requestJSON } from "@/lib/http-client";
 import { useEditorRequests } from "@/hooks/use-editor-requests";
 import { useJSONResource } from "@/hooks/use-json-resource";
@@ -42,6 +46,7 @@ interface NoticeRecord {
   competition: string;
   status: NoticeStatus;
   updatedAt: string;
+  lastOperator?: NoticeLastOperator | null;
   content?: string;
   excerpt?: string;
 }
@@ -249,6 +254,22 @@ export default function AdminNoticesPage() {
       cell: ({ row }) => (
         <Badge variant="outline">{statusLabelMap[row.original.status]}</Badge>
       ),
+    },
+    {
+      id: "lastOperator",
+      accessorFn: (row) => formatNoticeLastOperator(row.lastOperator),
+      header: "操作人",
+      cell: ({ row }) => {
+        const label = formatNoticeLastOperator(row.original.lastOperator);
+        return (
+          <span
+            className="block max-w-[10rem] truncate text-sm text-foreground"
+            title={label}
+          >
+            {label}
+          </span>
+        );
+      },
     },
     {
       accessorKey: "updatedAt",
