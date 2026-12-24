@@ -10,11 +10,11 @@ import {
 } from "@/lib/safe-storage";
 import { confirmI18n, useI18nText } from "@/lib/i18n/client";
 import { toast } from "@/lib/i18n/toast";
+import { formatNoticeDate } from "@/lib/notice-format";
 import {
-  formatNoticeDate,
   formatNoticeLastOperator,
   type NoticeLastOperator,
-} from "@/lib/notice-format";
+} from "@/lib/admin-notice-operator";
 import { requestJSON } from "@/lib/http-client";
 import { useEditorRequests } from "@/hooks/use-editor-requests";
 import { useJSONResource } from "@/hooks/use-json-resource";

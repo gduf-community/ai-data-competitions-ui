@@ -4,11 +4,11 @@ import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 
+import { formatNoticeDate } from "../src/lib/notice-format";
 import {
-  formatNoticeDate,
   formatNoticeLastOperator,
   type NoticeLastOperator,
-} from "../src/lib/notice-format";
+} from "../src/lib/admin-notice-operator";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "http://localhost:3000",
