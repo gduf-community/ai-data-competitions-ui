@@ -99,6 +99,23 @@ test("homepage Hero keeps separate background effects guards for pause and motio
   assert.deepEqual(selectors(restricted), layers, "both media queries must disable the animation and hide the pointer glow");
 });
 
+test("reduced motion keeps homepage entrances static and a single wrapping marquee", () => {
+  const css = fs.readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /@media\s+\(prefers-reduced-motion: no-preference\)\s*\{\s*html\s*\{\s*scroll-behavior: smooth;/);
+  const disabled = css.match(/@media\s+\(prefers-reduced-motion: reduce\)\s*\{\s*([^{}]+)\{\s*animation: none;/);
+  const selectors = disabled?.[1].split(",").map(selector => selector.trim());
+  for (const name of ["appear", "appear-zoom", "marquee", "logo-scroll", "float-orb"]) {
+    assert.ok(selectors?.includes(".animate-" + name), name);
+  }
+
+  const { Marquee } = evaluate("src/components/motion/marquee.tsx", {
+    "@/lib/utils": { cn: (...classes) => classes.filter(Boolean).join(" ") },
+  });
+  const html = renderToStaticMarkup(React.createElement(Marquee, null, "A"));
+  assert.match(html, /motion-reduce:w-full[^"]*motion-reduce:flex-wrap[^>]*aria-hidden="false"/);
+  assert.match(html, /motion-reduce:hidden[^>]*aria-hidden="true"/);
+});
+
 function notifications(session, list = async () => [notice]) {
   return evaluate("src/app/notifications/page.tsx", {
     "lucide-react": { Bell: empty, Megaphone: empty },
