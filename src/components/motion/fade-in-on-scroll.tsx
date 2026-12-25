@@ -65,7 +65,7 @@ export function FadeInOnScroll({
   return (
     <motion.div
       ref={ref}
-      className={cn(className)}
+      className={cn("motion-reduce:transform-none!", className)}
       initial={getInitial(direction, distance)}
       animate={prefersReducedMotion || isInView ? { opacity: 1, x: 0, y: 0 } : undefined}
       transition={{ duration: prefersReducedMotion ? 0 : duration, delay: prefersReducedMotion ? 0 : delay, ease: [0.25, 0.1, 0.25, 1] }}
