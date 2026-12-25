@@ -24,7 +24,8 @@ import {
 } from "@/lib/admin-applications";
 import { confirmI18n, promptI18n, useI18nText } from "@/lib/i18n/client";
 import { toast } from "@/lib/i18n/toast";
-import { fetchWithCsrf } from "@/lib/security/csrf-client";
+import { useJSONResource } from "@/hooks/use-json-resource";
+import { HttpRequestError, requestJSON } from "@/lib/http-client";
 import { createSearchSubmission } from "@/lib/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -50,31 +51,44 @@ const statusColorClass: Record<ApplicationRecord["status"], string> = {
   cancelled: "border-slate-200 bg-slate-100 text-slate-500",
 };
 
+function parseApplicationPage(payload: unknown) {
+  const page = payload as { applications: ApplicationRecord[]; total: number; competitionOptions: Array<{ id: string; title: string }> };
+  if (!Array.isArray(page?.applications) || !Number.isSafeInteger(page.total) || page.total < 0 ||
+      !page.applications.every(row => typeof row?.id === "string" && row.id && typeof row.competitionId === "string" && row.competitionId) ||
+      !Array.isArray(page.competitionOptions) || !page.competitionOptions.every(option => typeof option?.id === "string" && typeof option.title === "string")) {
+    throw new Error("报名列表响应不完整，请重试。");
+  }
+  return page;
+}
+
 export default function AdminApplicationsPage() {
   const { tt } = useI18nText();
-  const [applications, setApplications] = useState<ApplicationRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string>();
   const [bulkSubmitting, setBulkSubmitting] = useState(false);
-  const bulkRequest = useRef(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const bulkRequest = useRef<AbortController | null>(null);
+  const [checkedIds, setSelectedIds] = useState<string[]>([]);
   const [keyword, setKeyword] = useState("");
   const [queryKeyword, setQueryKeyword] = useState("");
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 50 });
-  const [total, setTotal] = useState(0);
-  const [competitionOptions, setCompetitionOptions] = useState<Array<{id: string; title: string}>>([]);
   const [bulkResult, setBulkResult] = useState<{ message: string; tone: "warning" | "error" } | null>(null);
   const [exportFallback, setExportFallback] = useState<{
     href: string;
     format: "csv" | "xlsx";
     title: string;
   } | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [reviewAnnouncement, setReviewAnnouncement] = useState("");
-  const [reviewAnnouncementVersion, setReviewAnnouncementVersion] = useState(0);
+  const [reviewedId, setReviewedId] = useState<string>();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const pendingReviewedIdRef = useRef<string | null>(null);
+
+  function clearPageState() {
+    setReviewedId(undefined);
+    setSelectedIds([]);
+    setExportFallback(null);
+    setBulkResult(null);
+  }
+  function resetFiltersPage() {
+    clearPageState();
+    setPagination(page => ({ ...page, pageIndex: 0 }));
+  }
   const [searchInput] = useState(() => {
     let submittedKeyword = "";
     return createSearchSubmission(value => {
@@ -82,99 +96,48 @@ export default function AdminApplicationsPage() {
       if (submittedKeyword === next) return;
       submittedKeyword = next;
       setQueryKeyword(next);
-      setPagination(page => ({ ...page, pageIndex: 0 }));
-      setSelectedIds([]);
-      setExportFallback(null);
-      setLoading(true);
+      resetFiltersPage();
     });
   });
   const [status, setStatus] = useState("all");
   const [competitionId, setCompetitionId] = useState("all");
-  const [refreshKey, setRefreshKey] = useState(0);
+  const params = new URLSearchParams({ page: String(pagination.pageIndex + 1), pageSize: String(pagination.pageSize) });
+  if (queryKeyword) params.set("keyword", queryKeyword);
+  if (status !== "all") params.set("status", status);
+  if (competitionId !== "all") params.set("competitionId", competitionId);
+  const { data, loading: reading, error: loadError, reload } = useJSONResource(`/api/admin/applications?${params}`, parseApplicationPage);
+  const { applications = [], total = 0, competitionOptions = [] } = data ?? {};
+  const loading = reading && !data;
+  const actionsDisabled = reading || Boolean(loadError) || bulkSubmitting || keyword.trim() !== queryKeyword;
+
+  // A refreshed or failed page can never submit IDs absent from its current response.
+  const selectedIds = useMemo(() => loadError ? [] : checkedIds.filter(id =>
+    data?.applications.some(row => row.id === id)), [checkedIds, data, loadError]);
+  const reviewAnnouncement = !reviewedId || reading ? ""
+    : loadError ? "审核已提交，但刷新列表失败，请重试。"
+    : applications.some(row => row.id === reviewedId) ? "" : "记录已更新，并从当前筛选结果中移除。";
 
   useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
+    if (loadError) toast.error(loadError);
+  }, [loadError]);
 
-    const run = async () => {
-      try {
-        const params = new URLSearchParams({ page: String(pagination.pageIndex + 1), pageSize: String(pagination.pageSize) });
-        if (queryKeyword) params.set("keyword", queryKeyword);
-        if (status !== "all") params.set("status", status);
-        if (competitionId !== "all") params.set("competitionId", competitionId);
+  useEffect(() => {
+    if (!reviewAnnouncement) return;
+    const frame = window.requestAnimationFrame(() => headingRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [reviewAnnouncement]);
 
-        const response = await fetch(`/api/admin/applications?${params.toString()}`, {
-          method: "GET",
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error("加载报名数据失败");
-        }
-        const payload = (await response.json()) as { applications: ApplicationRecord[]; total: number; competitionOptions: Array<{id: string; title: string}> };
-        if (!active) return;
-
-        const nextApplications = payload.applications ?? [];
-        setApplications(nextApplications);
-        setLoadError(undefined);
-        setTotal(payload.total);
-        setCompetitionOptions(payload.competitionOptions);
-        setSelectedIds((prev) =>
-          prev.filter((id) => nextApplications.some((item) => item.id === id)),
-        );
-        const reviewedId = pendingReviewedIdRef.current;
-        if (reviewedId) {
-          pendingReviewedIdRef.current = null;
-          if (!nextApplications.some((item) => item.id === reviewedId)) {
-            setReviewAnnouncement("记录已更新，并从当前筛选结果中移除。");
-            setReviewAnnouncementVersion((value) => value + 1);
-            if (typeof window !== "undefined") {
-              window.requestAnimationFrame(() => headingRef.current?.focus());
-            } else {
-              headingRef.current?.focus();
-            }
-          }
-        }
-      } catch (error) {
-        if (!active) return;
-        const reviewedId = pendingReviewedIdRef.current;
-        pendingReviewedIdRef.current = null;
-        const message = error instanceof Error ? error.message : "加载报名数据失败";
-        setLoadError(message);
-        setSelectedIds([]);
-        if (reviewedId) {
-          setReviewAnnouncement("审核已提交，但刷新列表失败，请重试。");
-          setReviewAnnouncementVersion((value) => value + 1);
-          if (typeof window !== "undefined") {
-            window.requestAnimationFrame(() => headingRef.current?.focus());
-          } else {
-            headingRef.current?.focus();
-          }
-        }
-        toast.error(message);
-      } finally {
-        if (active) {
-          setLoading(false);
-          setRefreshing(false);
-        }
-      }
-    };
-
-    void run();
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [competitionId, queryKeyword, refreshKey, status, pagination]);
-  useEffect(() => { pendingReviewedIdRef.current = null; }, [queryKeyword]);
-  useEffect(() => () => searchInput.cancel(), [searchInput]);
+  useEffect(() => () => {
+    searchInput.cancel();
+    bulkRequest.current?.abort();
+  }, [searchInput]);
 
   const toggleSelected = useCallback((id: string, checked: boolean) => {
-    if (loading || refreshing || loadError || bulkRequest.current) return;
+    if (actionsDisabled || bulkRequest.current) return;
     setSelectedIds((prev) =>
       checked ? [...new Set([...prev, id])] : prev.filter((item) => item !== id),
     );
-  }, [loading, loadError, refreshing]);
+  }, [actionsDisabled]);
 
   const allChecked = useMemo(
     () => isApplicationPageSelected(applications, selectedIds),
@@ -182,9 +145,9 @@ export default function AdminApplicationsPage() {
   );
 
   const togglePageSelection = useCallback((checked: boolean) => {
-    if (loading || refreshing || loadError || bulkRequest.current) return;
+    if (actionsDisabled || bulkRequest.current) return;
     setSelectedIds(checked ? applicationPageSelectionIds(applications) : []);
-  }, [applications, loading, loadError, refreshing]);
+  }, [actionsDisabled, applications]);
 
   const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize));
   const selectedCompetitionTitle = competitionId === "all"
@@ -234,7 +197,7 @@ export default function AdminApplicationsPage() {
     action: ApplicationReviewAction,
     fallbackComment: string,
   ) => {
-    if (loading || refreshing || loadError || bulkRequest.current) return;
+    if (actionsDisabled || bulkRequest.current) return;
     if (selectedIds.length === 0) {
       toast.error("请先选择要处理的报名记录");
       return;
@@ -252,66 +215,48 @@ export default function AdminApplicationsPage() {
     if (!input || !input.trim()) {
       return;
     }
-    bulkRequest.current = true;
+    const controller = new AbortController();
+    bulkRequest.current = controller;
     setBulkSubmitting(true);
+    setReviewedId(undefined);
     setBulkResult(null);
 
     try {
-      const response = await fetchWithCsrf("/api/admin/applications", {
+      const payload = await requestJSON<{ updated: number }>("/api/admin/applications", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ids: selectedIds,
-          action,
-          comment: input.trim(),
-          competitionId: competitionId === "all" ? undefined : competitionId,
-        }),
+        signal: controller.signal,
+        json: { ids: selectedIds, action, comment: input.trim(), competitionId: competitionId === "all" ? undefined : competitionId },
       });
-
-      const payload = (await response.json()) as { updated?: number; confirmedUpdated?: number; message?: string; code?: string };
-      if (!response.ok) {
-        if (payload.code === "COMMIT_UNCERTAIN") {
-          setSelectedIds([]);
-          setLoading(true);
-          setRefreshKey((value) => value + 1);
-          const message = bulkCommitUncertainMessage(payload.confirmedUpdated);
-          setBulkResult({ message, tone: "warning" });
-          toast.error(message);
-          return;
-        }
-        const message = applicationBulkErrorMessage(response.status, payload.message ?? "批量处理失败");
-        if (shouldRefreshAfterBulkError(response.status)) {
-          setSelectedIds([]);
-          setLoading(true);
-          setRefreshKey((value) => value + 1);
-        }
-        setBulkResult({ message, tone: "error" });
-        toast.error(message);
-        return;
-      }
-
-      const result = bulkReviewResult(payload.updated ?? 0, requested);
-      setBulkResult(result.partial ? { message: result.message, tone: "warning" } : null);
-      if (result.partial) toast.error(result.message);
-      else toast.success(result.message);
-      setSelectedIds([]);
-      setLoading(true);
-      setRefreshKey((value) => value + 1);
+      if (!Number.isSafeInteger(payload?.updated) || payload.updated < 0) throw new Error("批量审核响应不完整");
+      const result = bulkReviewResult(payload.updated, requested);
+      if (result.partial) {
+        setBulkResult({ message: result.message, tone: "warning" });
+        toast.error(result.message);
+      } else toast.success(result.message);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "批量处理失败";
-      setBulkResult({ message, tone: "error" });
+      if (controller.signal.aborted) return;
+      const status = error instanceof HttpRequestError ? error.status : 0;
+      const payload = error instanceof HttpRequestError ? error.payload as { code?: string; confirmedUpdated?: number } | undefined : undefined;
+      const uncertain = payload?.code === "COMMIT_UNCERTAIN" || status < 400 || status >= 500;
+      const message = uncertain
+        ? bulkCommitUncertainMessage(payload?.confirmedUpdated)
+        : applicationBulkErrorMessage(status, error instanceof Error ? error.message : "批量处理失败");
+      setBulkResult({ message, tone: uncertain ? "warning" : "error" });
       toast.error(message);
+      if (!uncertain && !shouldRefreshAfterBulkError(status)) return;
     } finally {
-      bulkRequest.current = false;
-      setBulkSubmitting(false);
+      bulkRequest.current = null;
+      if (!controller.signal.aborted) setBulkSubmitting(false);
     }
+    setSelectedIds([]);
+    reload();
   };
 
-  const refreshAfterUpdate = useCallback((applicationId: string) => {
-    pendingReviewedIdRef.current = applicationId;
-    setRefreshing(true);
-    setRefreshKey((value) => value + 1);
-  }, []);
+  const refreshAfterUpdate = useCallback((applicationId?: string) => {
+    setReviewedId(applicationId);
+    setSelectedIds(selectedIds);
+    reload();
+  }, [reload, selectedIds]);
   const getApplicationRowId = useCallback((row: ApplicationRecord) => row.id, []);
 
   const columns = useMemo<ColumnDef<ApplicationRecord>[]>(
@@ -321,7 +266,7 @@ export default function AdminApplicationsPage() {
         header: () => (
           <Checkbox
             checked={allChecked}
-            disabled={loading || refreshing || Boolean(loadError) || bulkSubmitting}
+            disabled={actionsDisabled}
             onCheckedChange={(checked) => togglePageSelection(Boolean(checked))}
             aria-label="全选当前页"
           />
@@ -329,7 +274,7 @@ export default function AdminApplicationsPage() {
         cell: ({ row }) => (
           <Checkbox
             checked={selectedIds.includes(row.original.id)}
-            disabled={loading || refreshing || Boolean(loadError) || bulkSubmitting}
+            disabled={actionsDisabled}
             onCheckedChange={(checked) =>
               toggleSelected(row.original.id, Boolean(checked))
             }
@@ -376,7 +321,7 @@ export default function AdminApplicationsPage() {
         cell: ({ row }) => (
           <ApplicationReviewDialog
             application={row.original}
-            busy={refreshing}
+            busy={actionsDisabled}
             onUpdated={refreshAfterUpdate}
           />
         ),
@@ -384,14 +329,11 @@ export default function AdminApplicationsPage() {
     ],
     [
       allChecked,
-      loading,
-      loadError,
-      bulkSubmitting,
+      actionsDisabled,
       selectedIds,
       togglePageSelection,
       toggleSelected,
       refreshAfterUpdate,
-      refreshing,
     ],
   );
 
@@ -414,7 +356,7 @@ export default function AdminApplicationsPage() {
             <ApplicationReviewDialog
               application={item}
               triggerLabel="详情 / 审核"
-              busy={refreshing}
+              busy={actionsDisabled}
               onUpdated={refreshAfterUpdate}
             />
           </div>
@@ -423,7 +365,7 @@ export default function AdminApplicationsPage() {
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
             <Checkbox
               checked={selected}
-              disabled={loading || refreshing || Boolean(loadError) || bulkSubmitting}
+              disabled={actionsDisabled}
               onCheckedChange={(checked) => toggleSelected(item.id, Boolean(checked))}
               aria-label={`选择 ${item.competitionTitle} / ${item.applicantName}`}
             />
@@ -444,7 +386,7 @@ export default function AdminApplicationsPage() {
         </dl>
       </div>
     );
-  }, [bulkSubmitting, loadError, loading, refreshAfterUpdate, refreshing, selectedIds, toggleSelected]);
+  }, [actionsDisabled, refreshAfterUpdate, selectedIds, toggleSelected]);
 
   return (
     <div className="px-4 lg:px-6">
@@ -477,7 +419,7 @@ export default function AdminApplicationsPage() {
           }
         />
 
-        <p key={reviewAnnouncementVersion} role="status" className="sr-only">{reviewAnnouncement}</p>
+        <p role="status" className="sr-only">{reviewAnnouncement}</p>
 
         {exportFallback ? (
           <div
@@ -507,6 +449,7 @@ export default function AdminApplicationsPage() {
           <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr_1fr_auto]">
             <div className="flex min-w-0 gap-2 sm:contents">
               <Input
+                disabled={bulkSubmitting}
                 value={keyword}
                 onChange={(event) => {
                   setKeyword(event.target.value);
@@ -525,12 +468,8 @@ export default function AdminApplicationsPage() {
                 className="min-h-11 shrink-0 px-3 sm:hidden"
                 aria-label={tt("刷新报名数据")}
                 loading={loading}
-                disabled={loading || refreshing}
-                onClick={() => {
-                  pendingReviewedIdRef.current = null;
-                  setLoading(true);
-                  setRefreshKey((value) => value + 1);
-                }}
+                disabled={reading || bulkSubmitting}
+                onClick={() => refreshAfterUpdate()}
               >
                 <RefreshCw className="size-4" />
               </Button>
@@ -552,14 +491,10 @@ export default function AdminApplicationsPage() {
               className={filtersOpen ? "contents" : "hidden sm:contents"}
             >
               <Select
+                disabled={bulkSubmitting}
                 value={status}
                 onValueChange={(value) => {
-                  pendingReviewedIdRef.current = null;
-                  setLoading(true);
-                  setSelectedIds([]);
-                  setExportFallback(null);
-                  setBulkResult(null);
-                  setPagination(page => ({ ...page, pageIndex: 0 }));
+                  resetFiltersPage();
                   setStatus(value);
                 }}
               >
@@ -577,14 +512,10 @@ export default function AdminApplicationsPage() {
                 </SelectContent>
               </Select>
               <Select
+                disabled={bulkSubmitting}
                 value={competitionId}
                 onValueChange={(value) => {
-                  pendingReviewedIdRef.current = null;
-                  setLoading(true);
-                  setSelectedIds([]);
-                  setExportFallback(null);
-                  setBulkResult(null);
-                  setPagination(page => ({ ...page, pageIndex: 0 }));
+                  resetFiltersPage();
                   setCompetitionId(value);
                 }}
               >
@@ -602,12 +533,8 @@ export default function AdminApplicationsPage() {
               </Select>
               <Button loading={loading}
                 className="hidden min-h-11 sm:inline-flex sm:min-h-9"
-                onClick={() => {
-                  pendingReviewedIdRef.current = null;
-                  setLoading(true);
-                  setRefreshKey((value) => value + 1);
-                }}
-                disabled={loading || refreshing}
+                onClick={() => refreshAfterUpdate()}
+                disabled={reading || bulkSubmitting}
               >
                 刷新数据
               </Button>
@@ -621,7 +548,7 @@ export default function AdminApplicationsPage() {
                 variant="ghost"
                 size="sm"
                 className="min-h-11 sm:min-h-8"
-                disabled={selectedIds.length === 0 || loading || refreshing || Boolean(loadError) || bulkSubmitting}
+                disabled={selectedIds.length === 0 || actionsDisabled}
                 onClick={() => setSelectedIds([])}
               >
                 清空选择
@@ -630,7 +557,7 @@ export default function AdminApplicationsPage() {
                 variant="outline"
                 size="sm"
                 className="min-h-11 xl:hidden sm:min-h-8"
-                disabled={applications.length === 0 || loading || refreshing || Boolean(loadError) || bulkSubmitting}
+                disabled={applications.length === 0 || actionsDisabled}
                 onClick={() => togglePageSelection(!allChecked)}
               >
                 {allChecked ? "取消全选当前页" : "全选当前页"}
@@ -639,7 +566,7 @@ export default function AdminApplicationsPage() {
                 variant="secondary"
                 size="sm"
                 className="min-h-11 sm:min-h-8"
-                disabled={selectedIds.length === 0 || loading || refreshing || Boolean(loadError) || bulkSubmitting}
+                disabled={selectedIds.length === 0 || actionsDisabled}
                 onClick={() => void runBulkAction("approve", "批量审核通过")}
               >
                 批量通过
@@ -648,7 +575,7 @@ export default function AdminApplicationsPage() {
                 variant="outline"
                 size="sm"
                 className="min-h-11 sm:min-h-8"
-                disabled={selectedIds.length === 0 || loading || refreshing || Boolean(loadError) || bulkSubmitting}
+                disabled={selectedIds.length === 0 || actionsDisabled}
                 onClick={() => void runBulkAction("reject", "批量驳回，请补充材料")}
               >
                 批量驳回
@@ -657,7 +584,7 @@ export default function AdminApplicationsPage() {
                 variant="outline"
                 size="sm"
                 className="min-h-11 sm:min-h-8"
-                disabled={selectedIds.length === 0 || loading || refreshing || Boolean(loadError) || bulkSubmitting}
+                disabled={selectedIds.length === 0 || actionsDisabled}
                 onClick={() => void runBulkAction("cancel", "批量取消报名")}
               >
                 批量取消
@@ -689,10 +616,14 @@ export default function AdminApplicationsPage() {
           columns={columns}
           loading={loading}
           error={loadError}
-          onRetry={() => { setLoading(true); setRefreshKey(value => value + 1); }}
+          onRetry={() => refreshAfterUpdate()}
           pagination={pagination}
           rowCount={total}
-          onPaginationChange={next => { pendingReviewedIdRef.current = null; setLoading(true); setSelectedIds([]); setPagination(next); }}
+          onPaginationChange={next => {
+            if (bulkRequest.current) return;
+            clearPageState();
+            setPagination(next);
+          }}
           hideSearch
           tableLabel={tt("报名审核记录")}
           getRowId={getApplicationRowId}

@@ -38,6 +38,8 @@ export function verifiedTeamFormSchema(advisorsRequired: boolean, maxAdvisors: n
 const registrationDraftSchema = verifiedTeamFormSchema(false, MAX_APPLICATION_ADVISORS);
 export const teamDetailSchema = z.object({
   acceptsMessages: z.boolean().optional(),
+  minTeamSize: z.number().int().positive().optional(), maxTeamSize: z.number().int().positive().optional(),
+  minCapacity: z.number().int().positive().optional(),
   enabled: z.boolean(), inWindow: z.boolean(), profileComplete: z.boolean(), registrationDraft: registrationDraftSchema.optional(),
   team: teamSummarySchema, members: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["captain", "member"]) })),
   isCaptain: z.boolean(), isMember: z.boolean(), applications: pendingApplications,
@@ -47,7 +49,8 @@ export const myTeamsSchema = z.object({
 });
 export const teamCompetitionOptionsSchema = z.object({
   items: z.array(z.object({ id: z.string(), title: z.string(), subTracks: z.array(z.string()), maxTeamSize: z.number().int().positive(),
-    minTeamSize: z.number().int().positive().optional(), advisorsRequired: z.boolean(), maxAdvisors: z.number().int().nonnegative() })),
+    minTeamSize: z.number().int().positive().optional(), minCapacity: z.number().int().positive().optional(),
+    advisorsRequired: z.boolean(), maxAdvisors: z.number().int().nonnegative() })),
   enabled: z.boolean(),
 });
 export const createTeamSchema = z.object({
@@ -55,7 +58,7 @@ export const createTeamSchema = z.object({
   competitionId: z.string().min(1, "请选择比赛"), selectedSubTrack: z.string().nullable().optional(),
   name: z.string().trim().min(1, "请输入队伍名称").max(80),
   description: z.string().trim().max(2000), recruitmentText: z.string().trim().max(2000),
-  capacity: z.number().int().min(1, "队伍至少 1 人").max(100),
+  capacity: z.number().int().min(2, "队伍容量至少为 2 人").max(100),
 }).strict();
 export type TeamSummary = z.infer<typeof teamSummarySchema>;
 export type TeamApplication = z.infer<typeof teamApplicationSchema>;
@@ -67,9 +70,13 @@ export function teamSeats(team: TeamSummary) {
 export function canApplyToTeam({ team, enabled, inWindow, isMember, applications }: TeamDetail) {
   return !isMember && !applications.length && enabled && inWindow && team.status === "recruiting" && !teamSeats(team).full;
 }
-export function canRegisterTeam({ team, enabled, inWindow, isCaptain, members }: TeamDetail) {
+export function teamSizeError(size: number, { minTeamSize = 2, maxTeamSize = 5 }: { minTeamSize?: number; maxTeamSize?: number }) {
+  if (size < minTeamSize) return `至少需要 ${minTeamSize} 人（含队长）才能报名。`;
+  if (size > maxTeamSize) return `队伍总人数不能超过 ${maxTeamSize} 人。`;
+}
+export function canRegisterTeam({ team, enabled, inWindow, isCaptain, members, minTeamSize }: TeamDetail) {
   return isCaptain && enabled && inWindow && (team.status === "recruiting" || team.status === "closed") &&
-    members.length >= 2 && members.length <= teamSeats(team).limit;
+    members.length === team.memberCount && !teamSizeError(members.length, { minTeamSize, maxTeamSize: teamSeats(team).limit });
 }
 export type MyTeams = z.infer<typeof myTeamsSchema>;
 export type TeamCompetitionOption = z.infer<typeof teamCompetitionOptionsSchema>["items"][number];

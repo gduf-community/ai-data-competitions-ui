@@ -33,6 +33,8 @@
 
 登录态读写需要 trusted 模式，Public 不转发个人身份。申请和队伍命令按原对象版本提交，写操作沿用 CSRF 保护。同一提交重试复用 Idempotency-Key，输入变更生成新键。409 后刷新状态并保留本地输入，失败不得渲染为成功空列表。
 
+可选赛事和队伍详情用 `minCapacity` 表示招募容量下限，至少为 2，且不得低于赛事最低人数。队伍详情还计入已确认人数，并返回 `minTeamSize` 和 `maxTeamSize`。赛事限额变化后，队长仍可保留原容量停止招募。
+
 队伍的 `capacity` 保留设置值，`effectiveCapacity` 用于展示名额及判断申请和报名资格。广场按当前账号的 `isCaptain` 隐藏联系自己的入口。详情和个人申请列表仅返回待审项，计数和分页排除已结束的申请。详情不展示审核理由或操作日志。审批后工作台重取队伍、通知和当前申请页。
 
 本人队伍和详情返回 profileComplete，表示当前用户的报名资料是否齐全。队伍详情用 inWindow 表示比赛是否在组队时间内。确认组队先按当前版本 PATCH 停止招募，成功后进入报名页。只有队长的队伍详情可以返回 registrationDraft，报名页用它预填说明和导师。公开卡片、成员和管理员不会收到草稿。
@@ -182,10 +184,12 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 | GET `/api/admin/applications` | `competitionId?/status?/q?/keyword?/mode?/page?/pageSize?`，默认20、最多50 | `{applications,total,page,pageSize,competitionOptions}`；SQL筛选后分页，选择仅当前页 |
 | GET `/api/admin/applications/[id]` | ID，独立的报名 PII 读取权限 | `{application}` |
 | POST `/api/admin/applications/[id]/review` | `{action,comment}` | `{application}`；action 为 approve/reject/withdraw/cancel，comment 必填 |
-| POST `/api/admin/applications` | `{ids,action,comment,competitionId?}` | `{updated: number}`；先检查 HTTP 成功再消费实际处理计数，失败按 message 呈现 |
+| POST `/api/admin/applications` | `{ids,action,comment,competitionId?}` | `{updated: number}` 表示实际更新数。提交结果不明时可返回 `COMMIT_UNCERTAIN` 和 `confirmedUpdated` |
 | GET `/api/admin/applications/export` | 必须为单个 `competitionId`；`format=csv/xlsx`，可选 q/keyword/mode/status | 文件字节与下载头；独立 PII 导出授权，禁止用 JSON 客户端解析 |
 
-`ApplicationSubmission` = `competitionId` + `mode=individual/team` + `ApplicationFields`。基本字段为 `applicantName/studentId/college/major/grade/phone/email`，可带 `selectedSubTrack/statement/teamName/teamMembers/advisors`。队员使用 `name/studentId/college/major/grade/phone/email`；指导老师使用 `name/college/major/phone/email`。Web Schema 中队员最多 30，指导老师最多 5；比赛自身限制仍由 API/当前报名配置约束。团队至少一位队员和团队名，个人不能夹带团队信息。
+审核列表仅允许操作当前页的有效记录。批量审核遇到 409、提交结果不明、网络中断或无效成功响应时，清空选择并重读一次列表，不自动重发审核。收到明确的业务拒绝时保留错误提示。
+
+`ApplicationSubmission` = `competitionId` + `mode=individual/team` + `ApplicationFields`。基本字段为 `applicantName/studentId/college/major/grade/phone/email`，可带 `selectedSubTrack/statement/teamName/teamMembers/advisors`。队员使用 `name/studentId/college/major/grade/phone/email`，指导老师使用 `name/college/major/phone/email`。手填队员最多 30 人，指导老师最多 5 人，还须符合比赛配置。团队报名须有团队名，人数按队长加队员计算。赛事最低人数为 1 时可以不填额外队员。补交沿用同一人数规则。个人报名不能夹带团队信息。
 
 详情中的 `accessRole=owner/team_member`、`readOnly` 与 `editData` 决定界面可编辑范围；列表可见不代表拥有完整个人信息或导出权限。报名状态为 draft/submitted/approved/rejected/withdrawn/cancelled，不能把枚举当作任意两状态均可互转。
 

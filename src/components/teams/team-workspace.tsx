@@ -25,7 +25,7 @@ import { useJSONResource } from "@/hooks/use-json-resource";
 import { useTeamCommand } from "@/hooks/use-team-command";
 import {
   createTeamSchema, myTeamsSchema, verifiedTeamFormSchema, teamCompetitionOptionsSchema, personalTeamApplicationListSchema, teamNotificationListSchema,
-  canApplyToTeam, canRegisterTeam, teamSeats, teamApplicationStatusLabels, formatTeamTime,
+  canApplyToTeam, canRegisterTeam, teamSeats, teamSizeError, teamApplicationStatusLabels, formatTeamTime,
   type TeamApplication, type TeamDetail, type TeamCompetitionOption,
 } from "@/lib/contracts/teams";
 
@@ -91,7 +91,13 @@ export function TeamCreateForm({ options, enabled, profileComplete }: { options:
     })}>
       <fieldset disabled={!enabled || !profileComplete || command.pending || !options.length} className="grid min-w-0 gap-4 sm:grid-cols-2">
         <FormField control={form.control} name="competitionId" render={({ field }) => <FormItem><FormLabel>比赛</FormLabel><FormControl>
-          <NativeSelect {...field} className="min-h-11" onChange={event => { field.onChange(event); form.setValue("selectedSubTrack", ""); }}>
+          <NativeSelect {...field} className="min-h-11" onChange={event => {
+            const selected = options.find(item => item.id === event.target.value);
+            field.onChange(event);
+            form.setValue("selectedSubTrack", "");
+            if (selected) form.setValue("capacity", Math.min(selected.maxTeamSize,
+              Math.max(form.getValues("capacity"), selected.minCapacity ?? selected.minTeamSize ?? 2, 2)));
+          }}>
             <option value="">请选择比赛</option>{options.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
           </NativeSelect>
         </FormControl><FormMessage /></FormItem>} />
@@ -103,7 +109,7 @@ export function TeamCreateForm({ options, enabled, profileComplete }: { options:
         </FormControl><FormMessage /></FormItem>} />
         <FormTextField control={form.control} name="name" label="队伍名称" maxLength={80} />
         <FormField control={form.control} name="capacity" render={({ field }) => <FormItem><FormLabel>人数上限（含队长）</FormLabel><FormControl>
-          <Input type="number" min={competition?.minTeamSize ?? 2} max={competition?.maxTeamSize ?? 100} value={field.value} onChange={event => field.onChange(Number(event.target.value))} />
+          <Input type="number" min={competition?.minCapacity ?? Math.max(2, competition?.minTeamSize ?? 2)} max={competition?.maxTeamSize ?? 100} value={field.value} onChange={event => field.onChange(Number(event.target.value))} />
         </FormControl><FormMessage /></FormItem>} />
         {(["description", "recruitmentText"] as const).map(name => <FormField key={name} control={form.control} name={name} render={({ field }) => <FormItem className="sm:col-span-2">
           <FormLabel>{name === "description" ? "队伍简介" : "招募要求"}</FormLabel><FormControl><Textarea {...field} maxLength={2000} /></FormControl><FormMessage />
@@ -202,6 +208,9 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState(false);
   const team = detail.team;
+  const sizeError = teamSizeError(team.memberCount, { minTeamSize: detail.minTeamSize, maxTeamSize: teamSeats(team).limit });
+  const minCapacity = detail.minCapacity ?? Math.max(2, team.memberCount, detail.minTeamSize ?? 2);
+  const maxCapacity = detail.maxTeamSize ?? 100;
   const open = detail.enabled && detail.inWindow && !["frozen", "dissolved"].includes(team.status);
   const recruiting = team.status === "recruiting";
   const teamPath = "/api/teams/" + encodeURIComponent(team.id);
@@ -251,11 +260,19 @@ export function TeamDetailActions({ detail }: { detail: TeamDetail }) {
         <div><Label htmlFor="team-edit-name" className="mb-2">队伍名称</Label><Input id="team-edit-name" name="name" defaultValue={team.name} required minLength={1} maxLength={80} /></div>
         <div><Label htmlFor="team-edit-description" className="mb-2">队伍简介</Label><Textarea id="team-edit-description" name="description" defaultValue={team.description} maxLength={2000} /></div>
         <div><Label htmlFor="team-edit-recruitment" className="mb-2">招募要求</Label><Textarea id="team-edit-recruitment" name="recruitmentText" defaultValue={team.recruitmentText} maxLength={2000} /></div>
-        <div><Label htmlFor="team-edit-capacity" className="mb-2">人数上限</Label><Input id="team-edit-capacity" name="capacity" type="number" defaultValue={team.capacity} min={Math.max(2, team.memberCount)} max={100} required /></div>
+        <div><Label htmlFor="team-edit-capacity" className="mb-2">人数上限</Label>
+          <Input id="team-edit-capacity" name="capacity" type="number" defaultValue={team.capacity}
+            min={Math.min(minCapacity, team.capacity)} max={Math.max(maxCapacity, team.capacity)} required
+            onChange={event => {
+              const field = event.currentTarget;
+              const value = field.valueAsNumber;
+              field.setCustomValidity(value === team.capacity || (value >= minCapacity && value <= maxCapacity)
+                ? "" : `请保留原容量，或改为 ${minCapacity} 到 ${maxCapacity} 人。`);
+            }} readOnly={minCapacity > maxCapacity} />
+        </div>
         <Button type="submit" disabled={command.pending}>保存修改</Button>
       </form> : null}
-      <p className="text-sm text-muted-foreground">{team.memberCount > teamSeats(team).limit ? "当前人数已超过比赛上限，请调整成员后再报名。"
-        : team.memberCount < 2 ? "至少确认一名队员后即可前往报名。" : "确认组队后停止招募，报名页会自动带入成员名单和报名资料。正式提交前仍可恢复招募。"}</p>
+      <p className="text-sm text-muted-foreground">{sizeError ?? "确认组队后停止招募，报名页会自动带入成员名单和报名资料。正式提交前仍可恢复招募。"}</p>
     </Card> : null}
     {detail.isMember && !detail.isCaptain && open ? <Button variant="outline" disabled={command.pending} onClick={() => {
       if (window.confirm("确定退出队伍？")) void command.run(teamPath + "/leave", { expectedVersion: team.version });

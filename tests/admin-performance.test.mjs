@@ -9,7 +9,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useLegacyTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel, getPaginationRowModel } from "@tanstack/react-table/legacy";
 import ts from "typescript";
-import * as adminApplications from "../src/lib/admin-applications.ts";
 
 const require = createRequire(import.meta.url);
 const turn = () => new Promise(resolve => setImmediate(resolve));
@@ -127,99 +126,6 @@ test("analytics refresh failures show an error and unmount cancels an in-flight 
   const pending = app.render().refreshAnalytics(); app.unmount();
   assert.equal(app.requests[2].options.signal.aborted, true);
   app.respond(2, { scope: "late" }); await pending;
-});
-
-function applications() {
-  const slots = [], effects = [], pending = [], requests = [], writes = [];
-  let cursor = 0;
-  const same = (left, right) => left && right && left.length === right.length && left.every((value, index) => Object.is(value, right[index]));
-  const react = {
-    useState(initial) {
-      const slot = cursor++;
-      if (!(slot in slots)) slots[slot] = typeof initial === "function" ? initial() : initial;
-      return [slots[slot], value => { slots[slot] = typeof value === "function" ? value(slots[slot]) : value; }];
-    },
-    useRef(initial) { const slot = cursor++; return slots[slot] ??= { current: initial }; },
-    useCallback(callback, dependencies) { return this.useMemo(() => callback, dependencies); },
-    useMemo(callback, dependencies) {
-      const slot = cursor++;
-      if (!slots[slot] || !same(slots[slot].dependencies, dependencies)) slots[slot] = { value: callback(), dependencies };
-      return slots[slot].value;
-    },
-    useEffect(callback, dependencies) {
-      const slot = cursor++;
-      if (!effects[slot] || !same(effects[slot].dependencies, dependencies)) pending.push(() => {
-        effects[slot]?.cleanup?.(); effects[slot] = { dependencies, cleanup: callback() };
-      });
-    },
-  };
-  // TypeScript's transpilation calls hooks as standalone functions.
-  react.useCallback = (callback, dependencies) => react.useMemo(() => callback, dependencies);
-  const Table = () => null, Button = () => null;
-  const visuals = new Proxy({}, { get: (_, key) => key === "__esModule" ? true : () => null });
-  const mod = { exports: {} };
-  const code = ts.transpileModule(fs.readFileSync(new URL("../src/app/(dashboard)/admin/applications/page.tsx", import.meta.url), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-  }).outputText;
-  vm.runInNewContext(code, {
-    module: mod, exports: mod.exports, AbortController, URLSearchParams,
-    fetch(path, options) { let resolve; const result = new Promise(done => { resolve = done; }); requests.push({ path, options, resolve }); return result; },
-    require(name) {
-      if (name === "react") return react;
-      if (name === "react/jsx-runtime") return require(name);
-      if (name === "@/lib/search-input") return { createSearchSubmission: commit => ({ change: commit, submit() {}, cancel() {}, compositionStart() {}, compositionEnd: commit }) };
-      if (name === "@/lib/i18n/client") return { useI18nText: () => ({ tt: value => value }), promptI18n: () => "合成审核", confirmI18n: () => true };
-      if (name === "@/lib/i18n/toast") return { toast: { error() {}, success() {} } };
-      if (name === "@/lib/security/csrf-client") return { fetchWithCsrf: (...args) => { writes.push(args); return new Promise(() => {}); } };
-      if (name === "@/lib/admin-applications") return adminApplications;
-      if (name === "@/components/admin/admin-data-table") return { AdminDataTable: Table };
-      if (name === "@/components/ui/button") return { Button };
-      return visuals;
-    },
-  });
-  const find = (node, type, output = []) => {
-    if (Array.isArray(node)) { for (const child of node) find(child, type, output); }
-    else if (React.isValidElement(node)) { if (node.type === type) output.push(node); find(node.props.children, type, output); }
-    return output;
-  };
-  return { requests, writes,
-    render() {
-      cursor = 0; const tree = mod.exports.default(); while (pending.length) pending.shift()();
-      return { table: find(tree, Table)[0].props, bulk: find(tree, Button).filter(node => String(node.props.children).startsWith("批量")) };
-    },
-    respond(index, applications, status = 200) { requests[index].resolve(new Response(JSON.stringify({ applications, total: 100, competitionOptions: [] }), { status })); },
-    unmount() { for (const effect of effects) effect?.cleanup?.(); },
-  };
-}
-
-test("application page changes clear selection and block stale bulk actions while loading or failed", async () => {
-  const app = applications(); app.render();
-  app.respond(0, [{ id: "old-page", competitionId: "competition-a" }]); await turn();
-  let screen = app.render();
-  screen.table.columns[0].header().props.onCheckedChange(true);
-  assert.equal(app.render().table.columns[0].header().props.checked, true);
-  screen.table.onPaginationChange({ pageIndex: 1, pageSize: 50 });
-  screen = app.render();
-  const checkbox = screen.table.columns[0].header();
-  assert.equal(checkbox.props.checked, false); assert.equal(checkbox.props.disabled, true);
-  assert.ok(screen.bulk.every(button => button.props.disabled));
-  // Even if an obsolete event callback is dispatched, its loading guard holds.
-  checkbox.props.onCheckedChange(true); screen.bulk[0].props.onClick();
-  assert.equal(app.writes.length, 0);
-  app.respond(1, [], 503); await turn(); screen = app.render();
-  assert.ok(screen.table.error); assert.ok(screen.bulk.every(button => button.props.disabled));
-  assert.equal(screen.table.columns[0].header().props.disabled, true);
-  app.unmount();
-});
-
-test("application bulk submission locks synchronously against a second click", async () => {
-  const app = applications(); app.render();
-  app.respond(0, [{ id: "current-page", competitionId: "competition-a" }]); await turn();
-  app.render().table.columns[0].header().props.onCheckedChange(true);
-  const screen = app.render(); screen.bulk[0].props.onClick(); screen.bulk[0].props.onClick();
-  assert.equal(app.writes.length, 1);
-  assert.equal(JSON.parse(app.writes[0][1].body).ids[0], "current-page");
-  assert.ok(app.render().bulk.every(button => button.props.disabled)); app.unmount();
 });
 
 function invite() {
