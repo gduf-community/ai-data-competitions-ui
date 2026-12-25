@@ -45,7 +45,7 @@ async function submit(competition: Competition, values: ReturnType<typeof create
     AbortController: class { signal = {}; abort() {} }, isAbortError: () => false,
     HttpRequestError: class extends Error { status = 0 },
     toast: { success() {}, error(message: string) { throw new Error(message); } }, removeSafeStorageItem() {},
-    requestJSON: async (url: string, options: { method: string; body: string }) => { result = { url, method: options.method, body: JSON.parse(options.body) }; return { application: { id: "synthetic" } }; },
+    requestJSON: async (url: string, options: { method: string; json: unknown }) => { result = { url, method: options.method, body: JSON.parse(JSON.stringify(options.json)) }; return { application: { id: registrationId ?? "synthetic" } }; },
   });
   await handler(values);
   assert.ok(result);
@@ -163,8 +163,18 @@ test("legacy partial Web drafts replace empty arrays and filter removed tracks",
   assert.equal(second.teamMembers.length, 0);
 });
 
+test("manual registration counts the captain, excludes advisors and applies both limits to restored drafts", () => {
+  const solo = { ...values, teamMembers: [] };
+  assert.equal(createApplicationSchema(competition).safeParse(solo).success, false);
+  assert.equal(createApplicationSchema({ ...competition, minTeamSize: 1 }).safeParse(solo).success, true);
+  assert.equal(createApplicationSchema({ ...competition, minTeamSize: 3 }).safeParse(values).success, false);
+  const trio = { ...values, teamMembers: [...values.teamMembers, ...values.teamMembers] };
+  assert.equal(createApplicationSchema({ ...competition, minTeamSize: 3 }).safeParse(trio).success, true);
+  assert.equal(createApplicationSchema({ ...competition, minTeamSize: 1, maxTeamSize: 2 }).safeParse(trio).success, false);
+});
+
 test("shared form schema keeps member error paths and mandatory track/advisor checks", () => {
-  const schema = createApplicationSchema(true, true, true, 2);
+  const schema = createApplicationSchema(competition);
   assert.equal(schema.safeParse(values).success, true);
   const invalid = schema.safeParse({
     ...values,

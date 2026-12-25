@@ -61,8 +61,8 @@ export function HallOfFameCompact({ entries }: HallOfFameCompactProps) {
         </Link>
       </div>
       <div className="relative overflow-hidden py-1">
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-background to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-background to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-background to-transparent motion-reduce:hidden" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-background to-transparent motion-reduce:hidden" />
         <Marquee speed={25} pauseOnHover>
           {entries.map((entry) => (
             <PersonCardCompact key={entry.id} entry={entry} />

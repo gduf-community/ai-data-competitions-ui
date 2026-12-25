@@ -217,9 +217,11 @@
   }
 }
 
-/* Smooth scrolling for the entire page */
-html {
-  scroll-behavior: smooth;
+/* scrollIntoView({ behavior: "auto" }) follows the root scroll behavior. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 /* Logo carousel animation */
@@ -269,6 +271,16 @@ html {
 
 .animate-float-orb {
   animation: float-orb 8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-appear,
+  .animate-appear-zoom,
+  .animate-logo-scroll,
+  .animate-marquee,
+  .animate-float-orb {
+    animation: none;
+  }
 }
 
 /* Dot grid background pattern */

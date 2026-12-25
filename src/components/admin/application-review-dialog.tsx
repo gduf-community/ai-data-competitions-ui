@@ -12,7 +12,7 @@ import {
   isApplicationDetail,
   type ApplicationReviewAction,
 } from "@/lib/admin-applications";
-import { fetchWithCsrf } from "@/lib/security/csrf-client";
+import { HttpRequestError, requestJSON } from "@/lib/http-client";
 import { Button } from "@/components/ui/button";
 import { ContactButton } from "@/components/messaging/contact-button";
 import {
@@ -30,7 +30,7 @@ import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
 
 interface ApplicationReviewDialogProps {
   application: ApplicationRecord;
-  onUpdated?: (applicationId: string) => void;
+  onUpdated?: (applicationId?: string) => void;
   /** 触发按钮文案；默认“审核”。 */
   triggerLabel?: string;
   /** 父级正在刷新该记录：入口保持可聚焦但不重复打开。 */
@@ -63,68 +63,39 @@ export function ApplicationReviewDialog({
   const [note, setNote] = useState(application.note || "");
   const [loadingAction, setLoadingAction] = useState<ApplicationReviewAction | null>(null);
   const [detail, setDetail] = useState<ApplicationDetailForReview | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<{ message: string; retryable: boolean } | null>(null);
+  const loadingDetail = open && detail === null && detailError === null;
   const [detailRequestKey, setDetailRequestKey] = useState(0);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const busyRef = useRef(busy);
-  useEffect(() => {
-    busyRef.current = busy;
-  }, [busy]);
+  const reviewRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => reviewRequest.current?.abort(), [application.id]);
   const contentId = useId();
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen && busyRef.current) return;
+    if (nextOpen && (busy || reviewRequest.current)) return;
     setOpen(nextOpen);
     setNote(application.note || "");
     setDetail(null);
     setDetailError(null);
-    setLoadingDetail(nextOpen);
   };
 
   useEffect(() => {
     if (!open) return;
 
-    let cancelled = false;
     const controller = new AbortController();
-    const fetchDetail = async () => {
-      setLoadingDetail(true);
-      setDetailError(null);
-      try {
-        const response = await fetch(`/api/admin/applications/${application.id}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          if (!cancelled) setDetailError(applicationDetailFailure(response.status));
-          return;
-        }
-        let payload: unknown;
-        try {
-          payload = await response.json();
-        } catch {
-          if (!cancelled) setDetailError(APPLICATION_DETAIL_PARSE_FAILURE);
-          return;
-        }
-        const applicationDetail = typeof payload === "object" && payload !== null && "application" in payload
-          ? (payload as { application?: unknown }).application
-          : undefined;
-        if (!isApplicationDetail(applicationDetail, application.id)) {
-          if (!cancelled) setDetailError(APPLICATION_DETAIL_PARSE_FAILURE);
-          return;
-        }
-        if (!cancelled) setDetail(applicationDetail);
-      } catch {
-        if (!cancelled && !controller.signal.aborted) setDetailError(applicationDetailFailure(0));
-      } finally {
-        if (!cancelled) setLoadingDetail(false);
-      }
-    };
-    void fetchDetail();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
+    const { signal } = controller;
+    void requestJSON<{ application?: unknown }>(`/api/admin/applications/${application.id}`, { cache: "no-store", signal })
+      .then(payload => {
+        if (signal.aborted) return;
+        if (isApplicationDetail(payload?.application, application.id)) setDetail(payload.application);
+        else setDetailError(APPLICATION_DETAIL_PARSE_FAILURE);
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
+        const status = error instanceof HttpRequestError ? error.status : 0;
+        setDetailError(status >= 200 && status < 300 ? APPLICATION_DETAIL_PARSE_FAILURE : applicationDetailFailure(status));
+      });
+    return () => controller.abort();
   }, [open, application.id, detailRequestKey]);
 
   const retryDetail = () => {
@@ -140,35 +111,36 @@ export function ApplicationReviewDialog({
   });
 
   const submitReview = async (action: ApplicationReviewAction) => {
-    if (blockedReason || busyRef.current) {
+    if (reviewRequest.current) return;
+    if (blockedReason || busy) {
       toast.error(blockedReason ?? "记录正在刷新，请稍候。");
       return;
     }
+    const controller = new AbortController();
+    reviewRequest.current = controller;
     setLoadingAction(action);
     try {
-      const response = await fetchWithCsrf(`/api/admin/applications/${application.id}/review`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          action,
-          comment: note.trim() || FALLBACK_NOTE[action],
-        }),
+      const result = await requestJSON<{ application?: { id: string } }>(`/api/admin/applications/${application.id}/review`, {
+        method: "POST", signal: controller.signal,
+        json: { action, comment: note.trim() || FALLBACK_NOTE[action] },
       });
-      const payload = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(payload.message ?? "审核操作失败");
-      }
-
+      if (controller.signal.aborted) return;
+      if (result?.application?.id !== application.id) throw new Error("审核响应与当前报名不符。");
       toast.success(`${APPLICATION_REVIEW_ACTION_LABEL[action]}已提交`);
       handleOpenChange(false);
       onUpdated?.(application.id);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "审核操作失败";
-      toast.error(message);
+      if (controller.signal.aborted) return;
+      if (error instanceof HttpRequestError && error.status >= 400 && error.status < 500) {
+        toast.error(error.message);
+        return;
+      }
+      toast.error("审核结果未确认，请核对最新列表后再操作。");
+      handleOpenChange(false);
+      onUpdated?.();
     } finally {
-      setLoadingAction(null);
+      reviewRequest.current = null;
+      if (!controller.signal.aborted) setLoadingAction(null);
     }
   };
 
@@ -186,13 +158,9 @@ export function ApplicationReviewDialog({
         aria-expanded={open}
         aria-controls={open ? contentId : undefined}
         aria-label={`审核 ${application.competitionTitle} / ${application.applicantName}${triggerLabel === "审核" ? "" : `（${triggerLabel}）`}`}
-        aria-disabled={busy || undefined}
-        data-busy={busy ? "true" : undefined}
-        onClick={() => {
-          if (busyRef.current) return;
-          setNote(application.note || "");
-          handleOpenChange(true);
-        }}
+        aria-disabled={busy || loadingAction !== null || undefined}
+        data-busy={busy || loadingAction !== null ? "true" : undefined}
+        onClick={() => handleOpenChange(true)}
       >
         {triggerLabel}
       </Button>
@@ -358,7 +326,7 @@ export function ApplicationReviewDialog({
                 variant={actionVariant(action)}
                 className="min-h-11 w-full sm:min-h-8 sm:w-auto"
                 loading={loadingAction === action}
-                disabled={blockedReason !== null || loadingAction !== null}
+                disabled={busy || blockedReason !== null || loadingAction !== null}
                 onClick={() => void submitReview(action)}
               >
                 {loadingAction === action ? "提交中..." : APPLICATION_REVIEW_ACTION_LABEL[action]}

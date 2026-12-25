@@ -28,6 +28,7 @@ export function Marquee({
           key={i}
           className={cn(
             "flex shrink-0 gap-4 animate-marquee",
+            i === 0 ? "motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center" : "motion-reduce:hidden",
             pauseOnHover && "group-hover:[animation-play-state:paused]",
           )}
           style={{

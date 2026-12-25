@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
-import type { ApplicationRecord } from "@/lib/types";
+import type { ApplicationRecord, Competition } from "@/lib/types";
 import type { ApplicationDetailForReview } from "@/lib/contracts/applications";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -153,6 +153,8 @@ test("detail failure locks actions and retry unlocks; reopening clears stale det
   await screen.findByText("报名详情未加载");
   assert.equal((screen.getByRole("button", { name: "审核通过" }) as HTMLButtonElement).disabled, true);
   fireEvent.click(screen.getByRole("button", { name: "重试加载详情" }));
+  assert.ok(screen.getByText("正在加载报名详情，加载完成前不能执行审核。"));
+  assert.equal((screen.getByRole("button", { name: "审核通过" }) as HTMLButtonElement).disabled, true);
   await screen.findByText(/团队报名，共 1 名队员/);
   assert.equal((screen.getByRole("button", { name: "审核通过" }) as HTMLButtonElement).disabled, false);
 
@@ -171,6 +173,64 @@ test("detail failure locks actions and retry unlocks; reopening clears stale det
   await screen.findByText(/团队报名，共 1 名队员/);
   assert.equal((screen.getByRole("button", { name: "审核通过" }) as HTMLButtonElement).disabled, false);
   cleanup();
+});
+
+test("a pending review cannot be sent twice or update another dialog after unmount", async t => {
+  let posts = 0, updates = 0;
+  let finish!: (response: Response) => void;
+  globalThis.fetch = async (_input, init) => {
+    if (init?.method !== "POST") return Response.json({ application: detail });
+    posts++;
+    return new Promise<Response>(resolve => { finish = resolve; });
+  };
+  const { ApplicationReviewDialog, cleanup, fireEvent, render, screen, act } = await loadModules();
+  t.after(cleanup);
+  const view = render(createElement(ApplicationReviewDialog, { application, onUpdated: () => { updates++; } }));
+  fireEvent.click(screen.getByRole("button", { name: /审核 合成比赛/ }));
+  await screen.findByText(/团队报名，共 1 名队员/);
+  const approve = screen.getByRole("button", { name: "审核通过" });
+  act(() => { fireEvent.click(approve); fireEvent.click(approve); });
+  assert.equal(posts, 1);
+  view.unmount();
+  await act(async () => finish(Response.json({ application })));
+  assert.equal(updates, 0);
+});
+
+test("a refreshed competition preserves unsaved fields and a late submission cannot erase a new draft", async t => {
+  const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime.js");
+  const { ApplicationForm } = await import("@/components/competitions/application-form");
+  const { cleanup, fireEvent, render, screen, act, waitFor } = await loadModules();
+  const key = "application-draft:synthetic:competition-1";
+  const fields = { applicantName: "合成学生", studentId: "202600001", college: "测试学院", major: "数学", grade: "2026",
+    phone: "13800000000", email: "student@example.invalid" };
+  win.localStorage.setItem(key, JSON.stringify(fields));
+  t.after(() => { cleanup(); win.localStorage.removeItem(key); });
+  let finish!: (response: Response) => void;
+  let submitted: typeof fields | undefined;
+  globalThis.fetch = async (_input, init) => {
+    submitted = JSON.parse(String(init?.body));
+    return new Promise<Response>(resolve => { finish = resolve; });
+  };
+  const router = { bfcacheId: "test", back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
+  const competition: Competition = {
+    id: "competition-1", title: "合成比赛", registrationMode: "individual", category: "数学", competitionYear: 2026,
+    recognition: "unlisted", status: "registration_open", department: "学院", summary: "摘要", location: "", coverLabel: "",
+    description: "", officialUrl: null, wechatArticleUrl: null, ctaLabelOverride: null, ctaType: "internal_only",
+    highlights: [], subTracks: [], timeline: [], relatedQuestions: [], faqs: [], attachments: [],
+  };
+  const form = () => createElement(AppRouterContext.Provider, { value: router }, createElement(ApplicationForm, {
+    userId: "synthetic", competition: { ...competition, subTracks: [] },
+  }));
+  const view = render(form());
+  fireEvent.change(await screen.findByDisplayValue(fields.applicantName), { target: { value: "新姓名" } });
+  view.rerender(form());
+  assert.ok(screen.getByDisplayValue("新姓名"));
+  fireEvent.submit(view.container.querySelector("form")!);
+  await waitFor(() => assert.equal(submitted?.applicantName, "新姓名"));
+  view.unmount();
+  win.localStorage.setItem(key, "new-draft");
+  await act(async () => finish(Response.json({ application })));
+  assert.equal(win.localStorage.getItem(key), "new-draft");
 });
 
 test("applications page toggles filters and falls back when export window is blocked", async () => {
@@ -201,6 +261,110 @@ test("applications page toggles filters and falls back when export window is blo
   const fallback = screen.getByRole("link", { name: /重新下载/ });
   assert.match(fallback.getAttribute("href") ?? "", /\/api\/admin\/applications\/export\?/);
   cleanup();
+});
+
+test("application page changes clear selection and block stale bulk actions while loading or failed", async t => {
+  let resolvePage!: (response: Response) => void;
+  const writes: RequestInit[] = [];
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === "POST") writes.push(init);
+    if (String(input).includes("page=2")) return new Promise<Response>(resolve => { resolvePage = resolve; });
+    return Response.json({ applications: [application], total: 100, competitionOptions: [] });
+  };
+  const { default: Page } = await import("@/app/(dashboard)/admin/applications/page");
+  const { cleanup, fireEvent, render, screen, act } = await loadModules();
+  t.after(cleanup);
+  render(createElement(Page));
+  await screen.findAllByText("合成比赛");
+  const select = screen.getByRole("checkbox", { name: "全选当前页" });
+  fireEvent.click(select);
+  const bulk = screen.getAllByRole("button", { name: /^批量/ }) as HTMLButtonElement[];
+  assert.equal(screen.getByRole("checkbox", { name: "全选当前页" }).getAttribute("aria-checked"), "true");
+  fireEvent.click(screen.getAllByRole("button", { name: "下一页" })[0]);
+  const checkBlocked = () => {
+    assert.ok(bulk.every(button => button.disabled));
+    const toggle = screen.getByRole("button", { name: "全选当前页" }) as HTMLButtonElement;
+    assert.ok(toggle.disabled);
+    fireEvent.click(toggle);
+    fireEvent.click(bulk[0]);
+    assert.equal(writes.length, 0);
+    assert.ok(screen.getByText(/已选 0 条.*作用范围/));
+  };
+  checkBlocked();
+  await act(async () => resolvePage(new Response(null, { status: 503 })));
+  assert.ok(screen.getAllByText(/503/).length > 0);
+  checkBlocked();
+});
+
+test("application bulk submission locks synchronously against a second click and blocks single review", async t => {
+  const writes: RequestInit[] = [];
+  let finish!: (response: Response) => void;
+  globalThis.fetch = async (_input, init) => {
+    if (init?.method === "POST") {
+      writes.push(init);
+      return new Promise<Response>(resolve => { finish = resolve; });
+    }
+    return Response.json({ applications: [application], total: 1, competitionOptions: [] });
+  };
+  Object.defineProperty(win, "prompt", { configurable: true, value: () => "合成意见" });
+  const { default: Page } = await import("@/app/(dashboard)/admin/applications/page");
+  const { cleanup, fireEvent, render, screen, act } = await loadModules();
+  t.after(cleanup);
+  render(createElement(Page));
+  await screen.findAllByText("合成比赛");
+  fireEvent.click(screen.getByRole("checkbox", { name: "全选当前页" }));
+  const approve = screen.getByRole("button", { name: "批量通过" });
+  act(() => { fireEvent.click(approve); fireEvent.click(approve); });
+  assert.equal(writes.length, 1);
+  assert.deepEqual(JSON.parse(String(writes[0].body)).ids, [application.id]);
+  assert.ok(screen.getAllByRole("button", { name: /^批量/ }).every(button => button.hasAttribute("disabled")));
+  assert.ok(screen.getAllByRole("button", { name: /审核 合成比赛/ }).every(button => button.dataset.busy === "true"));
+  await act(async () => finish(Response.json({})));
+  await screen.findByText(/提交结果未确认/);
+  assert.equal(writes.length, 1);
+});
+
+test("a late applications response cannot replace the active filter or unlock malformed results", async t => {
+  let resolveOld!: (response: Response) => void;
+  globalThis.fetch = async input => String(input).includes("keyword=new")
+    ? Response.json({ applications: [null], total: 1, competitionOptions: [] })
+    : new Promise<Response>(resolve => { resolveOld = resolve; });
+  const { default: Page } = await import("@/app/(dashboard)/admin/applications/page");
+  const { cleanup, fireEvent, render, screen, act } = await loadModules();
+  t.after(cleanup);
+  render(createElement(Page));
+  const field = screen.getByRole("textbox", { name: /按比赛|Filter by competition/ });
+  fireEvent.change(field, { target: { value: "new" } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  await screen.findAllByText(/报名列表响应不完整/);
+  await act(async () => resolveOld(Response.json({ applications: [application], total: 1, competitionOptions: [] })));
+  assert.equal(screen.queryByText("合成比赛"), null);
+  assert.ok(screen.getByRole("button", { name: "批量通过" }).hasAttribute("disabled"));
+});
+
+test("bulk review with a lost reply clears selection, reloads once and never replays the write", async t => {
+  let posts = 0, reads = 0;
+  globalThis.fetch = async (_input, init) => {
+    if (init?.method === "POST") {
+      posts++;
+      throw new TypeError("synthetic response lost");
+    }
+    reads++;
+    return Response.json({ applications: [application], total: 1, competitionOptions: [] });
+  };
+  Object.defineProperty(win, "prompt", { configurable: true, value: () => "合成意见" });
+  const { default: Page } = await import("@/app/(dashboard)/admin/applications/page");
+  const { cleanup, fireEvent, render, screen, waitFor } = await loadModules();
+  t.after(cleanup);
+  render(createElement(Page));
+  const selection = { name: /选择 合成比赛 \/ 合成学生$/ };
+  fireEvent.click((await screen.findAllByRole("checkbox", selection))[0]);
+  fireEvent.click(screen.getByRole("button", { name: "批量通过" }));
+  await waitFor(() => assert.equal(reads, 2));
+  await screen.findByText(/提交结果未确认/);
+  const checks = await screen.findAllByRole("checkbox", selection);
+  assert.ok(checks.every(check => check.getAttribute("aria-checked") === "false"));
+  assert.equal(posts, 1);
 });
 
 test("bulk COMMIT_UNCERTAIN reports confirmed count and does not replay the command", async () => {
