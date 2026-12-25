@@ -99,7 +99,6 @@ export const applicationSubmissionSchema = applicationFieldsSchema.extend({
 }).superRefine((value, ctx) => {
   if (value.mode === "team") {
     if (!value.teamName) ctx.addIssue({ code: "custom", path: ["teamName"], message: "团队报名必须填写团队名称。" });
-    if (!value.teamMembers?.length) ctx.addIssue({ code: "custom", path: ["teamMembers"], message: "团队报名至少填写 1 名队员信息。" });
   } else if (value.teamMembers?.length || value.teamName) {
     ctx.addIssue({ code: "custom", path: ["teamMembers"], message: "个人报名不能包含团队信息。" });
   }

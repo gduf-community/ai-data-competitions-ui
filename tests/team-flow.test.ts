@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TeamCard } from "../src/components/teams/team-card";
-import { teamSummarySchema, teamListSchema, myTeamsSchema, personalTeamApplicationListSchema, verifiedTeamFormSchema, createTeamSchema, teamDetailSchema, canApplyToTeam, formatTeamTime } from "../src/lib/contracts/teams";
+import { teamSummarySchema, teamListSchema, myTeamsSchema, personalTeamApplicationListSchema, verifiedTeamFormSchema, createTeamSchema, teamDetailSchema, canApplyToTeam, canRegisterTeam, formatTeamTime } from "../src/lib/contracts/teams";
 import { useIsMobile } from "../src/hooks/use-mobile";
 import { createTeamCommand } from "../src/hooks/use-team-command";
 import { HttpRequestError } from "../src/lib/http-client";
@@ -65,6 +65,22 @@ test("team cards keep article semantics, status and the return filters in detail
     assert.ok(html.includes(`href="/teams/${teamId}?${filters.replaceAll("&", "&amp;")}"`));
     assert.ok(html.includes(label));
     assert.ok(html.includes(status === "recruiting" ? "bg-emerald-500/10" : "bg-sky-500/10"));
+  }
+});
+
+test("captain registration follows the confirmed roster, current limits and legacy defaults", () => {
+  const captain = { id: "a", name: "队长", role: "captain" };
+  const member = { id: "b", name: "成员", role: "member" };
+  const base = { team, enabled: true, inWindow: true, isCaptain: true, isMember: true,
+    profileComplete: true, applications: [], members: [captain, member] };
+  const solo = { ...base, team: { ...team, memberCount: 1 }, members: [captain] };
+  assert.equal(canRegisterTeam(teamDetailSchema.parse(base)), true);
+  assert.equal(canRegisterTeam(teamDetailSchema.parse(solo)), false);
+  assert.equal(canRegisterTeam(teamDetailSchema.parse({ ...solo, minTeamSize: 1, minCapacity: 2 })), true);
+  for (const change of [{ minTeamSize: 3 }, { isCaptain: false }, { enabled: false }, { inWindow: false },
+    { team: { ...team, effectiveCapacity: 1 } }, { team: { ...team, status: "frozen" } },
+    { team: { ...team, memberCount: 3 } }]) {
+    assert.equal(canRegisterTeam(teamDetailSchema.parse({ ...base, ...change })), false);
   }
 });
 

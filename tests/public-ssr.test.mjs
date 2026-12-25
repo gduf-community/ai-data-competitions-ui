@@ -491,6 +491,12 @@ test("registration uses the competition policy even when there are no team creat
   assert.match(await render(), /普通报名表/);
   competition.status = "registration_open";
   assert.match(await render({ teamId: "t" }), /已确认队伍报名表/);
+  detail.minTeamSize = competition.minTeamSize = 3;
+  assert.doesNotMatch(await render({ teamId: "t" }), /已确认队伍报名表/);
+  detail.minTeamSize = competition.minTeamSize = 1;
+  detail.team.memberCount = 1;
+  detail.members.pop();
+  assert.match(await render({ teamId: "t" }), /已确认队伍报名表/);
   detail.isCaptain = false;
   assert.match(await render({ teamId: "t" }), /仅队长/);
   competition.registrationMode = "individual";

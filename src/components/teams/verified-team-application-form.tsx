@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { verifiedTeamFormSchema } from "@/lib/contracts/teams";
+import { teamSizeError, verifiedTeamFormSchema } from "@/lib/contracts/teams";
+import type { Competition } from "@/lib/types";
 import { Form } from "@/components/ui/form";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,15 +22,16 @@ export function buildVerifiedTeamSubmission(values: Values, team: { id: string; 
     selectedSubTrack: team.selectedSubTrack ?? undefined, statement: values.statement, advisors: values.advisors,
   };
 }
-export function VerifiedTeamApplicationForm({ competitionId, team, members, advisorsRequired, maxAdvisors, registrationId, initialData }: {
-  competitionId: string;
+export function VerifiedTeamApplicationForm({ competition, team, members, registrationId, initialData }: {
+  competition: Pick<Competition, "id" | "minTeamSize" | "maxTeamSize" | "advisorsRequired" | "maxAdvisors">;
   team: { id: string; name: string; version: number; selectedSubTrack: string | null };
   members: Array<{ name: string; role: "captain" | "member" }>;
-  advisorsRequired: boolean; maxAdvisors: number;
   registrationId?: string; initialData?: Values;
 }) {
   const router = useRouter();
   const command = useTeamCommand(router.refresh);
+  const { advisorsRequired = false, maxAdvisors = 5 } = competition;
+  const sizeError = teamSizeError(members.length, competition);
   const schema = useMemo(() => verifiedTeamFormSchema(advisorsRequired, maxAdvisors), [advisorsRequired, maxAdvisors]);
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: initialData ?? { statement: "", advisors: [] } });
   return <Card asChild className="gap-5 p-5"><section>
@@ -42,13 +44,15 @@ export function VerifiedTeamApplicationForm({ competitionId, team, members, advi
       <Link className="inline-flex min-h-11 items-center underline" href={"/teams/" + encodeURIComponent(team.id)}>返回队伍管理</Link>
     </div>
     <Form {...form}><form className="space-y-5" onSubmit={form.handleSubmit(async values => {
-      const payload = buildVerifiedTeamSubmission(values, team, registrationId ? undefined : competitionId);
+      if (sizeError) return;
+      const payload = buildVerifiedTeamSubmission(values, team, registrationId ? undefined : competition.id);
       const result = await command.run<{ application: { id: string } }>(registrationId ? "/api/applications/" + encodeURIComponent(registrationId) : "/api/applications", payload, registrationId ? "PUT" : "POST");
       if (result) router.push("/me/applications/" + encodeURIComponent(result.application.id));
     })}>
       <fieldset className="min-w-0 space-y-5" disabled={command.pending}>
         <TeamRegistrationFields advisorsRequired={advisorsRequired} maxAdvisors={maxAdvisors} />
-        <Button className="min-h-11" loading={command.pending} disabled={members.length < 2} type="submit">{command.pending ? "正在提交…" : registrationId ? "重新提交报名" : "确认名单并提交报名"}</Button>
+        {sizeError && <p role="alert">{sizeError}</p>}
+        <Button className="min-h-11" loading={command.pending} disabled={Boolean(sizeError)} type="submit">{command.pending ? "正在提交…" : registrationId ? "重新提交报名" : "确认名单并提交报名"}</Button>
       </fieldset>
       <CommandFeedback {...command} />
     </form></Form>

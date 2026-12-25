@@ -10,8 +10,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getWebSession as auth } from "@/lib/web-session";
-import { getCompetitionById } from "@/lib/web-data";
-import { getApplicationForEdit } from "@/lib/web-data";
+import { getApplicationForEdit, getCompetitionById } from "@/lib/web-data";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -87,13 +86,12 @@ export default async function ApplicationEditPage({ params }: PageProps) {
           </Card>
 
           {application.membershipSource === "verified_team" ? application.teamId && application.teamVersion ? <VerifiedTeamApplicationForm
-            competitionId={competition.id} registrationId={id}
+            key={session.user.id + ":" + id} competition={competition} registrationId={id}
             team={{ id: application.teamId, name: application.teamName ?? "已确认队伍", version: application.teamVersion, selectedSubTrack: application.selectedSubTrack }}
             members={[{ name: application.applicantName, role: "captain" }, ...application.teamMembers.map(member => ({ name: member.name, role: "member" as const }))]}
-            advisorsRequired={competition.advisorsRequired ?? false} maxAdvisors={competition.maxAdvisors ?? 5}
             initialData={{ statement: application.statement ?? "", advisors: (application.advisors ?? []).map(advisor => ({ ...advisor, phone: advisor.phone ?? "", email: advisor.email ?? "" })) }}
           /> : <p role="alert">已确认队伍的报名来源信息缺失，请返回详情后重试。</p> : <ApplicationForm
-            key={session.user.id}
+            key={session.user.id + ":" + id}
             userId={session.user.id}
             competition={competition}
             registrationId={id}

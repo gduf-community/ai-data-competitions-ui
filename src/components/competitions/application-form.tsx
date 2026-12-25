@@ -8,6 +8,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { applicationFieldsSchema, applicationTeamMemberSchema, MAX_APPLICATION_ADVISORS } from "@/lib/contracts/applications";
+import { teamSizeError } from "@/lib/contracts/teams";
 
 import type { Competition } from "@/lib/types";
 import { useI18nText } from "@/lib/i18n/client";
@@ -45,42 +46,22 @@ const applicationSchema = applicationFieldsSchema.extend({
   advisors: applicationFieldsSchema.shape.advisors.unwrap(),
 });
 
-export function createApplicationSchema(
-  advisorsRequired: boolean,
-  subTrackRequired: boolean,
-  teamMembersRequired: boolean,
-  maxAdvisors: number,
-  minTeamSize: number,
-) {
+export function createApplicationSchema(competition: Pick<Competition,
+  "advisorsRequired" | "maxAdvisors" | "subTracks" | "registrationMode" | "minTeamSize" | "maxTeamSize"
+>) {
+  const maxAdvisors = Math.min(MAX_APPLICATION_ADVISORS, competition.maxAdvisors ?? 2);
   return applicationSchema.extend({
-    advisors: advisorsRequired
-      ? applicationSchema.shape.advisors
-          .min(1, "本比赛要求至少填写一位指导老师信息")
-          .max(maxAdvisors, `指导老师最多 ${maxAdvisors} 人`)
-      : applicationSchema.shape.advisors.max(maxAdvisors, `指导老师最多 ${maxAdvisors} 人`),
+    advisors: applicationSchema.shape.advisors
+      .min(competition.advisorsRequired ? 1 : 0, "本比赛要求至少填写一位指导老师信息")
+      .max(maxAdvisors, `指导老师最多 ${maxAdvisors} 人`),
   }).superRefine((value, ctx) => {
-    if (subTrackRequired && !value.selectedSubTrack) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["selectedSubTrack"],
-        message: "请选择子赛道",
-      });
+    if (competition.subTracks.length && !competition.subTracks.includes(value.selectedSubTrack ?? "")) {
+      ctx.addIssue({ code: "custom", path: ["selectedSubTrack"], message: "请选择子赛道" });
     }
-
-    if (teamMembersRequired && !value.teamName) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["teamName"],
-        message: "团队报名必须填写团队名称",
-      });
-    }
-
-    if (teamMembersRequired && value.teamMembers.length < minTeamSize - 1) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["teamMembers"],
-        message: `团队报名至少填写 ${minTeamSize - 1} 名队员信息`,
-      });
+    if (competition.registrationMode === "team") {
+      if (!value.teamName) ctx.addIssue({ code: "custom", path: ["teamName"], message: "团队报名必须填写团队名称" });
+      const message = teamSizeError(1 + value.teamMembers.length, competition);
+      if (message) ctx.addIssue({ code: "custom", path: ["teamMembers"], message });
     }
   });
 }
@@ -137,7 +118,8 @@ function createEmptyTeamMember(): TeamMemberValues {
 export function ApplicationForm({ userId, competition, registrationId, initialData }: ApplicationFormProps) {
   const { tt } = useI18nText();
   const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
+  const submittingRef = useRef<AbortController | null>(null);
+  const initializedDraft = useRef<string | null>(null);
   const teamAddButtonRef = useRef<HTMLButtonElement>(null);
   const advisorAddButtonRef = useRef<HTMLButtonElement>(null);
   const teamDeleteButtonRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -149,7 +131,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
     : `application-draft:${userId}:${competition.id}`;
   const isTeamMode = competition.registrationMode === "team";
   const advisorsRequired = competition.advisorsRequired ?? false;
-  const maxAdvisors = Math.min(MAX_APPLICATION_ADVISORS, Math.max(1, competition.maxAdvisors ?? 2));
+  const maxAdvisors = Math.min(MAX_APPLICATION_ADVISORS, competition.maxAdvisors ?? 2);
   const maxTeamSize = Math.max(1, competition.maxTeamSize ?? (isTeamMode ? 5 : 1));
   const maxAdditionalMembers = Math.max(0, maxTeamSize - 1);
   const initialSelectedSubTrack = initialData?.selectedSubTrack?.trim() ?? "";
@@ -173,10 +155,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
     [initialData],
   );
 
-  const schema = useMemo(
-    () => createApplicationSchema(advisorsRequired, competition.subTracks.length > 0, isTeamMode, maxAdvisors, competition.minTeamSize ?? 2),
-    [advisorsRequired, competition.subTracks.length, isTeamMode, maxAdvisors],
-  );
+  const schema = useMemo(() => createApplicationSchema(competition), [competition]);
 
   const form = useForm<ApplicationValues>({
     resolver: zodResolver(schema),
@@ -192,6 +171,8 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
     control: form.control,
     name: "advisors",
   });
+  const teamError = form.formState.errors.teamMembers;
+  const teamErrorMessage = teamError?.root?.message ?? teamError?.message;
 
   const removeTeamMember = (index: number) => {
     const nextId =
@@ -237,9 +218,16 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
   }, [draftStorageKey, form, isTeamMode, competition.subTracks]);
 
   useEffect(() => {
+    if (initializedDraft.current === draftStorageKey) return;
+    initializedDraft.current = draftStorageKey;
     form.reset(defaultValues);
     if (!isEditMode) restoreDraft(true);
-  }, [defaultValues, form, isEditMode, restoreDraft]);
+  }, [defaultValues, draftStorageKey, form, isEditMode, restoreDraft]);
+
+  useEffect(() => () => {
+    submittingRef.current?.abort();
+    submittingRef.current = null;
+  }, [draftStorageKey]);
 
   const saveDraft = () => {
     const current = form.getValues();
@@ -289,12 +277,6 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
 
   const onSubmit = async (values: ApplicationValues) => {
     if (submittingRef.current) return;
-    if (isTeamMode && values.teamMembers.length > maxAdditionalMembers) {
-      form.setError("teamMembers", {
-        message: `队伍总人数不能超过 ${maxTeamSize} 人`,
-      });
-      return;
-    }
 
     const normalizedSelectedSubTrack = values.selectedSubTrack?.trim() ?? "";
     const selectedSubTrack = competition.subTracks.includes(normalizedSelectedSubTrack)
@@ -310,18 +292,15 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
         : "/api/applications";
     const method = shouldCreateNewRegistration ? "POST" : isEditMode ? "PUT" : "POST";
 
-    submittingRef.current = true;
-    setSubmitting(true);
     const controller = new AbortController();
+    submittingRef.current = controller;
+    setSubmitting(true);
     const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
     try {
       const payload = await requestJSON<{ application?: { id: string } }>(url, {
         method,
         signal: controller.signal,
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        json: {
           competitionId: competition.id,
           competitionTitle: competition.title,
           applicantName: values.applicantName,
@@ -337,35 +316,41 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
           teamMembers: isTeamMode ? values.teamMembers : [],
           advisors: values.advisors.length > 0 ? values.advisors : [],
           mode: competition.registrationMode,
-        }),
+        },
       });
+      if (submittingRef.current !== controller) return;
+      const applicationId = payload?.application?.id;
+      if (typeof applicationId !== "string" || !applicationId.trim() || (method === "PUT" && applicationId !== registrationId)) {
+        throw new TypeError("报名响应缺少匹配的报名编号。");
+      }
 
       if (isEditMode) {
         if (shouldCreateNewRegistration) {
           toast.success("已新增新的子赛项报名，原报名记录已保留。", {
-            description: `新报名编号：${payload.application?.id ?? "已创建"}`,
+            description: `新报名编号：${applicationId}`,
           });
         } else {
           toast.success("报名信息修改成功，已提交审核。");
         }
       } else {
         toast.success("报名提交成功", {
-          description: `报名编号：${payload.application?.id ?? "已创建"}`,
+          description: `报名编号：${applicationId}`,
         });
       }
       if (removeSafeStorageItem(draftStorageKey) === false) {
         toast.error("报名已提交，但本地草稿未能删除，请手动清除");
       }
       if (isEditMode) {
-        router.push(`/me/applications/${payload.application?.id ?? registrationId}`);
+        router.push(`/me/applications/${encodeURIComponent(applicationId)}`);
         router.refresh();
         return;
       }
       form.reset(defaultValues);
     } catch (error) {
+      if (submittingRef.current !== controller) return;
       const unconfirmed =
         isAbortError(error) ||
-        (error instanceof HttpRequestError && error.status >= 500) ||
+        (error instanceof HttpRequestError && (error.status < 400 || error.status >= 500)) ||
         error instanceof TypeError;
       const message = unconfirmed
         ? "提交结果未确认，请先到“我的报名”核对后再重试"
@@ -377,8 +362,10 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
       toast.error(message);
     } finally {
       window.clearTimeout(timeoutId);
-      submittingRef.current = false;
-      setSubmitting(false);
+      if (submittingRef.current === controller) {
+        submittingRef.current = null;
+        setSubmitting(false);
+      }
     }
   };
 
@@ -544,7 +531,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
                     <div>
                       <p className="text-sm font-semibold">队员信息</p>
                       <p className="text-xs text-muted-foreground">
-                        队长统一为同组成员报名，至少添加 {(competition.minTeamSize ?? 2) - 1} 名队员。
+                        {competition.minTeamSize === 1 ? "本比赛允许队长单人报名。" : `队长统一为同组成员报名，至少添加 ${(competition.minTeamSize ?? 2) - 1} 名队员。`}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         当前比赛每队最多 {maxTeamSize} 人（含队长）。
@@ -684,9 +671,9 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
                       </div>
                     </div>
                   ))}
-                  {form.formState.errors.teamMembers?.message ? (
+                  {teamErrorMessage ? (
                     <p className="text-sm text-destructive" role="alert">
-                      {form.formState.errors.teamMembers.message as string}
+                      {teamErrorMessage}
                     </p>
                   ) : null}
                 </div>
