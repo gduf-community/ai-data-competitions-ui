@@ -11,6 +11,8 @@ import {
 import { confirmI18n, useI18nText } from "@/lib/i18n/client";
 import { toast } from "@/lib/i18n/toast";
 import { formatNoticeDate } from "@/lib/notice-format";
+import type { NoticeLastOperator } from "@/lib/admin-notice-operator";
+import { createNoticeLastOperatorColumn } from "@/components/admin/notice-last-operator-column";
 import { requestJSON } from "@/lib/http-client";
 import { useEditorRequests } from "@/hooks/use-editor-requests";
 import { useJSONResource } from "@/hooks/use-json-resource";
@@ -42,6 +44,7 @@ interface NoticeRecord {
   competition: string;
   status: NoticeStatus;
   updatedAt: string;
+  lastOperator?: NoticeLastOperator | null;
   content?: string;
   excerpt?: string;
 }
@@ -250,6 +253,7 @@ export default function AdminNoticesPage() {
         <Badge variant="outline">{statusLabelMap[row.original.status]}</Badge>
       ),
     },
+    createNoticeLastOperatorColumn<NoticeRecord>(),
     {
       accessorKey: "updatedAt",
       header: "更新时间",
