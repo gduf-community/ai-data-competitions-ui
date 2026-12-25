@@ -9,6 +9,7 @@ import {
   formatNoticeLastOperator,
   type NoticeLastOperator,
 } from "../src/lib/admin-notice-operator";
+import { createNoticeLastOperatorColumn } from "../src/components/admin/notice-last-operator-column";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "http://localhost:3000",
@@ -85,7 +86,7 @@ test("formatNoticeLastOperator renders system and unknown fallbacks accurately",
   );
 });
 
-test("AdminDataTable renders lastOperator column across user/system/unknown rows and pagination without leaking PII", async () => {
+test("AdminDataTable renders shared notice lastOperator column across user/system/unknown rows and pagination without leaking email", async () => {
   const { render, fireEvent, cleanup } = await import("@testing-library/react");
   const { AdminDataTable } = await import("../src/components/admin/admin-data-table");
 
@@ -93,15 +94,21 @@ test("AdminDataTable renders lastOperator column across user/system/unknown rows
     id: string;
     title: string;
     updatedAt: string;
-    lastOperator?: NoticeLastOperator | null;
+    lastOperator?: (NoticeLastOperator & { email?: string }) | null;
   }
 
+  const syntheticEmail = "admin-leak-check@example.test";
   const rows: RowItem[] = [
     {
       id: "n-1",
       title: "初赛通知",
       updatedAt: "2026-12-20T08:30:00.000Z",
-      lastOperator: { id: "u-1", name: "很长的学院管理员姓名测试字符", kind: "user" },
+      lastOperator: {
+        id: "u-1",
+        name: "很长的学院管理员姓名测试字符",
+        kind: "user",
+        email: syntheticEmail,
+      },
     },
     {
       id: "n-2",
@@ -119,19 +126,7 @@ test("AdminDataTable renders lastOperator column across user/system/unknown rows
 
   const columns: ColumnDef<RowItem>[] = [
     { accessorKey: "title", header: "通知标题" },
-    {
-      id: "lastOperator",
-      accessorFn: (row) => formatNoticeLastOperator(row.lastOperator),
-      header: "操作人",
-      cell: ({ row }) => {
-        const label = formatNoticeLastOperator(row.original.lastOperator);
-        return createElement(
-          "span",
-          { className: "block max-w-[10rem] truncate text-sm text-foreground", title: label },
-          label,
-        );
-      },
-    },
+    createNoticeLastOperatorColumn<RowItem>(),
     {
       accessorKey: "updatedAt",
       header: "更新时间",
@@ -153,6 +148,9 @@ test("AdminDataTable renders lastOperator column across user/system/unknown rows
     assert.ok(view.getByText("操作人"));
     const longOperator = view.getByTitle("很长的学院管理员姓名测试字符");
     assert.equal(longOperator.textContent, "很长的学院管理员姓名测试字符");
+    // While page 1 with the synthetic email operator is visible, verify name renders and email never leaks.
+    assert.equal(view.container.textContent?.includes(syntheticEmail), false);
+    assert.equal(view.container.textContent?.includes("@"), false);
     assert.ok(view.getByTitle("系统"));
     assert.equal(view.queryByText("历史遗留通知"), null);
 
@@ -161,7 +159,6 @@ test("AdminDataTable renders lastOperator column across user/system/unknown rows
     fireEvent.click(nextButton);
     assert.ok(view.getByText("历史遗留通知"));
     assert.equal(view.getByTitle("未知").textContent, "未知");
-    assert.equal(view.container.textContent?.includes("@"), false);
   } finally {
     cleanup();
   }

@@ -56,7 +56,7 @@ export function StaggerChildren({
       {React.Children.map(children, (child) => {
         if (!React.isValidElement(child)) return child;
         return (
-          <motion.div variants={itemVariants(prefersReducedMotion ? 0 : duration)}>{child}</motion.div>
+          <motion.div className="motion-reduce:transform-none!" variants={itemVariants(prefersReducedMotion ? 0 : duration)}>{child}</motion.div>
         );
       })}
     </motion.div>
