@@ -276,6 +276,7 @@ export const hallOfFameMilestoneCreateRequestSchema = z
     eventType: hallOfFameMilestoneEventTypeSchema,
     fromLevel: hallOfFameLevelSchema.nullable(),
     toLevel: hallOfFameLevelSchema,
+    memberStatus: hallOfFameMemberStatusSchema.optional(),
     achievementYear: hallOfFameYearSchema,
     eventYear: hallOfFameYearSchema,
     reason: z
@@ -288,6 +289,10 @@ export const hallOfFameMilestoneCreateRequestSchema = z
   .refine((value) => value.achievementYear <= value.eventYear, {
     message: "进阶或入选年份不能早于取得成绩年份",
     path: ["eventYear"],
+  })
+  .refine((value) => value.eventType !== "inducted" || value.memberStatus !== undefined, {
+    message: "首次定级请选择成员身份",
+    path: ["memberStatus"],
   });
 export type HallOfFameMilestoneCreateRequest = z.infer<
   typeof hallOfFameMilestoneCreateRequestSchema

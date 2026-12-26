@@ -64,12 +64,15 @@ interface HallOfFameEditDialogProps {
 export function HallOfFameEditDialog({
   open,
   onOpenChange,
-  entry,
+  entry: initialEntry,
   onSaved,
   onRefreshEntry,
   onOpenPromote,
   onPermissionRevoked,
 }: HallOfFameEditDialogProps) {
+  // 只有管理员确认采用新版本后，才替换编辑与调级共用的成员快照。
+  const [adoptedEntry, setAdoptedEntry] = useState<AdminHallOfFameEntry | null>(null);
+  const entry = adoptedEntry ?? initialEntry;
   const isEdit = Boolean(entry);
   const currentYear = new Date().getFullYear();
 
@@ -115,9 +118,6 @@ export function HallOfFameEditDialog({
   const [bio, setBio] = useState<string>(entry?.bio ?? "");
   const [adminBio, setAdminBio] = useState<string>(entry?.adminBio ?? "");
 
-  const [activeRevision, setActiveRevision] = useState<number>(
-    entry?.revision ?? 0,
-  );
   const [hasConflict, setHasConflict] = useState(false);
   const [latestServerEntry, setLatestServerEntry] =
     useState<AdminHallOfFameEntry | null>(null);
@@ -173,9 +173,13 @@ export function HallOfFameEditDialog({
   }
 
   async function handleEditSubmit() {
-    if (!entry || submitting) return;
+    if (!entry || submitting || refreshing || hasConflict) return;
+    if (entry.revision === undefined) {
+      setErrorMessage("缺少资料版本，请刷新列表后再保存。");
+      return;
+    }
     const payloadResult = buildHallOfFameUpdatePayload({
-      expectedRevision: activeRevision,
+      expectedRevision: entry.revision,
       displayName,
       displayGrade,
       displayCollege,
@@ -240,17 +244,16 @@ export function HallOfFameEditDialog({
     }
   }
 
-  function handleAdoptLatestRevisionOnly() {
-    if (!latestServerEntry) return;
-    setActiveRevision(latestServerEntry.revision ?? activeRevision);
+  function adoptLatest(keepDraft: boolean) {
+    if (!latestServerEntry || refreshing) return;
+    setAdoptedEntry(latestServerEntry);
     setHasConflict(false);
     setLatestServerEntry(null);
     setErrorMessage("");
-    toast.info("已更新修订版本号，并保留你的当前输入内容，请确认后保存");
-  }
-
-  function handleOverwriteFormWithLatest() {
-    if (!latestServerEntry) return;
+    if (keepDraft) {
+      toast.info("已更新修订版本号，并保留你的当前输入内容，请确认后保存");
+      return;
+    }
     setDisplayName(resolveAdminEntryDisplayName(latestServerEntry));
     setDisplayGrade(latestServerEntry.displayGrade ?? "");
     setDisplayCollege(
@@ -265,16 +268,12 @@ export function HallOfFameEditDialog({
     setAwardProject(latestServerEntry.awardProject ?? "");
     setBio(latestServerEntry.bio);
     setAdminBio(latestServerEntry.adminBio ?? "");
-    setActiveRevision(latestServerEntry.revision ?? 0);
-    setHasConflict(false);
-    setLatestServerEntry(null);
-    setErrorMessage("");
     toast.info("已加载服务端最新表单内容");
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+    <Dialog open={open} onOpenChange={submitting ? undefined : onOpenChange}>
+      <DialogContent showCloseButton={!submitting} className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {isEdit ? "编辑名人堂成员资料" : "发起名人堂邀请"}
@@ -297,19 +296,19 @@ export function HallOfFameEditDialog({
                       {formatAdminHallOfFameLevelLabel(entry.level)}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      (rev.{activeRevision})
+                      (rev.{entry.revision ?? "未知"})
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     为保障等级调整与履历一致，普通编辑不可直接修改等级。
                   </p>
                 </div>
-                {onOpenPromote ? (
+                {onOpenPromote && entry.status !== "hidden" ? (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={submitting}
+                    disabled={submitting || refreshing || hasConflict}
                     onClick={() => {
                       onOpenChange(false);
                       onOpenPromote(entry);
@@ -355,7 +354,7 @@ export function HallOfFameEditDialog({
                   {latestServerEntry ? (
                     <div className="space-y-2 rounded border border-border bg-background p-2.5 text-foreground">
                       <p className="font-medium">
-                        服务端最新版本（rev.{latestServerEntry.revision ?? 0}）：
+                        服务端最新版本（rev.{latestServerEntry.revision ?? "未知"}）：
                       </p>
                       <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
                         <span>
@@ -374,7 +373,8 @@ export function HallOfFameEditDialog({
                           type="button"
                           size="sm"
                           variant="default"
-                          onClick={handleAdoptLatestRevisionOnly}
+                          disabled={refreshing}
+                          onClick={() => adoptLatest(true)}
                           className="h-7 text-xs"
                         >
                           采用新版本号并保留当前草稿
@@ -383,7 +383,8 @@ export function HallOfFameEditDialog({
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={handleOverwriteFormWithLatest}
+                          disabled={refreshing}
+                          onClick={() => adoptLatest(false)}
                           className="h-7 text-xs"
                         >
                           用服务端最新值重置表单

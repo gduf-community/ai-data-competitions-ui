@@ -19,7 +19,7 @@ import {
   getHallOfFameLevelMeta,
   type HallOfFameLevel,
 } from "@/lib/hall-of-fame";
-import { HttpRequestError, isAbortError } from "@/lib/http-client";
+import { HttpRequestError, isAbortError, requestJSON } from "@/lib/http-client";
 
 export interface AdminHallOfFameFilters {
   level: "all" | "unset" | "1" | "2" | "3";
@@ -208,8 +208,21 @@ export function buildHallOfFameUpdatePayload(input: {
   return { ok: true, data: parsed.data };
 }
 
+export async function withdrawHallOfFameInvitation(
+  entry: Pick<AdminHallOfFameEntry, "id" | "revision">,
+) {
+  if (entry.revision === undefined) {
+    throw new Error("缺少资料版本，请刷新列表后再撤回邀请。");
+  }
+  await requestJSON(`/api/admin/hall-of-fame/${encodeURIComponent(entry.id)}`, {
+    method: "DELETE",
+    json: { expectedRevision: entry.revision },
+  });
+}
+
 export function buildHallOfFameMilestonePayload(input: {
   fromLevel: HallOfFameLevel | null;
+  memberStatus?: HallOfFameMemberStatus;
   toLevel: HallOfFameLevel;
   achievementYear: number;
   eventYear: number;
@@ -222,6 +235,7 @@ export function buildHallOfFameMilestonePayload(input: {
   const parsed = hallOfFameMilestoneCreateRequestSchema.safeParse({
     eventType,
     fromLevel: input.fromLevel,
+    ...(eventType === "inducted" ? { memberStatus: input.memberStatus } : {}),
     toLevel: input.toLevel,
     achievementYear: input.achievementYear,
     eventYear: input.eventYear,
