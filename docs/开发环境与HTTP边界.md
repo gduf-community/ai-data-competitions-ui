@@ -1,19 +1,5 @@
 # 开发环境与 HTTP 边界
 
-## 安全态势性能行为（2026-12-04）
-
-[useSituationData](../src/components/security/use-situation-data.ts)继续以五路 all-or-error 读取初始化/刷新；SSE 展示按 250ms 合批，后台页改为 1000ms 并暂停 15 秒 overview 轮询，恢复可见时刷新完整快照。保留原生 EventSource 重连、200 条上限、刷新与卸载取消。API 重新检查当前会话/权限，Last-Event-ID 续读使用精确时间戳与 ID；客户端合批不改变服务端日志持久化或授权。
-
-[实时日志](../src/components/security/security-situation-dashboard.tsx)只挂载当前屏幕断点的可视行；200 条示例在 380px 视口下只构造桌面 10 行或移动 6 张卡片。完整路径和原因仍可在事件追踪详情查看。[地图](../src/components/security/security-attack-map.tsx)每挂载画布初始化一次、卸载销毁；数据更新单独 setOption，保留缩放/漫游。切地图只换配置，全屏打开时暂停背景画布更新；地图资源失败和 resize 仍保留。
-
-ECharts 通过[按需注册模块](../src/components/security/map-echarts.ts)动态加载 lines、effectScatter、geo、tooltip 与 CanvasRenderer。独立 esbuild 生产模块产物五轮交替比较，gzip 为 383,565 → 170,373 字节；这是 ECharts 模块包体，未等同于 Next 路由总包体或首屏时间。[生命周期/可视行](../tests/security-map-lifecycle.test.ts)及[流与请求生命周期](../tests/security-situation-presentation.test.ts)覆盖 50 次地图数据更新不重建、单布局可视行、300 条突发一次提交、前后台切换、过期读取和清理；实际浏览器绘制成本、网络断线和生产 p95 仍需另行验收。无新增 Web 环境变量或依赖，行为影响开发与生产。
-
-功能治理新增 `pnpm verify:feature`，复用现有 Node/pnpm 和 API 合成 HTTP harness；固定 `playwright-core` 仅为开发依赖，浏览器通过 `TEST_BROWSER_EXECUTABLE` 显式指定现有 Chrome/Chromium。需要 API checkout 的 `TEST_API_DIRECTORY`、本机合成 `TEST_DATABASE_URL`，工件保存在忽略的 `.verification`。这些变量只用于开发/CI 验收，不进入生产服务配置；步骤见[测试与验收](测试与验收.md#功能验收入口与社团操作图)。
-
-2026-10-21的ECS部署、事故恢复与配置交接见[历史记录](阿里云ECS部署.md)；当前线上版本需独立核验。
-
-概览/入口核对：2026-11-18，Web main `099da0af7082808bc3b80604844ea27cd30f5ade`、API main `46933d828c3a58fbd12b2712e6ad5a60fde2452d`；历史执行记录保留原版本和日期。变量来自 [.env.example](../.env.example)、[传输配置](../src/lib/web-transport.ts) 和 [proxy](../src/proxy.ts)。本文提供开发/联调方法，生产密钥与真实运行材料保存在受限环境。
-
 ## 工具链和两个运行进程
 
 工具链与依赖版本以 [package.json](../package.json) 为准。冻结安装并执行 `pnpm check:framework`；CI、manifest 与包管理版本检查见[CI 文档](./CI与构建.md)。不要为文档示例重生成锁文件。
@@ -43,7 +29,7 @@ ECharts 通过[按需注册模块](../src/components/security/map-echarts.ts)动
 
 | 行为 | public | trusted |
 | --- | --- | --- |
-| 公开 JSON | 仅 server-only 白名单读取 | SSR 读取仍受 API 当前权限/公开资格约束 |
+| 公开 JSON | SSR 白名单读取，浏览器可读取已发布通知 | SSR 读取仍受 API 当前权限/公开资格约束 |
 | 浏览器素材/官网/通知跳转 | 显式 GET/HEAD 例外 | 同一策略允许项加业务接口 |
 | 浏览器业务 JSON/写入 | 不允许，BFF 404 | 逐路径/方法允许，最终由 API 授权 |
 | 身份 Cookie / Set-Cookie | 不转发 | 按传输策略转发 |
@@ -78,16 +64,6 @@ BFF 读取先核对规范 Host；写入核对 Origin，缺失时检查 Referer �
 
 详细方法、DTO 和二进制/SSE 处理见[HTTP 参考](./HTTP接口参考.md)。SSR `no-store` 与请求内 cache() 不等于没有 API 内部缓存；以各侧实际合同分别判断。
 
-## 生产配对与验证边界
-
-当前 main/production Git 引用曾同步，不能据此证明平台实例、迁移、S3 或真机已验收。两仓 GitHub CD 已停止，不等于平台自己的自动部署设置已改变。实际发布由维护者按受控窗口配对切换，绑定精确 Web/API SHA、运行配置和 artifact；旧 Web 不发服务凭据，新 Web 依赖当前年份/搜索/社团合同，不能混配。
-
-API 应仅私网可达，Web 不直连数据库/对象存储管理端；入口头覆盖、跨项目私网、egress、HTTPS/Cookie/SSE 与独立回滚均需真实平台证据。Zeabur Server Firewall 的 ingress 规则不等于 service/container egress 隔离。平台与迁移说明见[API 运行拆分](https://github.com/gduf-community/competition-Q-A-website/blob/main/docs/Web与API运行拆分.md)。
-
-历史依赖升级与 `tar@7.5.22` 打包适配记录保留在 Git/PR；当前脚本不依赖 Next 私有 compiled/tar。安装、产物、配对 HTTP、浏览器和生产结果分别记录，见[测试与验收](./测试与验收.md)。
-
-返回[文档入口](./README.md)。
-
 ## 注册邮件状态确认
 
 注册验证码使用原POST路径，新增Accept: application/x-ndjson。服务器输出sending才显示“服务器开始投送”；仅收到sent末事件才显示“验证码发出”，不能将HTTP200当作成功。API以Zeabur同一邮件ID的sent/delivered状态确认发出，不保证收件箱送达。
@@ -104,4 +80,6 @@ API 应仅私网可达，Web 不直连数据库/对象存储管理端；入口�
 
 上传默认总时限：API UPLOAD_TIMEOUT_SECONDS=1200，Web BFF_UPLOAD_TIMEOUT_SECONDS=1260，外层上传专用读取时限建议至少1320秒，使API先取消存储、清理临时文件并释放槽，BFF随后兜底。自定义配置必须保留该先后顺序；不能沿用120秒外层超时。仅上传位置可关闭nginx请求缓冲并使用HTTP/1.1，避免额外整包落盘；2026-10-21部署记录中的正式nginx已采用该参数，准确配置与验收边界见[部署记录](./阿里云ECS部署.md)。
 
-API #162 第二阶段同步修复认证/Schema/HTML 与工具传递依赖；全依赖审计、CodeQL、Gitleaks 和入口继承见[CI 门禁](./CI与构建.md)。影响开发/CI 及未来构建，本次不部署、不改变生产实例，无新增业务环境变量。
+## 生产配对
+
+API 应仅私网可达。Web 不直连数据库或对象存储管理端。核对[入口头覆盖和源站隔离](https://github.com/gduf-community/competition-Q-A-website/blob/main/docs/公开门户运行边界.md)、[CI 产物](./CI与构建.md)及[ECS 部署记录](./阿里云ECS部署.md)。

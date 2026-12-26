@@ -1,44 +1,17 @@
 # Web 历史归档
 
-[2026-12-04 Agent 文字消融评分](./records/agent-context-ablation-2026-12-04.json)：原基线九次隔离试次、预注册裁剪规则与审计限制；不代表当前 PR 或生产状态的验证。
+[设计原稿和社团意见](../设计与调研.md) · [分仓前 README](./records/README-2026-10-07前.md) · [Agent 文字消融记录](./records/agent-context-ablation-2026-12-04.json)
 
-归档日期：2026-10-07。材料保留原阶段任务编号、伴随 SHA、测试记录与手动晋级设计，不是现行部署操作说明。
+## 阶段方案与验证
 
-- [原 README](./records/README-2026-10-07前.md)：Web 迁移、入口、图片、产物与已退役的 CD 设计。
+- [名人堂](https://github.com/gduf-community/ai-data-competitions-ui/blob/c9e033a69f943ca5118d570490a24fe28be8ac3a/docs/名人堂改造开发计划.md) · [赛事分析](https://github.com/gduf-community/ai-data-competitions-ui/blob/c9e033a69f943ca5118d570490a24fe28be8ac3a/docs/竞赛数据分析页面重建计划.md) · [荣誉图片与分页](https://github.com/gduf-community/ai-data-competitions-ui/blob/c9e033a69f943ca5118d570490a24fe28be8ac3a/docs/荣誉展示图片加载与分页计划.md)
+- [移动端](https://github.com/gduf-community/ai-data-competitions-ui/blob/c9e033a69f943ca5118d570490a24fe28be8ac3a/docs/移动端适配与验证记录.md) · [荣誉墙性能评估](https://github.com/gduf-community/ai-data-competitions-ui/blob/c9e033a69f943ca5118d570490a24fe28be8ac3a/docs/荣誉展示主线程动画与字体评估.md) · [配对验收](https://github.com/gduf-community/ai-data-competitions-ui/tree/c9e033a69f943ca5118d570490a24fe28be8ac3a/docs/verification)
 
-现行能力见[功能介绍](../功能介绍.md)，运行见[环境与 HTTP 边界](../开发环境与HTTP边界.md)，检查与停止 CD 见[CI](../CI与构建.md)。Web 主导的历史设计、模板评估、调研及社团意见原稿现已归入本仓，按主题见[设计与调研](../设计与调研.md)。跨栈业务/数据原稿、私有安全与运维报告继续由 [API 归档](https://github.com/gduf-community/competition-Q-A-website/tree/main/docs/archive)维护。
+## 设计示意与历史截图
 
-返回[文档入口](../README.md)。
-
-## 从 API 迁入的历史正文与附件
-
-以下保留原日期、方案和旧阶段语义。当前实现及已退役能力先核对[功能介绍](../功能介绍.md)。
-
-- [plans/homepage-migration-plan.md](<./plans/homepage-migration-plan.md>)
-- [plans/next_discussion_platform模板评估与吸收方案.md](<./plans/next_discussion_platform模板评估与吸收方案.md>)
-- [plans/plan-hall-of-fame.md](<./plans/plan-hall-of-fame.md>)
-- [plans/sql查询台前端设计.md](<./plans/sql查询台前端设计.md>)
-- [plans/图片懒加载.md](<./plans/图片懒加载.md>)
-- [plans/态势感知地图.md](<./plans/态势感知地图.md>)
-- [plans/看板优化.md](<./plans/看板优化.md>)
-- [plans/首屏简化方案.md](<./plans/首屏简化方案.md>)
-- [plans/首页视觉升级与四大社团展示页计划.md](<./plans/首页视觉升级与四大社团展示页计划.md>)
-- [plans/首页门面化改版方案.md](<./plans/首页门面化改版方案.md>)
-- [records/页面结构与用户流程-分仓前.md](<./records/页面结构与用户流程-分仓前.md>)
-- [records/组件选型与分层策略-分仓前.md](<./records/组件选型与分层策略-分仓前.md>)
-- [records/视觉与交互规范-分仓前.md](<./records/视觉与交互规范-分仓前.md>)
-- [records/浏览器兼容策略与测试基线-分仓前.md](<./records/浏览器兼容策略与测试基线-分仓前.md>)
-- [records/管理台使用手册-分仓前.md](<./records/管理台使用手册-分仓前.md>)
-- [records/技术选型与模板映射-分仓前.md](<./records/技术选型与模板映射-分仓前.md>)
-- [reference-inputs/四大社团修改意见/修改(3).docx](<./reference-inputs/四大社团修改意见/修改(3).docx>)
-- [reference-inputs/四大社团修改意见/爪哇与ACM修改.docx](<./reference-inputs/四大社团修改意见/爪哇与ACM修改.docx>)
-- [reference-inputs/四大社团修改意见/竞赛平台补充(2).docx](<./reference-inputs/四大社团修改意见/竞赛平台补充(2).docx>)
-- [reference-inputs/四大社团修改意见/量化投资.md](<./reference-inputs/四大社团修改意见/量化投资.md>)
-- [reference-inputs/四大社团.txt](<./reference-inputs/四大社团.txt>)
-- [plans/个人中心与名人堂联动方案.md](<./plans/个人中心与名人堂联动方案.md>)：Web 所属章节；API 配套部分见稿首。
-- [plans/图片压缩算法.md](<./plans/图片压缩算法.md>)：Web 所属章节；API 配套部分见稿首。
-- [plans/反调试.md](<./plans/反调试.md>)：Web 所属章节；API 配套部分见稿首。
-- [plans/waf规则集并入方案.md](<./plans/waf规则集并入方案.md>)：Web 所属章节；API 配套部分见稿首。
-- [plans/数据看板搭建.md](<./plans/数据看板搭建.md>)：Web 所属章节；API 配套部分见稿首。
-- [plans/模糊搜索.md](<./plans/模糊搜索.md>)：Web 所属章节；API 配套部分见稿首。
-- [records/态势感知.md](<./records/态势感知.md>)：Web 所属章节；API 配套部分见稿首。
+- [品牌示意](../assets/brand-banner.svg) · [比赛列表示意](../assets/preview-competitions.svg) · [首页示意](../assets/preview-home.svg)
+- [后台](../pr-assets/hall-of-fame-ux/admin-hall-of-fame.png) · [公开名人堂](../pr-assets/hall-of-fame-ux/hall-of-fame.png) · [人物奖项](../pr-assets/hall-of-fame-ux/profile-awards.png) · [人物资料](../pr-assets/hall-of-fame-ux/profile.png) · [登录](../pr-assets/hall-of-fame-ux/sign-in.png)
+- [管理员单独联系](../pr-assets/messaging/admin.png) · [桌面收件箱](../pr-assets/messaging/inbox.png) · [审核中联系报名人](../pr-assets/messaging/registration.png) · [报名审核](../pr-assets/messaging/review-contact.png) · [发送消息](../pr-assets/messaging/review-mobile.png) · [已登录的导航栏](../pr-assets/messaging/review-navigation.png) · [队长待审卡片](../pr-assets/messaging/review-pending.png) · [手机组队咨询](../pr-assets/messaging/team-mobile.png)
+- [手机荣誉展示](../pr-assets/ui-reuse/awards-mobile.jpg) · [报名群体分布](../pr-assets/ui-reuse/distribution.jpg) · [深色个人中心](../pr-assets/ui-reuse/my-teams-dark.jpg) · [队伍广场](../pr-assets/ui-reuse/teams.jpg)
+- [赛事证书桌面](../screenshots/awards-competition-desktop.png) · [赛事证书手机](../screenshots/awards-competition-mobile.png) · [布局桌面](../screenshots/awards-layout-desktop.png) · [布局手机](../screenshots/awards-layout-mobile.png) · [年度总览桌面](../screenshots/awards-overview-desktop.png) · [年度总览手机](../screenshots/awards-overview-mobile.png)
+- [历史分页桌面截图](../screenshots/issue-21-pagination-desktop.png) · [窄屏截图](../screenshots/issue-21-pagination-mobile.png) · [桌面态势截图](../screenshots/performance-situation-desktop-20261204.png) · [390px 态势截图](../screenshots/performance-situation-mobile-20261204.png)
