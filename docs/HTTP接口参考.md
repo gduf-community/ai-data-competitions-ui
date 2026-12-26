@@ -1,4 +1,52 @@
-# Web HTTP 接口参考
+# Web HTTP 消费契约
+
+## 先选择调用入口
+
+| 调用方 | 使用入口 | 可访问范围 |
+| --- | --- | --- |
+| 浏览器组件 | 同源 `/api/...`，JSON 优先用 `requestJSON`，上传用 `fetchWithCsrf` | 必须命中 BFF 的路径和方法策略；完整业务要求 trusted 模式 |
+| Server Component / 服务端数据函数 | `readAPI`、`readOptionalAPI` 或 `web-data.ts` 的适配函数 | public 只允许公开读取策略；trusted 可带当前会话读取业务数据 |
+| Web 页面入口检查 | `proxy.ts` → API `/api/web/access?path=...` | Web 内部服务调用，浏览器 BFF 不开放此路径 |
+
+源码：[BFF](<../src/app/api/[...path]/route.ts>)、[传输策略](../src/lib/web-transport.ts)、[SSR 客户端](../src/lib/web-api.ts)、[数据适配](../src/lib/web-data.ts)、[浏览器客户端](../src/lib/http-client.ts)、[页面 proxy](../src/proxy.ts)。运行配置见[开发环境与 HTTP 边界](./开发环境与HTTP边界.md)。
+
+API 路径和方法从 [API 仓库](https://github.com/gduf-community/competition-Q-A-website)运行 `node scripts/check-docs.mjs --facts` 查询。浏览器能否访问由 [hasBrowserApiCapability](../src/lib/web-transport.ts) 判定，公开 SSR 另查 `permittedPublicServerRead`。公开预览可读取已发布通知、允许的素材和跳转，不能登录或写入。Auth.js 的 catch-all 只允许策略列出的子路径。
+
+`[id]`、`[slug]` 等是路径占位符，实际请求须编码 ID。表中的 GET 对应 BFF 通常同时允许 HEAD；源站如何生成 HEAD 由对应 GET/框架处理，不代表新增业务操作。OPTIONS 虽由 catch-all 导出，当前策略没有允许项，返回 404。
+
+## 请求、会话与错误约定
+
+- 普通请求体用 `application/json`；表单上传用 `FormData`，不要手填 multipart 的 Content-Type/boundary。响应包裹按接口分别为 `data`、`application`、`competitions` 等，没有统一的 `{code,data}` 成功封装。
+- 浏览器不发送服务 Bearer。Web 从运行时创建 `Authorization`，不转发浏览器自带的 Authorization；仅 trusted 转发会话 Cookie 和上游 Set-Cookie。会话签名、权限、对象归属和状态转换由 API 再次校验。
+- trusted BFF 要求 Host 等于配置的 Web host；写请求要求 Origin，缺失时使用 Referer 的 origin。业务 CSRF 使用 `competition_csrf_token` Cookie 与 `x-csrf-token` 头；`fetchWithCsrf` 仅在同源写入且 Cookie 存在时补头，不负责获取缺失令牌。Auth.js 登录/退出另使用其自身 CSRF 流程。
+- `requestJSON` 的请求体类型、空载荷及错误/取消行为由[客户端](../src/lib/http-client.ts)与[编译期和运行时回归](../tests/http-client.test.ts)定义；测试类型检查已接入 `pnpm typecheck`。泛型仍是消费端声明，不是运行时响应校验。
+- `readAPI<T>` 使用 `no-store`、手动重定向和 15 秒超时；`readOptionalAPI` 只将 404 变成 null，详情页自行决定是否调用 `notFound()`。`getWebSession` 仅把 401 视为匿名，其余服务故障继续抛出。
+- BFF 保留上游状态、流式 body、下载响应头和重定向；API 同源的 Location 改写到 Web origin。SSE、multipart 和多 Set-Cookie 按传输策略转发，不能一律调用 `response.json()`。
+
+| 状态/来源 | 典型含义 | Web 处理 |
+| --- | --- | --- |
+| BFF 404 | 当前模式、路径或方法不在策略中 | 先核对调用入口，不视为业务对象不存在 |
+| BFF 403 | trusted Host/Origin/Referer 不符 | 检查规范 origin 与代理配置 |
+| API 400 / 422 | 参数或字段不合法 | 读取 `message`，有 `field` 时定位表单字段，保留输入 |
+| API 401 / 403 | 未登录、无权限或对象范围不符 | 按页面流程登录/展示拒绝；不要重试绕过权限 |
+| API 404 | 对象不存在或当前不可见 | 详情页显示不可见；素材保留文字与失败状态 |
+| API 409 | 状态或版本冲突 | 保留编辑，重新读取核对；不要覆盖服务端版本 |
+| API 410 | 旧社团审核/授权写入口退役 | 转向当前工作台或用户授权入口 |
+| API 429 | 限流 | 尊重 `Retry-After`（若返回），给出稍后重试 |
+| API 501 | 安全动作没有真实执行器 | 明确未执行，不能显示动作成功 |
+| BFF 502 / API 503 / 5xx | 传输失败、服务未就绪或内部故障 | 提示服务错误及可操作重试，不伪装成空列表 |
+
+错误体至少按实际返回检查 `message?`，部分接口只有 `code`；社团可带 `code`/`field`，搜索有专门错误码。配置解析发生在 BFF relay 的 try 之前，非法运行配置可能形成框架错误，不能全部归为 502。公开错误不输出内部日志或响应中的敏感数据。
+
+## 账号、通知与安全
+
+学生注册、本人资料提供的学号与报名申请人/队员表单均要求恰好 9 位 ASCII 字母/数字，拒绝前后空格、换行和特殊字符；资料空值/未提供保留原可选语义。API 是最终校验边界，教师注册、历史数据、身份和唯一性规则不变。
+
+通知 GET `/api/notices/[id]/open` 仅检查有效性并跳转，不再保存已读或点击。显式已读继续 POST `/api/me/notices/read`，Web 复用 requestJSON 自动附加 CSRF/Origin 所需头，keepalive 保留导航时的请求机会。导航链接与公开 BFF 白名单保持原路径/方法。
+
+密码重置后所有旧 Cookie（包括其他设备）失效，需要重新登录。安全中心 SSE 最多 60 秒并按既有客户端重连，API 持续复核权限/账号/会话版本和到期时间；每进程每用户最多 2 条、总计 50 条。统计响应保留 DTO，但不返回具名用户意向；数据规模/超时或忙碌返回 503/Retry-After，不展示截断统计。精确 API 实现和迁移见 [API 认证模块](https://github.com/gduf-community/competition-Q-A-website/blob/main/docs/modules/认证与会话.md)。
+
+白名单表单通过 `POST /api/admin/security/actions` 创建 `{actionType:"allow_ip",targetType:"ip",targetValue,reason,ttlSeconds}`；响应 `{action}` 的 pending 仅表示待另一位管理员复核，不增加本地白名单。旧 `POST /api/admin/security/ip-whitelist` 也改为返回 `{action,pendingApproval:true}`，不再返回 `{item}` 或立即生效。默认/最大期限 24 小时，从创建时计，执行不延长；execute/rollback 仅支持 allow_ip/ip，分别要求 pending/success。本人自批 403、状态/到期冲突 409、未接执行器 501；必需审计失败不提交实际变更，JSON 正文实际流超过 1 MiB 拒绝。
 
 ## 私信
 
@@ -41,83 +89,6 @@
 
 报名沿用 POST /api/applications 和 PUT /api/applications/{id}。已确认队伍使用 teamId、expectedTeamVersion 及表单内容，成员身份不可由客户端指定。区分 verified_team 和 legacy_manual 来源。报名详情、补交和管理审核看历史快照，当前账号资料修改不覆盖既有快照。
 
-## API #162 第三阶段配套（2026-12-09）
-
-白名单表单通过 `POST /api/admin/security/actions` 创建 `{actionType:"allow_ip",targetType:"ip",targetValue,reason,ttlSeconds}`；响应 `{action}` 的 pending 仅表示待另一位管理员复核，不增加本地白名单。旧 `POST /api/admin/security/ip-whitelist` 也改为返回 `{action,pendingApproval:true}`，不再返回 `{item}` 或立即生效。默认/最大期限 24 小时，从创建时计，执行不延长；execute/rollback 仅支持 allow_ip/ip，分别要求 pending/success。本人自批 403、状态/到期冲突 409、未接执行器 501；必需审计失败不提交实际变更，JSON 正文实际流超过 1 MiB 拒绝。两仓配对交付，生产未操作，页面行为见[用户流程](./页面结构与用户流程.md)。
-
-## API #162 第一阶段配套（2026-10-26）
-
-学生注册、本人资料提供的学号与报名申请人/队员表单均要求恰好 9 位 ASCII 字母/数字，拒绝前后空格、换行和特殊字符；资料空值/未提供保留原可选语义。API 是最终校验边界，教师注册、历史数据、身份和唯一性规则不变。
-
-通知 GET `/api/notices/[id]/open` 仅检查有效性并跳转，不再保存已读或点击。显式已读继续 POST `/api/me/notices/read`，Web 复用 requestJSON 自动附加 CSRF/Origin 所需头，keepalive 保留导航时的请求机会。导航链接与公开 BFF 白名单保持原路径/方法。
-
-密码重置后所有旧 Cookie（包括其他设备）失效，需要重新登录。安全中心 SSE 最多 60 秒并按既有客户端重连，API 持续复核权限/账号/会话版本和到期时间；每进程每用户最多 2 条、总计 50 条。统计响应保留 DTO，但不返回具名用户意向；数据规模/超时或忙碌返回 503/Retry-After，不展示截断统计。精确 API 实现和迁移见 [API 认证模块](https://github.com/gduf-community/competition-Q-A-website/blob/main/docs/modules/认证与会话.md)。生产未部署，须与 API 0037 迁移后配对验收。
-
-
-官方获奖名单通过 `parseOfficialAwardList` 验证 API 的 competitionId/items/rowCount/summary/hasMore/nextCursor/permissions；成员 displayName/identityState/snapshotSource 转换为页面字段，已核实人数读取 verifiedPersonCount。接口没有赛事 facets、草稿数或 lastUpdatedAt，页面不伪造这些数据；年份/赛道支持直接输入，等级使用规范枚举。操作权限仅来自 API 的 permissions，每次写入仍由 API 复核。
-
-更正 PATCH 使用 `{expectedVersion,reason,fields,members,advisors}`，成员为 operation=create/update/remove 命令；更新只发送用户实际更改的字段，新增用 officialName，展示名更新用 displayName。老师的完整目标列表使用 decision=manual/displayName，既有老师保留 advisorId，新老师省略 ID；省略未修改的学院可保留服务端快照。409 等到新响应返回后再启用提交，基线/草稿/最新版三方比较保留并发新增与未改字段，同名老师按 ID 区分。
-
-409 的回填绑定本次 refreshKey，旧列表响应不能解除等待；读取失败或记录离开筛选时保留输入并禁写，可重试读取。选择「载入最新值」也会更新比较基线，并保留更正原因。更正/撤销在同一事件内也只发送一个命令；切记录/关闭后的晚到结果不能关闭新弹窗。取消浏览器请求不撤销服务器已经完成的事务，失败后不自动重试写入。
-
-官方获奖导出在 BFF 转发前验证 MIME、规范 Content-Disposition 与起始签名（CSV UTF-8 BOM / XLSX ZIP local header）。仅预读签名所需前缀，原字节依序转发，失败或取消会取消上游；不读取整份文件，也不据此证明 ZIP 完整性或内容语义。
-
-官方名单和本人奖状成员的动态 UUID 段使用 Zod 的 RFC 9562 正则，与 API 的 `z.uuid()` 输入域一致（大小写、v1–8、nil/max）。路径和方法仍逐项白名单，业务接口仍要求 trusted；有效 UUID 不代表对象存在或已获授权。
-
-概览/入口核对：2026-11-18，Web main `099da0af7082808bc3b80604844ea27cd30f5ade`、API main `46933d828c3a58fbd12b2712e6ad5a60fde2452d`；历史执行记录保留原版本和日期。本文记录 Web 使用的请求、响应与传输限制；后端内部实现、数据库和运维操作由私有 API 文档维护。示例均为合成数据。
-
-名人堂新邀请/照片/三级展示的Web合同已实现，但API业务PR #205–#210仍开放。以下新字段/路径为配对要求，新增路径在末尾核对表标为“待API合入”；旧API main合同不因此自动升级，三级开关默认关闭。
-
-## 先选择调用入口
-
-| 调用方 | 使用入口 | 可访问范围 |
-| --- | --- | --- |
-| 浏览器组件 | 同源 `/api/...`，JSON 优先用 `requestJSON`，上传用 `fetchWithCsrf` | 必须命中 BFF 的路径和方法策略；完整业务要求 trusted 模式 |
-| Server Component / 服务端数据函数 | `readAPI`、`readOptionalAPI` 或 `web-data.ts` 的适配函数 | public 只允许公开读取策略；trusted 可带当前会话读取业务数据 |
-| Web 页面入口检查 | `proxy.ts` → API `/api/web/access?path=...` | Web 内部服务调用，浏览器 BFF 不开放此路径 |
-
-源码：[BFF](<../src/app/api/[...path]/route.ts>)、[传输策略](../src/lib/web-transport.ts)、[SSR 客户端](../src/lib/web-api.ts)、[数据适配](../src/lib/web-data.ts)、[浏览器客户端](../src/lib/http-client.ts)、[页面 proxy](../src/proxy.ts)。运行配置见[开发环境与 HTTP 边界](./开发环境与HTTP边界.md)。
-
-**API 有一个路由，不代表浏览器可以访问它。** 例如 `/api/competitions`、`/api/questions` 和 `/api/homepage` 的 JSON 由 Web 服务端读取；浏览器通过页面导航取得 HTML/RSC。public 模式的浏览器例外只有素材读取、比赛官网跳转和通知打开跳转。
-
-`[id]`、`[slug]` 等是路径占位符，实际请求须编码 ID。表中的 GET 对应 BFF 通常同时允许 HEAD；源站如何生成 HEAD 由对应 GET/框架处理，不代表新增业务操作。OPTIONS 虽由 catch-all 导出，当前策略没有允许项，返回 404。
-
-## 官方获奖正式名单、更正/撤销与文件流
-
-trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和撤销POST四种精确路径/方法；competitionId与awardId为UUID。HEAD、导入/消歧/确认/汇总等其他路径未开放，public仍404。API逐请求复核当前身份和同比赛有效授权，服务Token不授予用户业务权限。已有单赛事页面，完整导入向导仍待交付。
-
-列表参数为year/level/subTrack/q/sort/cursor/limit；兼容awardYear/levelCode，但别名不能并用，重复/未知参数400。q是字面子串，`%/_/反斜线`不作为通配符。summary中的awardCount/memberCount/verifiedPersonCount/unverifiedMemberCount是当前筛选总量，rowCount是本页奖项数；items一奖一项，含明确学生与老师，老师不计学生人次。未知快照null、学号掩码，同名不推断人物身份。默认limit50、最多100；nextCursor/hasMore只支持按游标前进，换筛选从第一页重查，不提供任意页跳转。
-
-导出必填format=csv|xlsx和view=award|member，筛选/排序与列表一致，不接受cursor/limit。award一奖一行，member一学生一行且重复awardId；最多500奖项或5000学生，超限413、不截断。导出可含授权范围内完整学号，不含电话/邮箱；浏览器不要把具名结果或文件写入localStorage。空结果仍有固定表头；更正/撤销后查询与下载由同一有效集合生成。
-
-下载先检查状态、Content-Type和Content-Disposition，再消费Response.body/blob；JSON错误不能作为文件。CSV为`text/csv; charset=utf-8`、UTF-8 BOM；XLSX严格为`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，不接受application/octet-stream。固定文件名`official-awards-{competitionId}-{view}.{format}`，Disposition同时含quoted filename与UTF-8 filename*，API中和所有表格公式文本。BFF在任何文件字节转发前检查协议，MIME/文件名/Disposition异常502；合法文件原样流转并强制private/no-store，保留X-Request-Id。授权/持久审计失败503不出文件；401/403/400/413/429按状态呈现，不自动重试。
-
-以上是当前Web消费合同；页面实现与文件传输均已进入主线，Web不访问数据库。实际部署版本与生产验收另行记录。两仓PR记录精确配对SHA与真实文件流回归；本地HTTP不等于完整浏览器或线上验收。
-
-## 请求、会话与错误约定
-
-- 普通请求体用 `application/json`；表单上传用 `FormData`，不要手填 multipart 的 Content-Type/boundary。响应包裹按接口分别为 `data`、`application`、`competitions` 等，没有统一的 `{code,data}` 成功封装。
-- 浏览器不发送服务 Bearer。Web 从运行时创建 `Authorization`，不转发浏览器自带的 Authorization；仅 trusted 转发会话 Cookie 和上游 Set-Cookie。会话签名、权限、对象归属和状态转换由 API 再次校验。
-- trusted BFF 要求 Host 等于配置的 Web host；写请求要求 Origin，缺失时使用 Referer 的 origin。业务 CSRF 使用 `competition_csrf_token` Cookie 与 `x-csrf-token` 头；`fetchWithCsrf` 仅在同源写入且 Cookie 存在时补头，不负责获取缺失令牌。Auth.js 登录/退出另使用其自身 CSRF 流程。
-- `requestJSON` 的请求体类型、空载荷及错误/取消行为由[客户端](../src/lib/http-client.ts)与[编译期和运行时回归](../tests/http-client.test.ts)定义；测试类型检查已接入 `pnpm typecheck`。泛型仍是消费端声明，不是运行时响应校验。
-- `readAPI<T>` 使用 `no-store`、手动重定向和 15 秒超时；`readOptionalAPI` 只将 404 变成 null，详情页自行决定是否调用 `notFound()`。`getWebSession` 仅把 401 视为匿名，其余服务故障继续抛出。
-- BFF 保留上游状态、流式 body、下载响应头和重定向；API 同源的 Location 改写到 Web origin。SSE、multipart 和多 Set-Cookie 按传输策略转发，不能一律调用 `response.json()`。
-
-| 状态/来源 | 典型含义 | Web 处理 |
-| --- | --- | --- |
-| BFF 404 | 当前模式、路径或方法不在策略中 | 先核对调用入口，不视为业务对象不存在 |
-| BFF 403 | trusted Host/Origin/Referer 不符 | 检查规范 origin 与代理配置 |
-| API 400 / 422 | 参数或字段不合法 | 读取 `message`，有 `field` 时定位表单字段，保留输入 |
-| API 401 / 403 | 未登录、无权限或对象范围不符 | 按页面流程登录/展示拒绝；不要重试绕过权限 |
-| API 404 | 对象不存在或当前不可见 | 详情页显示不可见；素材保留文字与失败状态 |
-| API 409 | 状态或版本冲突 | 保留编辑，重新读取核对；不要覆盖服务端版本 |
-| API 410 | 旧社团审核/授权写入口退役 | 转向当前工作台或用户授权入口 |
-| API 429 | 限流 | 尊重 `Retry-After`（若返回），给出稍后重试 |
-| API 501 | 安全动作没有真实执行器 | 明确未执行，不能显示动作成功 |
-| BFF 502 / API 503 / 5xx | 传输失败、服务未就绪或内部故障 | 提示服务错误及可操作重试，不伪装成空列表 |
-
-错误体至少按实际返回检查 `message?`，部分接口只有 `code`；社团可带 `code`/`field`，搜索有专门错误码。配置解析发生在 BFF relay 的 try 之前，非法运行配置可能形成框架错误，不能全部归为 502。公开错误不输出内部日志或响应中的敏感数据。
-
 ## 公开门户：SSR 读取合同
 
 下列 JSON 路由供 Web 服务端调用，浏览器 BFF 不开放（官网跳转单列在素材节）。DTO 字段定义在 [public-portal](../src/lib/contracts/public-portal.ts)、[portal](../src/lib/contracts/portal.ts)、[profiles](../src/lib/contracts/profiles.ts)、[clubs](../src/lib/contracts/clubs.ts)、[questions](../src/lib/contracts/questions.ts)。
@@ -148,7 +119,7 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 
 合同中的社团/经验 `Date` 是适配后的本地类型，JSON 时间仍为字符串或 null；`web-data.ts` 显式恢复其日期。其他 DTO 的字符串时间按各自定义消费，不能对整个响应盲目转 Date。
 
-比赛、问答的参数边界、排序、错误码与示例见[搜索协议](./搜索协议.md)。A/B/C已分别消费聚合与最多24条证书分页，旧详情/长廊接口保留；获奖年度优先/比赛年份回退、跨年度赛事去重、数字分页/兼容游标、等级筛选及状态契约见[荣誉计划](./荣誉展示图片加载与分页计划.md)。
+比赛与问答的查询参数、排序和错误码见[搜索协议](./搜索协议.md)。荣誉聚合与分页见[成果与奖状](https://github.com/gduf-community/competition-Q-A-website/blob/main/docs/modules/成果与奖状.md)。
 
 ## 登录与注册
 
@@ -255,9 +226,13 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 
 保存/发布顺序：POST 创建得到 ID/revision → 必要时 PATCH 得到新 revision → POST publish 携带该 revision。已发布内容 PATCH 保持公开；已下线内容保存仍私有，重新公开须显式 publish。发布失败保留已存草稿，原样重试可只重试 publish，避免重复创建。409 `VERSION_CONFLICT` 保留用户输入并要求重新读取核对；422 可带 `field=coverImage`。
 
-第五轮配对 API 收紧创建重放：同 commandId、同请求仅在原记录仍为 revision=1 的 draft 时返回原记录；后续编辑/发布后重放返回 409，Web 用 commandId（即内容 ID）读取最新版并核对，不自动换 ID 重建。创建/保存/状态命令返回本次事务快照，不能在 COMMIT 后补读他人版本。Web 409 读取 GET 的 `{data,canEdit}`，只在可编辑、版本有效且用户明确核对后更新本地 revision；重基保留未保存修改、吸收未编辑字段，之后 PATCH 只发送差异。读取失败保留全部输入，可再读；核对后又有并发仍须 409。字段、路径和 DTO 不变，创建重放条件收紧需要配对集成。
+同 commandId、同请求仅在原记录仍为 revision=1 的 draft 时返回原记录；后续编辑/发布后重放返回 409，Web 用 commandId（即内容 ID）读取最新版并核对，不自动换 ID 重建。创建/保存/状态命令返回本次事务快照，不能在 COMMIT 后补读他人版本。Web 409 读取 GET 的 `{data,canEdit}`，只在可编辑、版本有效且用户明确核对后更新本地 revision；重基保留未保存修改、吸收未编辑字段，之后 PATCH 只发送差异。读取失败保留全部输入，可再读；核对后又有并发仍须 409。字段、路径和 DTO 不变，创建重放条件收紧需要配对集成。
 
 旧 `/api/me/clubs/...` 仍有兼容读取/写路由，但 Web 新流程使用 admin 工作台。submit/withdraw 与旧治理 review 在鉴权后返回 410 `WORKFLOW_RETIRED`；旧社团管理员 POST/DELETE 绑定返回 410 `ASSIGNMENT_ENTRY_RETIRED`。`/api/me/clubs/[slug]/contents/[id]/publish` 虽在 API 存在，浏览器策略不开放；使用 admin publish。不要把 BFF 允许转发退役方法解读为功能仍可用。
+
+## 官方获奖
+
+单赛查询、字段、权限、文件流和版本冲突见[官方获奖名单](./官方获奖名单.md)。
 
 ## 管理台其他合同
 
@@ -341,7 +316,39 @@ trusted BFF当前开放单赛事名单GET、导出GET、单奖项更正PATCH和�
 
 社团封面 UI 接受 PNG/JPEG/WebP、最大 5 MiB；头像和奖状分别走上节专用入口，不能将其 field 名 file 与通用上传的 files 混用。API 返回的素材 URL 是可见性/版本合同的一部分，不自行拼对象桶地址或重算 version。上传图片经 [LazyFillImage](../src/components/shared/lazy-fill-image.tsx) 直接同源读取，绕过 Next 图片优化缓存；静态外部图才按 next.config 的远程域配置优化。
 
-### 最小调用示例
+## 个人成果和荣誉检索（#23、#50）
+
+`GET /api/me/award-certificates` 只读当前账号的上传记录及已核验且审核通过的团队成果。`awards[]` 新增 `competitionYear` 和 `competitionHref`，链接只指向可用的站内比赛。缺失或不可用时两者均为 `null`，保留原证书和赛名。成员只读，审核备注仅对上传者返回。
+
+`GET /api/awards?search=1` 与 `GET /api/hall-of-fame?search=1` 采用[搜索协议](./搜索协议.md)。响应含 `items[{item, score, matchedFields}]`、`total` 和 `query`。证书另返回 `filters`，可按 `year`、`competitionId` 和多值 `levels` 或 `excludeLevels` 过滤，包含和排除不能混用。搜索结果不返回证书图片。非法参数返回 400，读取失败单独提示。未传 `search` 的名单和长廊合同不变。
+
+## 荣誉详情与可选尺寸（#182/#64）
+
+公开首页、C/个人当前页和D可选返回imageSources，每条为maxDimension（320/960/1920处理上限，非实际宽度）与已校验imageUrl。旧imageUrl兼容，A/B仍无图片字段。兼容地址被当前资格过滤为空时，卡片和详情仍使用 DTO 中剩余的合格候选，不从对象 key 推导地址。`/api/awards/[id]`非法UUID/无公开记录404，真实数据库异常为Guard500；Web数据错误与图片占位分别处理。
+
+## 赛事分析
+
+### 赛事趋势
+
+GET /api/admin/analytics/competitions/:id/trend 只读取首次提交历史。daily 按上海日界返回新增、累计、可恢复的当前有效人数与下钻区间。lifecycle 只列已观察 τ、窗口累计 count 及可选最终比例 fraction。公开时间缺失时无法计算时滞。availableWindows 列明可选窗口，选定版本时同时传 episodeId 和 windowVersion。下钻沿用 snapshotToken 和 API 提供的 firstFrom（含）、firstTo（不含）。
+
+### 群体分布
+
+GET /api/admin/analytics/competitions/:id/distribution 返回 byGrade、byMajor 和 joint。构成读取 count 和 share，平台率读取 rateNumerator、populationCount 和 platformParticipationRate。当前平台总体使用 current-profile，分母为零显示不适用。只在独立读取能力有效时传递 drilldownFilter 和 snapshotToken，平台率下钻附 populationGroup=true。
+
+### 参赛人员
+
+以 /api/admin/analytics/competitions/:id/participants 为前缀。GET 供不含姓名的列表；页面用 POST /query 传相同平铺筛选、精确姓名和 cursor，默认每页 20 人。POST /detail 带 participantId、snapshotToken 与原筛选，POST /export 携带筛选和快照，仅下载 API 审计通过的 XLSX。姓名、参与者标识和游标不进入页面 URL。403 清除人员，409 从概况重新下钻，413 缩小范围，429、503 不自动重试。
+
+### 多赛事比较
+
+GET /api/admin/analytics/compare 用逗号分隔的 ids 和 countingBasis 获取 2–10 场完整授权赛事。每场含独立窗口与资格说明、相同口径的规模、已观察生命周期和三类群体分布。未提供的最终占比不补零。
+
+### 跨赛关联
+
+GET /api/admin/analytics/relations 接收 ids、countingBasis，最多 20 场。nodes/pairs 含对角与空并集语义，Web 利用同一份值展示对称矩阵、表格和不超过 190 条边的网络。仅在二者都获授权时点击读取 POST /api/admin/analytics/relations/participants，传矩阵完整选择 ids 数组，以及 leftId、rightId、snapshotToken、countingBasis、page、pageSize。
+
+## 最小调用示例
 
 服务端读取公开比赛使用 server-only helper：
 
@@ -368,182 +375,3 @@ await submitQuestionCommand({
 ```
 
 社团上传使用 `FormData.set('scope','club')`、`set('clubSlug',slug)`、`set('files',file)`，传给 `fetchWithCsrf('/api/uploads',{method:'POST',body:formData})`；先检查 response.ok，再消费 files[0].publicUrl。无登录、无 CSRF Cookie、无对应社团授权或无可用 API 都不能靠示例绕过。
-
-## 完整路径与方法核对表
-
-下表核对API main的129个Route文件及Web已消费、API尚待合入的名人堂合同路径。API方法从源码导出核对，BFF能力按当前路径/方法策略读取；标为“待API合入”的行不计入129个主线Route。它用于查漏与判断可达性，具体参数和响应以上文各模块为准；`—` 表示相应策略不开放。public SSR GET 表示读取白名单匹配，响应格式仍须按合同处理，例如官网跳转不能用 readAPI 当 JSON 解析。HEAD 仅在 BFF 策略允许该 GET 路径时随 GET 透传。可信模式的服务端读取不受 public SSR 白名单限制，但仍受 API 权限与对应方法约束。
-
-Auth.js 动态路由需按前文具体子路径使用，不可以把 catch-all 视为任意认证路径开放。旧接口退役及服务内部路由在备注中单独标明。
-
-<!-- web-api-route-matrix:start -->
-| API 路径 | API 方法 | trusted 浏览器 BFF | public 浏览器 | public SSR GET | 备注 |
-| --- | --- | --- | --- | --- | --- |
-| `/api/admin/analytics` | GET | GET/HEAD | — | — |  |
-| `/api/admin/applications` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/admin/applications/[id]` | GET | GET/HEAD | — | — |  |
-| `/api/admin/applications/[id]/review` | POST | POST | — | — |  |
-| `/api/admin/applications/export` | GET | GET/HEAD | — | — |  |
-| `/api/admin/award-certificates` | GET | GET/HEAD | — | — |  |
-| `/api/admin/award-certificates/[id]` | PATCH/DELETE | PATCH/DELETE | — | — |  |
-| `/api/admin/award-certificates/[id]/review` | POST | POST | — | — |  |
-| `/api/admin/clubs` | GET | GET/HEAD | — | — |  |
-| `/api/admin/clubs/[clubSlug]/admins` | GET/POST | GET/POST/HEAD | — | — | 旧 POST/DELETE 绑定退役；GET 保留 |
-| `/api/admin/clubs/[clubSlug]/admins/[userId]` | DELETE | DELETE | — | — | 旧 POST/DELETE 绑定退役；GET 保留 |
-| `/api/admin/clubs/[clubSlug]/contacts` | GET/PUT | GET/PUT/HEAD | — | — |  |
-| `/api/admin/clubs/[clubSlug]/contents` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/admin/clubs/[clubSlug]/contents/[id]` | GET/PATCH/DELETE | GET/PATCH/DELETE/HEAD | — | — |  |
-| `/api/admin/clubs/[clubSlug]/contents/[id]/archive` | POST | POST | — | — |  |
-| `/api/admin/clubs/[clubSlug]/contents/[id]/offline` | POST | POST | — | — |  |
-| `/api/admin/clubs/[clubSlug]/contents/[id]/publish` | POST | POST | — | — |  |
-| `/api/admin/clubs/contents` | GET | GET/HEAD | — | — |  |
-| `/api/admin/clubs/contents/[id]/archive` | POST | POST | — | — |  |
-| `/api/admin/clubs/contents/[id]/offline` | POST | POST | — | — |  |
-| `/api/admin/clubs/contents/[id]/review` | POST | POST | — | — | 鉴权后 410 WORKFLOW_RETIRED |
-| `/api/admin/competitions` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/admin/competitions/[id]` | GET/PATCH/DELETE | GET/PATCH/DELETE/HEAD | — | — |  |
-| `/api/admin/dashboard` | GET | GET/HEAD | — | — |  |
-| `/api/admin/experience-posts` | GET | GET/HEAD | — | — |  |
-| `/api/admin/experience-posts/[id]/review` | POST | POST | — | — |  |
-| `/api/admin/experience-posts/invite` | POST | POST | — | — |  |
-| `/api/admin/hall-of-fame` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/admin/hall-of-fame/[id]` | GET/PUT/DELETE | GET/PUT/DELETE/HEAD | — | — | 排除 `candidates`/`photo-requests` 保留字 |
-| `/api/admin/hall-of-fame/[id]/milestones` | POST | POST | — | — | 待API合入（名人堂业务PR #205–#210）；原子定级与进阶履历（Web #205） |
-| `/api/admin/hall-of-fame/candidates` | GET | GET/HEAD | — | — | 待API合入（名人堂业务PR #205–#210）；姓名搜索候选（Web #203） |
-| `/api/admin/hall-of-fame/photo-requests` | GET | GET/HEAD | — | — | 待API合入（名人堂业务PR #205–#210）；待审照片申请分页列表（Web #209） |
-| `/api/admin/hall-of-fame/photo-requests/[id]/preview` | GET | GET/HEAD | — | — | 待API合入（名人堂业务PR #205–#210）；UUID 路径；BFF 强制 `private, no-store` |
-| `/api/admin/hall-of-fame/photo-requests/[id]/review` | POST | POST | — | — | 待API合入（名人堂业务PR #205–#210）；UUID 路径；照片审批通过/驳回（Web #209） |
-| `/api/admin/notices` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/admin/notices/[id]` | PATCH/DELETE | PATCH/DELETE | — | — |  |
-| `/api/admin/official-awards/[awardId]` | PATCH | PATCH | — | — |  |
-| `/api/admin/official-awards/[awardId]/void` | POST | POST | — | — |  |
-| `/api/admin/official-awards/competitions/[competitionId]` | GET | GET | — | — |  |
-| `/api/admin/official-awards/competitions/[competitionId]/export` | GET | GET | — | — |  |
-| `/api/admin/official-awards/imports` | POST | — | — | — |  |
-| `/api/admin/official-awards/imports/[batchId]` | GET | — | — | — |  |
-| `/api/admin/official-awards/imports/[batchId]/commit` | POST | — | — | — |  |
-| `/api/admin/official-awards/imports/[batchId]/rows/[rowId]` | PATCH | — | — | — |  |
-| `/api/admin/official-awards/imports/[batchId]/rows/[rowId]/candidates` | GET | — | — | — |  |
-| `/api/admin/official-awards/persons/[personId]` | GET | — | — | — |  |
-| `/api/admin/official-awards/summary` | GET | — | — | — |  |
-| `/api/admin/official-awards/summary/export` | GET | — | — | — |  |
-| `/api/admin/search` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/access-policy` | GET/PATCH | GET/PATCH/HEAD | — | — |  |
-| `/api/admin/security/actions` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/admin/security/actions/[id]` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/actions/[id]/execute` | POST | POST | — | — |  |
-| `/api/admin/security/actions/[id]/rollback` | POST | POST | — | — |  |
-| `/api/admin/security/alerts` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/alerts/[id]` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/alerts/[id]/ack` | POST | POST | — | — |  |
-| `/api/admin/security/alerts/[id]/ignore` | POST | POST | — | — |  |
-| `/api/admin/security/alerts/[id]/resolve` | POST | POST | — | — |  |
-| `/api/admin/security/events` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/events/[id]` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/ip-whitelist` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/admin/security/ip-whitelist/[id]` | DELETE | DELETE | — | — |  |
-| `/api/admin/security/situation/events` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/situation/live` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/situation/map` | GET | GET/HEAD | — | — |  |
-| `/api/admin/security/situation/overview` | GET | GET/HEAD | — | — |  |
-| `/api/admin/users` | GET | GET/HEAD | — | — |  |
-| `/api/admin/users/[id]` | PATCH/DELETE | PATCH/DELETE | — | — |  |
-| `/api/applications` | POST | POST | — | — |  |
-| `/api/applications/[id]` | PUT | PUT | — | — |  |
-| `/api/applications/[id]/withdraw` | POST | POST | — | — |  |
-| `/api/auth/[...nextauth]` | GET/POST | 见认证节 | — | — | 按认证节具体子路径/方法；动态 GET/POST 非任意路径放行 |
-| `/api/auth/forgot-password` | POST | POST | — | — |  |
-| `/api/auth/register` | POST | POST | — | — |  |
-| `/api/auth/register/send-code` | POST | POST | — | — |  |
-| `/api/auth/register/teacher` | POST | POST | — | — |  |
-| `/api/auth/reset-password` | POST | POST | — | — |  |
-| `/api/awards` | GET | — | — | 是 |  |
-| `/api/awards/[id]` | GET | — | — | 是 |  |
-| `/api/awards/years` | GET | — | — | 是 |  |
-| `/api/awards/years/[year]` | GET | — | — | 是 |  |
-| `/api/awards/years/[year]/[competitionId]` | GET | — | — | 是 |  |
-| `/api/clubs` | GET | — | — | — | 当前 Web 总览使用静态配置 |
-| `/api/clubs/[slug]` | GET | — | — | 是 |  |
-| `/api/clubs/[slug]/contents` | GET | — | — | 是 |  |
-| `/api/clubs/[slug]/contents/[id]` | GET | — | — | 是 |  |
-| `/api/competitions` | GET | — | — | 是 |  |
-| `/api/competitions/[id]` | GET | — | — | — | trusted SSR 报名配置，浏览器不开放 |
-| `/api/competitions/[id]/official-link` | GET | GET/HEAD | GET/HEAD | 是 |  |
-| `/api/competitions/[id]/showcase` | GET | — | — | 是 |  |
-| `/api/hall-of-fame` | GET | — | — | 是 | 旧entries已在API main；names/level新合同待API #209合入，Web三级开关默认关闭 |
-| `/api/health` | GET | — | — | — | API 运维健康，不经 Web BFF |
-| `/api/homepage` | GET | — | — | 是 |  |
-| `/api/me/applications` | GET | GET/HEAD | — | — |  |
-| `/api/me/applications/[id]` | GET/DELETE | GET/DELETE/HEAD | — | — |  |
-| `/api/me/avatar` | POST | POST | — | — |  |
-| `/api/me/award-certificates` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/me/award-certificates/[id]` | PATCH/DELETE | PATCH/DELETE | — | — |  |
-| `/api/me/award-certificates/[id]/members` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/me/award-certificates/[id]/members/[memberId]` | DELETE | DELETE | — | — |  |
-| `/api/me/award-certificates/member-search` | GET | GET/HEAD | — | — |  |
-| `/api/me/clubs` | GET | GET/HEAD | — | — |  |
-| `/api/me/clubs/[clubSlug]/contents` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/me/clubs/[clubSlug]/contents/[id]` | GET/PATCH/DELETE | GET/PATCH/DELETE/HEAD | — | — |  |
-| `/api/me/clubs/[clubSlug]/contents/[id]/offline` | POST | POST | — | — |  |
-| `/api/me/clubs/[clubSlug]/contents/[id]/publish` | POST | — | — | — | 使用 admin publish，BFF 不开放本路径 |
-| `/api/me/clubs/[clubSlug]/contents/[id]/submit` | POST | POST | — | — | 鉴权后 410 WORKFLOW_RETIRED |
-| `/api/me/clubs/[clubSlug]/contents/[id]/withdraw` | POST | POST | — | — | 鉴权后 410 WORKFLOW_RETIRED |
-| `/api/me/competition-options` | GET | GET/HEAD | — | — |  |
-| `/api/me/experience-posts` | GET/POST | GET/POST/HEAD | — | — | 自助 POST 403，已有邀请流程另处理 |
-| `/api/me/experience-posts/[id]` | GET/PUT/DELETE | GET/PUT/DELETE/HEAD | — | — |  |
-| `/api/me/experience-posts/[id]/offline` | POST | POST | — | — |  |
-| `/api/me/experience-posts/[id]/submit` | POST | POST | — | — |  |
-| `/api/me/experience-posts/[id]/withdraw` | POST | POST | — | — |  |
-| `/api/me/hall-of-fame` | GET/POST/PUT/DELETE | GET/POST/PUT/DELETE/HEAD | — | — | 旧流程在API main；照片/同意/快照等新合同待API业务PR合入；自助POST403 |
-| `/api/me/hall-of-fame/photo-requests` | GET/POST | GET/POST/HEAD | — | — | 待API合入（名人堂业务PR #205–#210）；正式成员本人换照申请列表与发起（Web #208） |
-| `/api/me/hall-of-fame/photo-requests/[id]` | DELETE | DELETE | — | — | 待API合入（名人堂业务PR #205–#210）；UUID 路径；撤回本人 pending 换照申请（Web #208） |
-| `/api/me/notices/read` | GET/POST | GET/POST/HEAD | — | — |  |
-| `/api/me/official-awards` | GET | — | — | — |  |
-| `/api/me/official-awards/export` | GET | — | — | — |  |
-| `/api/me/profile` | GET/PUT | GET/PUT/HEAD | — | — |  |
-| `/api/me/session` | GET | GET/HEAD | — | — |  |
-| `/api/notices/[id]/open` | GET/POST | GET/POST/HEAD | GET/HEAD | — |  |
-| `/api/notices/published` | GET | GET/HEAD | GET/HEAD | 是 |  |
-| `/api/portal/assets` | GET | GET/HEAD | GET/HEAD | — |  |
-| `/api/portal/competitions/[id]` | GET | — | — | 是 |  |
-| `/api/profiles/[id]` | GET | — | — | 是 | 旧人物DTO在API main；新等级/展示照/履历字段待API #209合入 |
-| `/api/profiles/[id]/experiences/[postId]` | GET | — | — | 是 |  |
-| `/api/questions` | GET/POST | — | — | 是 | POST 兼容接口不经 BFF；命令走 /commands |
-| `/api/questions/[id]` | GET | — | — | 是 |  |
-| `/api/questions/commands` | POST | POST | — | — |  |
-| `/api/security/events/client` | POST | POST | — | — |  |
-| `/api/security/events/server` | POST | — | — | — | 服务内部接口，Web 不开放 |
-| `/api/uploads` | GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS | GET/POST/HEAD | GET/HEAD | — | GET/HEAD读取、POST上传；PUT/PATCH/DELETE显式405，OPTIONS仅204传输应答，浏览器BFF不放行这些方法 |
-| `/api/web/access` | GET | — | — | — | Web proxy 内部调用 |
-<!-- web-api-route-matrix:end -->
-
-返回[文档入口](./README.md) · [页面与流程](./页面结构与用户流程.md) · [测试与验收](./测试与验收.md)。
-
-## 个人成果和荣誉检索（#23、#50）
-
-`GET /api/me/award-certificates` 只读当前账号的上传记录及已核验且审核通过的团队成果。`awards[]` 新增 `competitionYear` 和 `competitionHref`，链接只指向可用的站内比赛。缺失或不可用时两者均为 `null`，保留原证书和赛名。成员只读，审核备注仅对上传者返回。
-
-`GET /api/awards?search=1` 与 `GET /api/hall-of-fame?search=1` 采用[搜索协议](./搜索协议.md)。响应含 `items[{item, score, matchedFields}]`、`total` 和 `query`。证书另返回 `filters`，可按 `year`、`competitionId` 和多值 `levels` 或 `excludeLevels` 过滤，包含和排除不能混用。搜索结果不返回证书图片。非法参数返回 400，读取失败单独提示。未传 `search` 的名单和长廊合同不变。
-
-## 荣誉详情与可选尺寸（#182/#64）
-
-公开首页、C/个人当前页和D可选返回imageSources，每条为maxDimension（320/960/1920处理上限，非实际宽度）与已校验imageUrl。旧imageUrl兼容，A/B仍无图片字段。兼容地址被当前资格过滤为空时，卡片和详情仍使用 DTO 中剩余的合格候选，不从对象 key 推导地址。`/api/awards/[id]`非法UUID/无公开记录404，真实数据库异常为Guard500；Web数据错误与图片占位分别处理。见[配对集成记录](./verification/issue-64.md)。
-
-### 赛事趋势（Web #155）
-
-GET /api/admin/analytics/competitions/:id/trend 只读取首次提交历史。daily 按上海日界返回新增、累计、可恢复的当前有效人数与下钻区间。lifecycle 只列已观察 τ、窗口累计 count 及可选最终比例 fraction。公开时间缺失时无法计算时滞。availableWindows 列明可选窗口，选定版本时同时传 episodeId 和 windowVersion。下钻沿用 snapshotToken 和 API 提供的 firstFrom（含）、firstTo（不含）。
-
-### 群体分布（Web #177）
-
-GET /api/admin/analytics/competitions/:id/distribution 返回 byGrade、byMajor 和 joint。构成读取 count 和 share，平台率读取 rateNumerator、populationCount 和 platformParticipationRate。当前平台总体使用 current-profile，分母为零显示不适用。只在独立读取能力有效时传递 drilldownFilter 和 snapshotToken，平台率下钻附 populationGroup=true。
-
-### 参赛人员（Web #178）
-
-以 /api/admin/analytics/competitions/:id/participants 为前缀。GET 供不含姓名的列表；页面用 POST /query 传相同平铺筛选、精确姓名和 cursor，默认每页 20 人。POST /detail 带 participantId、snapshotToken 与原筛选，POST /export 携带筛选和快照，仅下载 API 审计通过的 XLSX。姓名、参与者标识和游标不进入页面 URL。403 清除人员，409 从概况重新下钻，413 缩小范围，429、503 不自动重试。
-
-### 多赛事比较（Web #179）
-
-GET /api/admin/analytics/compare 用逗号分隔的 ids 和 countingBasis 获取 2–10 场完整授权赛事。每场含独立窗口与资格说明、相同口径的规模、已观察生命周期和三类群体分布。未提供的最终占比不补零。
-
-### 跨赛关联（Web #180）
-
-GET /api/admin/analytics/relations 接收 ids、countingBasis，最多 20 场。nodes/pairs 含对角与空并集语义，Web 利用同一份值展示对称矩阵、表格和不超过 190 条边的网络。仅在二者都获授权时点击读取 POST /api/admin/analytics/relations/participants，传矩阵完整选择 ids 数组，以及 leftId、rightId、snapshotToken、countingBasis、page、pageSize。
