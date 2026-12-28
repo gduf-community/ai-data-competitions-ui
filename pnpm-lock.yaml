@@ -176,8 +176,8 @@ importers:
         specifier: 4.3.5
         version: 4.3.5
       tar:
-        specifier: 8.1.9
-        version: 8.1.9
+        specifier: 8.2.3
+        version: 8.2.3
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -3611,8 +3611,8 @@ packages:
     resolution: {integrity: sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==}
     engines: {node: '>=6'}
 
-  tar@8.1.9:
-    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   tiny-invariant@1.3.3:
@@ -7489,7 +7489,7 @@ snapshots:
 
   tapable@2.3.4: {}
 
-  tar@8.1.9: {}
+  tar@8.2.3: {}
 
   tiny-invariant@1.3.3: {}
 
