@@ -1,6 +1,8 @@
 # Web CI 与构建
 
-[工作流](../.github/workflows/ci.yml)在 push、PR 和手动触发时运行。手动配对需指定 API 的完整 `companion_api_sha`。构建使用 public 模式与合成服务凭据。普通 CI 无生产部署权限。
+[工作流](../.github/workflows/ci.yml)在 push、PR 和手动触发时运行。手动配对先校验 `companion_api_sha`，需填写 API 的 40 位小写十六进制提交 SHA。构建使用 public 模式与合成服务凭据。普通 CI 无生产部署权限。
+
+`Web build and tests` 依次显示 lint、类型检查、测试、构建、打包和探针结果。安全继承、依赖审计、Gitleaks、CodeQL 各自独立运行。查看 `Web quality and runtime artifact` 确认五项作业全部成功。任一项失败、取消或跳过都不能通过。
 
 本地先执行 `pnpm check:framework`，再执行 `pnpm run ci`。质量检查和构建顺序见 [package.json](../package.json)。[边界检查](../scripts/check-web-boundaries.mjs)限制 Web 引入后端实现和凭据。[API CI](https://github.com/gduf-community/competition-Q-A-website/blob/main/.github/workflows/ci.yml) 独立运行，确认该次使用的 Web 提交后再引用配对结果。
 
@@ -16,7 +18,7 @@ Actions 的 artifact ID/digest 与 manifest 的 payload/lock 摘要分别记录�
 
 ## 安全检查
 
-分支变基后，旧提交可能已不在任何分支的历史中。push 检查仅在本地缺少该提交时按 `github.event.before` 的完整 SHA 从 origin 补取。安全继承检查与 Gitleaks 仍使用同一基线，补取失败会中止作业。
+PR 使用目标分支的基线，push 使用推送前的提交，新建分支和手动运行使用当前提交。安全继承与 Gitleaks 共用基线选择规则。Gitleaks 对合并提交检查相对于第一父提交的差异。分支变基后，两个作业各自在本地缺少旧提交时按 `github.event.before` 的完整 SHA 从 origin 补取，补取失败会中止相应作业。
 
 安全作业基于候选提交和事件基线检查源码继承，构建与 CodeQL 检查 PR 合并候选。入口或依赖变化后，用 `node scripts/check-security.mjs snapshot` 查询摘要，在[策略](../.github/security-policy.json)逐方法登记实际控制和负向测试，指定可信基线 `SECURITY_BASE_SHA` 运行 `pnpm security:check`。修改基线不能替代审查。
 

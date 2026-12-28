@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { controls, matrix, revisionFiles, sourceGraph, checkInheritance, checkAudit, checkSarif } from "../scripts/check-security.mjs";
@@ -210,10 +210,44 @@ test("PR security workflow has isolated credentials, immutable scanners and requ
   assert.match(workflow, /git fetch [^\n]*origin "\$SECURITY_BASE_SHA"[\s\S]*?run: pnpm run security:check/);
   assert.match(workflow, /gitleaks_8\.30\.1_linux_x64/);
   assert.match(workflow, /551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb/);
-  assert.match(workflow, /check-security\.mjs sarif/);
-  assert.match(workflow, /SECURITY_RESULT/);
-  assert.match(workflow, /SAST_RESULT/);
   for (const [, ref] of workflow.matchAll(/uses:\s+[^\s@]+@([^\s#]+)/g)) assert.match(ref, /^[a-f0-9]{40}$/);
+});
+
+test("security categories run independently and every job is required even after a failure", () => {
+  const workflow = fs.readFileSync(".github/workflows/ci.yml", "utf8").replaceAll("\r\n", "\n");
+  const source = workflow.slice(workflow.indexOf("\njobs:\n"));
+  const starts = [...source.matchAll(/^  ([\w-]+):\n/gm)];
+  const jobs = Object.fromEntries(starts.map((match, index) => [match[1], source.slice(match.index, starts[index + 1]?.index)]));
+  for (const id of ["security-inheritance", "dependency-audit", "secret-scanning", "sast"]) {
+    assert.ok(jobs[id], id);
+    assert.doesNotMatch(jobs[id], /needs:/);
+    assert.doesNotMatch(jobs[id], /continue-on-error:\s*true/);
+  }
+  assert.match(jobs["security-inheritance"], /run: pnpm run security:check/);
+  assert.doesNotMatch(jobs["security-inheritance"], /pnpm audit|gitleaks|codeql-action/);
+  assert.match(jobs["dependency-audit"], /pnpm audit --json[\s\S]*?status > 1[\s\S]*?exit "\$status"[\s\S]*?pnpm run security:audit/);
+  assert.doesNotMatch(jobs["dependency-audit"], /run security:check|gitleaks|codeql-action/);
+  assert.match(jobs["secret-scanning"], /gitleaks.*git \. --log-opts="--diff-merges=first-parent \$range" --redact/);
+  assert.doesNotMatch(jobs["secret-scanning"], /pnpm|setup-node|codeql-action/);
+  assert.match(jobs.sast, /codeql-action\/analyze[\s\S]*?upload: never[\s\S]*?pnpm run security:sast/);
+  assert.doesNotMatch(workflow, /inputs\.base_sha/);
+  assert.match(jobs["security-inheritance"], /&security-base[\s\S]*?github\.event\.pull_request\.base\.sha[\s\S]*?github\.event\.before/);
+  assert.match(jobs["security-inheritance"], /&checkout-history[\s\S]*?github\.event\.pull_request\.head\.sha[\s\S]*?fetch-depth: 0[\s\S]*?&restore-base/);
+  assert.match(jobs["secret-scanning"], /env: \*security-base[\s\S]*?- \*checkout-history\s+- \*restore-base/);
+  assert.match(jobs["dependency-audit"], /github\.event\.pull_request\.head\.sha/);
+  assert.doesNotMatch(jobs.check + jobs.sast, /pull_request\.head\.sha|\*checkout-history/);
+  assert.ok(jobs.required.includes("if: ${{ always() }}"));
+  assert.match(jobs.required, /name: Web quality and runtime artifact/);
+  const requiredIds = jobs.required.match(/needs: \[([^\]]+)\]/)[1].split(",").map(id => id.trim()).sort();
+  assert.deepEqual(requiredIds, Object.keys(jobs).filter(id => id !== "required").sort());
+  assert.doesNotMatch(jobs.required, /continue-on-error/);
+  assert.ok(jobs.required.includes("JOBS: ${{ toJSON(needs) }}"));
+  const gate = jobs.required.match(/node <<'NODE'\n([\s\S]*?)\n +NODE/)[1];
+  for (const result of ["success", "failure", "skipped", "cancelled"]) {
+    const needs = { first: { result: "success" }, second: { result } };
+    const run = spawnSync(process.execPath, [], { input: gate, env: { JOBS: JSON.stringify(needs) } });
+    assert.equal(run.status, result === "success" ? 0 : 1, result);
+  }
 });
 
 test("agent guidance opt-out preserves configured browser security headers", async t => {

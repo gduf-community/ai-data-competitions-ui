@@ -27,7 +27,16 @@ test("Web CI runs automatically for pull requests and every pushed branch", () =
   assert.match(trigger, /workflow_dispatch:\n    inputs:\n      companion_api_sha:/);
   assert.match(workflow, /COMPANION_WEB_SHA: \$\{\{ inputs\.companion_api_sha \}\}/);
   assert.match(workflow, /WEB_RELEASE_MODE: public/);
-  assert.match(workflow, /run: pnpm run ci/);
+  const check = workflow.split("\n  check:\n")[1].split("\n  security-inheritance:\n")[0];
+  const { scripts, packageManager } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  const phases = [...check.matchAll(/run: pnpm (?:run )?(lint|typecheck|test|build)$/gm)].map(([, phase]) => phase);
+  assert.deepEqual(phases, ["lint", "typecheck", "test", "build"]);
+  assert.equal(scripts.ci, phases.map(phase => "pnpm " + phase).join(" && "));
+  assert.equal("pnpm@" + check.match(/version: "(\d+\.\d+\.\d+)"/)[1], packageManager);
+  assert.match(check, /node-version-file: \.node-version/);
+  assert.match(check, /pnpm install --frozen-lockfile\n +git diff --exit-code HEAD -- package.json pnpm-lock.yaml\n +pnpm run check:framework/);
+  assert.match(check, /github\.event_name == 'workflow_dispatch'[\s\S]*?\$COMPANION_WEB_SHA[\s\S]*?exit 1[\s\S]*?package-runtime\.mjs web/);
+  assert.match(check, /name: web-runtime-\$\{\{ github\.sha \}\}/);
 });
 
 test("runtime packaging produces verifiable payload and refuses environment contamination or external links", t => {
