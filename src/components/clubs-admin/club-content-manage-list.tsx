@@ -96,21 +96,23 @@ export function ClubContentManageList({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {STATUS_FILTERS.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            size="sm"
-            className="min-h-11 sm:min-h-8"
-            variant={statusFilter === option.value ? "default" : "outline"}
-            aria-pressed={statusFilter === option.value}
-            onClick={() => setStatusFilter(option.value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </div>
+      {!governance && (
+        <div className="flex flex-wrap items-center gap-2">
+          {STATUS_FILTERS.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              size="sm"
+              className="min-h-11 sm:min-h-8"
+              variant={statusFilter === option.value ? "default" : "outline"}
+              aria-pressed={statusFilter === option.value}
+              onClick={() => setStatusFilter(option.value)}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <Card className="border-dashed">
@@ -119,13 +121,15 @@ export function ClubContentManageList({
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className={governance ? undefined : "space-y-3"}>
           {filtered.map((item) => {
             const cfg = STATUS_CONFIG[item.status] ?? STATUS_CONFIG.draft;
             const isLoading = loading === item.id;
             return (
-              <Card key={item.id}>
-                <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <Card key={item.id} className={governance ? "rounded-none border-0 border-t py-0" : undefined}>
+                <CardContent className={governance
+                  ? "flex items-center gap-3 px-4 py-3"
+                  : "flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"}>
                   {isLoading ? <LoadingStatus>处理中…</LoadingStatus> : null}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -135,9 +139,11 @@ export function ClubContentManageList({
                       <h3 className="min-w-0 break-words text-sm font-semibold">
                         {item.title}
                       </h3>
-                      <Badge variant={cfg.variant} className="shrink-0 text-xs">
-                        {cfg.label}
-                      </Badge>
+                      {!governance && (
+                        <Badge variant={cfg.variant} className="shrink-0 text-xs">
+                          {cfg.label}
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       更新于 {new Date(item.updatedAt).toLocaleString("zh-CN")}
