@@ -5,7 +5,7 @@ import { ArrowLeft, Award, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { RichTextContent } from "@/components/shared/rich-text-content";
-import { getPublishedExperiencePost } from "@/lib/web-data";
+import { getPublishedExperiencePost } from "@/lib/data/profiles";
 
 interface ExperiencePostPageProps {
   params: Promise<{ id: string; postId: string }>;

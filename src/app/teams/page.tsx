@@ -7,8 +7,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
 import { TeamCard } from "@/components/teams/team-card";
-import { readAPI, WebApiError } from "@/lib/web-api";
-import { teamListSchema, teamCompetitionOptionsSchema } from "@/lib/contracts/teams";
+import { WebApiError } from "@/lib/web-api";
+import { getTeamDirectory } from "@/lib/data/teams";
 
 export const dynamic = "force-dynamic";
 export default async function TeamsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -25,8 +25,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
   }
   let result, options;
   try {
-    const [list, choices] = await Promise.all([readAPI("/api/teams?" + query), readAPI("/api/teams/competition-options")]);
-    result = teamListSchema.parse(list); options = teamCompetitionOptionsSchema.parse(choices);
+    ({ result, options } = await getTeamDirectory(query));
   } catch (error) {
     if (!(error instanceof WebApiError)) throw error;
     return <div className="space-y-4" role="alert">

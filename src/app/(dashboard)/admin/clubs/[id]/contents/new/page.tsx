@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { ClubContentEditor } from "@/components/clubs-admin/club-content-editor";
 import { clubsData } from "@/lib/data/clubs";
-import { getManagedClubs } from "@/lib/web-data";
+import { getManagedClubs } from "@/lib/data/club-content";
 
 export default async function NewClubContentPage({
   params,

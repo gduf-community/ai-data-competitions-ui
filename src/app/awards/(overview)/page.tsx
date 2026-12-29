@@ -1,7 +1,7 @@
 import { honorSearch, type HonorParams } from "@/components/marketing/award-gallery/search";
 import { GalleryFrame } from "@/components/marketing/award-gallery/frame";
 import { AwardOverview } from "@/components/marketing/award-gallery/overview";
-import { listAwardYearSummaries } from "@/lib/web-data";
+import { listAwardYearSummaries } from "@/lib/data/honors";
 
 export default async function AwardsGalleryPage({ searchParams }: { searchParams: Promise<HonorParams> }) {
   const search = await honorSearch(await searchParams);

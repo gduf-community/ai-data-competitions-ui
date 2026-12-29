@@ -8,16 +8,16 @@ import {
 } from "@/lib/safe-storage";
 
 export const NOTICE_READ_KEY = "read_notice_ids";
-export const NOTICE_READ_EVENT = "notice-read-updated";
+const NOTICE_READ_EVENT = "notice-read-updated";
+
+export function subscribeToNoticeReads(refresh: () => void) {
+  window.addEventListener(NOTICE_READ_EVENT, refresh);
+  return () => window.removeEventListener(NOTICE_READ_EVENT, refresh);
+}
 
 function notifyUpdated() {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(NOTICE_READ_EVENT));
-}
-
-function persistReadState(noticeIds: string[], userId: string) {
-  if (noticeIds.length === 0) return;
-  void requestJSON("/api/me/notices/read", { method: "POST", json: { noticeIds, expectedUserId: userId }, keepalive: true }).catch(() => undefined);
 }
 
 function normalizeUserId(userId?: string | null) {
@@ -50,42 +50,29 @@ export function parseReadNoticeIds(raw: string | null) {
   }
 }
 
-export function getReadNoticeIds(userId?: string | null): string[] {
+export function getReadNoticeSnapshot(userId?: string | null) {
   const key = getReadStateKey(userId);
-  if (!key) return [];
-  const raw = getSafeStorageItem(key);
-  if (!raw) return [];
-  return parseReadNoticeIds(raw);
+  return key ? getSafeStorageItem(key) : null;
 }
 
-export function isNoticeRead(id: string, userId?: string | null): boolean {
-  return getReadNoticeIds(userId).includes(id);
+export function getReadNoticeIds(userId?: string | null) {
+  return parseReadNoticeIds(getReadNoticeSnapshot(userId));
 }
 
 export function markNoticeRead(id: string, userId?: string | null) {
-  if (id) markNoticesRead([id], userId);
-}
+  const expectedUserId = normalizeUserId(userId);
+  const key = getReadStateKey(expectedUserId);
+  if (!id || !key || !expectedUserId) return;
 
-export function markNoticesRead(ids: string[], userId?: string | null) {
-  if (ids.length === 0) return;
-  const key = getReadStateKey(userId);
-  if (!key) return;
-
-  const current = new Set(getReadNoticeIds(userId));
-  let changed = false;
-  for (const id of ids) {
-    if (!id || current.has(id)) continue;
+  const current = new Set(getReadNoticeIds(expectedUserId));
+  if (!current.has(id)) {
     current.add(id);
-    changed = true;
-  }
-  if (!changed) {
-    persistReadState(ids, normalizeUserId(userId)!);
-    return;
-  }
-  if (setSafeStorageItem(key, JSON.stringify([...current]))) {
+    if (!setSafeStorageItem(key, JSON.stringify([...current]))) return;
     notifyUpdated();
-    persistReadState(ids, normalizeUserId(userId)!);
   }
+  void requestJSON("/api/me/notices/read", {
+    method: "POST", json: { noticeIds: [id], expectedUserId }, keepalive: true,
+  }).catch(() => undefined);
 }
 
 export function mergeReadNoticeIdsFromServer(

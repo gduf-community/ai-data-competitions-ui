@@ -1,16 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Bell } from "lucide-react";
 import Link from "next/link";
 
-import { useNoticeIdentity, usePublishedNotices } from "@/components/notifications/notice-popup";
-import {
-  getReadNoticeIds,
-  markNoticeRead,
-  NOTICE_READ_EVENT,
-} from "@/lib/notice-read-state";
-import { formatNoticeDate } from "@/lib/notice-format";
+import { useNoticeReads, usePublishedNotices } from "@/contexts/notices";
+import { markNoticeRead } from "@/lib/notice-read-state";
+import { formatNoticeDate, noticePlainText } from "@/lib/notice-format";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -18,33 +14,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-function toPlainText(content: string) {
-  return content
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
-  const { userId } = useNoticeIdentity();
-  const [readNoticeIds, setReadNoticeIds] = useState<string[]>([]);
+  const { userId, readIds } = useNoticeReads();
   const { notices, status } = usePublishedNotices();
-
-  useEffect(() => {
-    const refresh = () => {
-      setReadNoticeIds(getReadNoticeIds(userId));
-    };
-    refresh();
-    window.addEventListener(NOTICE_READ_EVENT, refresh);
-    return () => window.removeEventListener(NOTICE_READ_EVENT, refresh);
-  }, [userId]);
-
-  const readSet = useMemo(() => new Set(readNoticeIds), [readNoticeIds]);
   const unreadCount = notices.reduce(
-    (count, notice) => (readSet.has(notice.id) ? count : count + 1),
+    (count, notice) => (readIds.has(notice.id) ? count : count + 1),
     0,
   );
 
@@ -83,7 +58,7 @@ export function NotificationBell() {
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-sm font-medium leading-5">{notice.title}</p>
                   <div className="flex items-center gap-1.5">
-                    {!readSet.has(notice.id) ? (
+                    {!readIds.has(notice.id) ? (
                       <span className="size-1.5 rounded-full bg-rose-500" />
                     ) : null}
                     {notice.priority !== "normal" && (
@@ -94,13 +69,13 @@ export function NotificationBell() {
                   </div>
                 </div>
                 <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                  {toPlainText(notice.content)}
+                  {noticePlainText(notice.content)}
                 </p>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <p className="text-xs text-muted-foreground">
                     {formatNoticeDate(notice.publishedAt)}
                   </p>
-                  {!readSet.has(notice.id) ? (
+                  {!readIds.has(notice.id) ? (
                     userId ? (
                       <button
                         type="button"

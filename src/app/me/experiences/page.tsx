@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { ExperiencePostList } from "@/components/profile/experience-post-list";
-import { listMyExperiencePosts } from "@/lib/web-data";
+import { listMyExperiencePosts } from "@/lib/data/profiles";
 
 export default async function MyExperiencesPage() {
 

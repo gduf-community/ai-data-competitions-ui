@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { VerifiedTeamApplicationForm } from "@/components/teams/verified-team-application-form";
-import { readOptionalAPI } from "@/lib/web-api";
-import { canRegisterTeam, teamDetailSchema } from "@/lib/contracts/teams";
+import { getTeamDetail } from "@/lib/data/teams";
+import { canRegisterTeam } from "@/lib/contracts/teams";
 import { ApplicationForm } from "@/components/competitions/application-form";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
@@ -14,7 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getWebSession as auth } from "@/lib/web-session";
 import { canAccessDashboard } from "@/lib/auth/authorization";
 import { isCompetitionRegistrationAvailable } from "@/lib/competition-status";
-import { getCompetitionById } from "@/lib/web-data";
+import { getRegistrationCompetition } from "@/lib/data/competitions";
 
 export default async function CompetitionApplyPage({
   params, searchParams,
@@ -26,7 +26,7 @@ export default async function CompetitionApplyPage({
   const teamId = typeof query.teamId === "string" ? query.teamId : undefined;
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in?callbackUrl=" + encodeURIComponent(`/competitions/${id}/apply` + (teamId ? "?teamId=" + encodeURIComponent(teamId) : "")));
-  const competition = await getCompetitionById(id);
+  const competition = await getRegistrationCompetition(id);
 
   if (!competition) {
     notFound();
@@ -48,8 +48,7 @@ export default async function CompetitionApplyPage({
   const verifiedRequired = competition.teamRegistration === "required";
   const canApply = isCompetitionRegistrationAvailable(competition.status) &&
     (competition.registrationMode !== "team" || verifiedRequired || competition.teamRegistration === "manual");
-  const teamPayload = teamId && canApply && competition.registrationMode === "team" ? await readOptionalAPI("/api/teams/" + encodeURIComponent(teamId)) : null;
-  const teamDetail = teamPayload ? teamDetailSchema.parse(teamPayload) : null;
+  const teamDetail = teamId && canApply && competition.registrationMode === "team" ? await getTeamDetail(teamId) : null;
   const validTeam = teamDetail && teamDetail.team.competitionId === competition.id && canRegisterTeam(teamDetail);
 
 

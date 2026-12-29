@@ -13,7 +13,7 @@ import {
   HALL_OF_FAME_MEMBER_STATUS_LABELS,
   isHallOfFameHierarchyEnabled,
 } from "@/lib/hall-of-fame";
-import { getHallOfFameEntries, getHallOfFameLevelDetail } from "@/lib/web-data";
+import { getHallOfFameEntries, getHallOfFameLevelDetail } from "@/lib/data/honors";
 
 export default async function HallOfFamePage({ searchParams }: { searchParams: Promise<HonorParams> }) {
   const search = await honorSearch(await searchParams, { hall: true });

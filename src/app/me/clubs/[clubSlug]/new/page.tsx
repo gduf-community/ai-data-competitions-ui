@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import { getWebSession } from "@/lib/web-session";
-import { getManagedClubs } from "@/lib/web-data";
+import { getManagedClubs } from "@/lib/data/club-content";
 export default async function LegacyClubPage({ params }: { params: Promise<{ clubSlug: string }> }) {
   const { clubSlug } = await params;
   const target = `/admin/clubs/${clubSlug}/contents/new`;

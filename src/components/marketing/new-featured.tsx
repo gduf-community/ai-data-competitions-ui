@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 
 import { CompetitionStatusBadge } from "@/components/competitions/competition-status-badge";
-import { HomepageNotices } from "@/components/notifications/notice-popup";
+import { HomepageNotices } from "@/components/notifications/homepage-notices";
 import { Button } from "@/components/ui/button";
 import { formatCompetitionDateTime } from "@/lib/competition-date";
 import { isCompetitionRegistrationAvailable } from "@/lib/competition-status";

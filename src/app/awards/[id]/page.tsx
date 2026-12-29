@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { displayAwardLevel } from "@/lib/award-level";
-import { getVisibleAwardById } from "@/lib/web-data";
+import { getVisibleAwardById } from "@/lib/data/honors";
 
 interface AwardDetailPageProps {
   params: Promise<{ id: string }>;

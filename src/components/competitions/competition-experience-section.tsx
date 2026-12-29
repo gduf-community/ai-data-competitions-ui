@@ -3,7 +3,7 @@ import { ArrowRight, BookOpenText, Award, UserCircle2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { listPublishedPostsByCompetition } from "@/lib/web-data";
+import { getCompetitionShowcase } from "@/lib/data/competitions";
 
 interface CompetitionExperienceSectionProps {
   competitionId: string;
@@ -19,7 +19,7 @@ function toPlainText(html: string) {
 export async function CompetitionExperienceSection({
   competitionId,
 }: CompetitionExperienceSectionProps) {
-  const posts = await listPublishedPostsByCompetition(competitionId, 5).catch(() => null);
+  const posts = (await getCompetitionShowcase(competitionId).catch(() => null))?.posts.slice(0, 5);
   if (!posts) return <p role="status">经验文章暂时无法加载，请稍后刷新。</p>;
 
   return (

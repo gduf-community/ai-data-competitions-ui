@@ -6,7 +6,7 @@ import { toast } from "@/lib/i18n/toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { submitQuestionCommand } from "@/lib/http-client";
-import { usePortalSession } from "@/components/notifications/notice-popup";
+import { usePortalSession } from "@/contexts/portal-session";
 import { useRouter } from "next/navigation";
 
 interface CommentFormProps {

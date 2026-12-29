@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getManagedClubs } from "@/lib/web-data";
+import { getManagedClubs } from "@/lib/data/club-content";
 import { getWebSession } from "@/lib/web-session";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";

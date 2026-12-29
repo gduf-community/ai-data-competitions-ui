@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { usePortalSession } from "@/components/notifications/notice-popup";
+import { usePortalSession } from "@/contexts/portal-session";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";

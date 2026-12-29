@@ -3,12 +3,12 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { getRoleLabel } from "@/lib/auth/role-utils";
 import { getSessionUser } from "@/lib/web-session";
-import { listApplicationsVisibleToUser } from "@/lib/web-data";
+import { listMyApplications } from "@/lib/data/applications";
 
 export default async function MyApplicationsPage() {
   const sessionUser = await getSessionUser();
   const applications = sessionUser.id
-    ? await listApplicationsVisibleToUser()
+    ? await listMyApplications()
     : [];
 
   return (

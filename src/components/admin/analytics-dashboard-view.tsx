@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { usePortalSession } from "@/components/notifications/notice-popup";
+import { usePortalSession } from "@/contexts/portal-session";
 import {
   Bar,
   BarChart,

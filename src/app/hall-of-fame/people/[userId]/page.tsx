@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { HallOfFamePersonProfile } from "@/components/marketing/hall-of-fame-person-profile";
 import { isHallOfFameHierarchyEnabled } from "@/lib/hall-of-fame";
-import { getPublicProfile } from "@/lib/web-data";
+import { getPublicProfile } from "@/lib/data/profiles";
 
 export const dynamic = "force-dynamic";
 

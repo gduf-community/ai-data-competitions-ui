@@ -8,7 +8,7 @@ import {
   isPublicCompetitionStatus,
   toReadableCompetitionSummary,
 } from "@/lib/public-readable";
-import { listReadableCompetitionPage } from "@/lib/web-data";
+import { listReadableCompetitionPage } from "@/lib/data/competitions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

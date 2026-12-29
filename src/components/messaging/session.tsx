@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { MessageCircle } from "lucide-react";
-import { usePortalSession } from "@/components/notifications/notice-popup";
+import { usePortalSession } from "@/contexts/portal-session";
 import { Button } from "@/components/ui/button";
 import { CLIENT_SESSION_EVENT } from "@/lib/auth/client-session";
 import { unreadSchema, type MessagingAccess } from "@/lib/contracts/messages";

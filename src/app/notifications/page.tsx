@@ -4,15 +4,14 @@ import Link from "next/link";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { Section } from "@/components/marketing/section";
-import { NoticeCompetitionLink } from "@/components/notifications/notifications-read-sync";
-import { NoticeReadState } from "@/components/notifications/notice-read-state";
+import { NoticeCompetitionLink, NoticeReadState } from "@/components/notifications/notice-actions";
 import { RichTextContent } from "@/components/shared/rich-text-content";
 import { Card, CardContent } from "@/components/ui/card";
-import { listPublishedNotices } from "@/lib/web-data";
+import { listPublishedNoticePage } from "@/lib/data/portal";
 import { formatNoticeDate } from "@/lib/notice-format";
 
 export default async function NotificationsPage() {
-  const publishedNotices = await listPublishedNotices(100);
+  const { notices: publishedNotices } = await listPublishedNoticePage(100);
   return (
     <div className="min-h-screen bg-background">
       <PortalNavbar />

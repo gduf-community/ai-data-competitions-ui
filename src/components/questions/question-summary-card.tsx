@@ -3,7 +3,7 @@ import { ArrowRight, MessageSquare } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getQuestionSummaryByCompetition } from "@/lib/web-data";
+import { getQuestionSummaryByCompetition } from "@/lib/data/competitions";
 
 interface QuestionSummaryCardProps {
   competitionId: string;

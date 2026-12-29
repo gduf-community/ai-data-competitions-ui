@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HttpRequestError, isAbortError, requestJSON } from "@/lib/http-client";
 import { fetchClientSessionUser } from "@/lib/auth/client-session";
-import { NoticeCompetitionLink } from "@/components/notifications/notifications-read-sync";
+import { NoticeCompetitionLink } from "@/components/notifications/notice-actions";
 
 test("missing throwIfAborted preserves success and late cancellation on older browsers", async t => {
   const previous = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "throwIfAborted");

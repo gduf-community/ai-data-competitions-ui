@@ -7,7 +7,7 @@ import { ClubContentTabs } from "@/components/clubs/club-content-tabs";
 import { ClubDetailHero } from "@/components/clubs/club-detail-hero";
 import { NewFooter } from "@/components/marketing/new-footer";
 import { NewNavbar } from "@/components/marketing/new-navbar";
-import { getClubContentPage } from "@/lib/web-data";
+import { getClubContentPage } from "@/lib/data/club-content";
 import type { ClubContentType } from "@/lib/types";
 
 const CONTENT_LIST_LIMIT = 20;

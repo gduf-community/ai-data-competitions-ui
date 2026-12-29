@@ -1,13 +1,7 @@
-import { getMeProfile } from "@/lib/web-data";
-import { resolveUserTitles } from "@/lib/web-data";
+import { getMeProfile } from "@/lib/data/profiles";
 import { ProfileView } from "@/components/profile/profile-view";
 
 export default async function MyProfilePage() {
-
-  const [profileData, titles] = await Promise.all([
-    getMeProfile(),
-    resolveUserTitles(),
-  ]);
-
-  return <ProfileView initialData={profileData} titles={titles} />;
+  const { data, titles } = await getMeProfile();
+  return <ProfileView initialData={data} titles={titles} />;
 }

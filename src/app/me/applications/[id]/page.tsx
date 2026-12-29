@@ -10,10 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getSessionUser } from "@/lib/web-session";
-import {
-  getApplicationDetailForUser,
-  listRegistrationAuditLogsByApplicationIds,
-} from "@/lib/web-data";
+import { getMyApplication } from "@/lib/data/applications";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -36,12 +33,9 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   }
 
   const { id } = await params;
-  const application = await getApplicationDetailForUser(id);
-  if (!application) {
-    notFound();
-  }
-
-  const logs = await listRegistrationAuditLogsByApplicationIds([id]);
+  const detail = await getMyApplication(id);
+  if (!detail) notFound();
+  const { application, logs } = detail;
   const modeLabel = application.mode === "team" ? "团队报名" : "个人报名";
   const canManage = !application.readOnly;
   const canEdit =

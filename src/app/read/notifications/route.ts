@@ -4,7 +4,7 @@ import {
 } from "@/lib/read-route-response";
 import { renderNoticeList } from "@/lib/read-html";
 import { toReadableNotice } from "@/lib/public-readable";
-import { listPublishedNoticePage } from "@/lib/web-data";
+import { listPublishedNoticePage } from "@/lib/data/portal";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePortalSession } from "@/components/notifications/notice-popup";
+import { usePortalSession } from "@/contexts/portal-session";
 import { HttpRequestError, isAbortError, requestJSON } from "@/lib/http-client";
 import type { ParticipationMetadata, ParticipationTrend } from "@/lib/admin/analytics-types";
 import { analyticsDate, analyticsErrorMessage, analyticsRate, participationBasisLabels, registrationLabels } from "@/lib/admin/participation-query";

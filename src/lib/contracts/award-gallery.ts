@@ -59,3 +59,14 @@ export function parseAwardYear(value: string): number | null {
 export function parseAwardCompetitionId(value: string): string | null {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value.toLowerCase() : null;
 }
+
+const award = z.object({
+  id: z.uuid(), year: z.number().int().min(1000).max(9999), competitionId: z.uuid(),
+  currentTitle: z.string(), competitionTitle: z.string(), level: z.string(), awardLabel: z.string(),
+  names: z.array(z.string()),
+});
+const person = z.object({ id: z.uuid(), userId: z.uuid(), name: z.string(), tag: z.string(),
+  college: z.string().nullable(), bio: z.string() });
+export const honorSearchResultSchema = z.object({
+  total: z.number().int().nonnegative(), items: z.array(z.object({ item: z.union([award, person]) })).max(50),
+});

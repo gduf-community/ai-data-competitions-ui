@@ -52,7 +52,7 @@ function listRoute(list) {
   return evaluate(
     "src/app/read/competitions/route.ts",
     withRealModules({
-      "@/lib/web-data": { listReadableCompetitionPage: list },
+      "@/lib/data/competitions": { listReadableCompetitionPage: list },
     }),
   ).GET;
 }
@@ -61,7 +61,7 @@ function detailRoute(getCompetition) {
   return evaluate(
     "src/app/read/competitions/[id]/route.ts",
     withRealModules({
-      "@/lib/web-data": { getPublicCompetition: getCompetition },
+      "@/lib/data/competitions": { getPublicCompetition: getCompetition },
     }),
   ).GET;
 }
@@ -71,7 +71,7 @@ function clubRoute(getContent, clubs = [{ id: "quant-investment", name: "量化�
     "src/app/read/clubs/[slug]/[contentId]/route.ts",
     withRealModules({
       "@/lib/data/clubs": { clubsData: clubs },
-      "@/lib/web-data": { getPublishedClubContentById: getContent },
+      "@/lib/data/club-content": { getPublishedClubContentById: getContent },
     }),
   ).GET;
 }
@@ -80,7 +80,7 @@ function noticeRoute(list) {
   return evaluate(
     "src/app/read/notifications/route.ts",
     withRealModules({
-      "@/lib/web-data": {
+      "@/lib/data/portal": {
         listPublishedNoticePage: async (limit, offset) => {
           const all = await list(limit, offset);
           return {
@@ -100,7 +100,7 @@ function experienceRoute(getPost) {
   return evaluate(
     "src/app/read/profiles/[userId]/experiences/[postId]/route.ts",
     withRealModules({
-      "@/lib/web-data": { getPublishedExperiencePost: getPost },
+      "@/lib/data/profiles": { getPublishedExperiencePost: getPost },
     }),
   ).GET;
 }
@@ -109,7 +109,7 @@ function experienceListRoute(getProfile) {
   return evaluate(
     "src/app/read/profiles/[userId]/experiences/route.ts",
     withRealModules({
-      "@/lib/web-data": { getPublicProfile: getProfile },
+      "@/lib/data/profiles": { getPublicProfile: getProfile },
     }),
   ).GET;
 }

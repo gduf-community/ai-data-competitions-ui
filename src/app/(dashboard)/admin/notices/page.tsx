@@ -16,7 +16,7 @@ import { createNoticeLastOperatorColumn } from "@/components/admin/notice-last-o
 import { requestJSON } from "@/lib/http-client";
 import { useEditorRequests } from "@/hooks/use-editor-requests";
 import { useJSONResource } from "@/hooks/use-json-resource";
-import { usePortalSession } from "@/components/notifications/notice-popup";
+import { usePortalSession } from "@/contexts/portal-session";
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { PageHeader } from "@/components/shared/page-header";

@@ -437,7 +437,7 @@
     },
     {
       "entry": "scripts/package-runtime.mjs",
-      "sha256": "dd6f4fbfd2e05d8b86a6daf23c0ca2b1db0c238a46e7571e0bbf333a84f3b59b",
+      "sha256": "3f91bc40042f5b2a347350bbd13dc38af6e05f14c209235c199e6292b220de49",
       "scope": "2026-12-02 tar 8 compatibility review of the local runtime packager: createSync/extractSync preserve the previous synchronous artifact lifecycle. Candidate identity and clean-source guards, environment-file rejection, relative symlink containment, source/lock/payload manifest digests and detached runtime probes are retained. The existing real archive test passes with listSync, including external-link and environment-contamination rejection. This review grants no application trust or deployment approval.",
       "controls": {
         "authentication": "not-applicable: This is a local artifact CLI, not a user login or session HTTP endpoint. Invocation identity is controlled outside the script.",
@@ -532,7 +532,7 @@
     },
     {
       "entry": "src/app/read/clubs/[slug]/[contentId]/route.ts",
-      "sha256": "586baff781458120212ffad7c3fa59410f9f4f87cb99c267bf59d9d85af00e0d",
+      "sha256": "ceafaf3a75b0e3ba0334fd7522c43272bf22b8818981b8859b35711e4a1c4416",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/clubs/[slug]/[contentId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.\nThe trusted registration read adds a teamRegistration type in web-data. This public reader keeps its own projection, transport allowlist and output fields.\n2026-12-21 min_team_size: shared Competition type gains an optional minTeamSize; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\n2026-12-21 hall-of-fame member number: shared profiles contract replaced honorTitle with memberNumber; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\nHall admin fix: the shared profiles schema adds memberStatus for initial grading. This read-only handler does not consume the milestone input. GET projection, filtering, response bounds and cache policy are unchanged. Local review only; independent review pending.\n复核简洁阅读依赖。月历仅新增浏览器读取能力，现有服务端公开读取范围、正文转义、身份隔离和失败处理不变。日期格式和社团文案不改变访问范围。",
       "handlers": {
         "GET": {
@@ -562,7 +562,7 @@
     },
     {
       "entry": "src/app/read/competitions/[id]/route.ts",
-      "sha256": "c3b688c261de650ee1a11f546e563c94adbfdc098cb42b963bc33ee25a6feb1c",
+      "sha256": "c97e93fe998c9d696dc8eb94412b14ad6078447fc729fbbbae6c4e0d248f322a",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/[id]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.\nThe trusted registration read adds a teamRegistration type in web-data. This public reader keeps its own projection, transport allowlist and output fields.\n2026-12-21 min_team_size: shared Competition type gains an optional minTeamSize; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\n2026-12-21 hall-of-fame member number: shared profiles contract replaced honorTitle with memberNumber; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\nHall admin fix: the shared profiles schema adds memberStatus for initial grading. This read-only handler does not consume the milestone input. GET projection, filtering, response bounds and cache policy are unchanged. Local review only; independent review pending.\n复核简洁阅读依赖。月历仅新增浏览器读取能力，现有服务端公开读取范围、正文转义、身份隔离和失败处理不变。日期格式和社团文案不改变访问范围。",
       "handlers": {
         "GET": {
@@ -592,7 +592,7 @@
     },
     {
       "entry": "src/app/read/competitions/route.ts",
-      "sha256": "66aa8ee37bd90e6e625cf064cf57172be6406de19de5dc610a6c452d8d7bc187",
+      "sha256": "99773e4cd92033b599bf14ed3db6b61121af62655ca2db4df49a2fcc4932bb43",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.\nThe trusted registration read adds a teamRegistration type in web-data. This public reader keeps its own projection, transport allowlist and output fields.\n2026-12-21 min_team_size: shared Competition type gains an optional minTeamSize; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\n2026-12-21 hall-of-fame member number: shared profiles contract replaced honorTitle with memberNumber; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\nHall admin fix: the shared profiles schema adds memberStatus for initial grading. This read-only handler does not consume the milestone input. GET projection, filtering, response bounds and cache policy are unchanged. Local review only; independent review pending.\n复核简洁阅读依赖。月历仅新增浏览器读取能力，现有服务端公开读取范围、正文转义、身份隔离和失败处理不变。日期格式和社团文案不改变访问范围。",
       "handlers": {
         "GET": {
@@ -626,7 +626,7 @@
     },
     {
       "entry": "src/app/read/notifications/route.ts",
-      "sha256": "31aae7e65f8e57be412f94763aa1c5d4918865e7b5d4edd51db812a4d2e67093",
+      "sha256": "fa69fde187364b1fcb07b814d46811b30ff9df447197f4c642cb7fca21e97b93",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/notifications/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\n2026-12-10 final review repair: same-name attachment row identities and legacy visibility are retained; notification pages respect the existing API offset bound, including empty results; qualified image candidates remain usable when the compatibility URL is empty. Actual before/after and paired verification are separate evidence, not independent approval.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.\nThe trusted registration read adds a teamRegistration type in web-data. This public reader keeps its own projection, transport allowlist and output fields.\n2026-12-21 min_team_size: shared Competition type gains an optional minTeamSize; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\n2026-12-21 hall-of-fame member number: shared profiles contract replaced honorTitle with memberNumber; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\nHall admin fix: the shared profiles schema adds memberStatus for initial grading. This read-only handler does not consume the milestone input. GET projection, filtering, response bounds and cache policy are unchanged. Local review only; independent review pending.\n复核简洁阅读依赖。月历仅新增浏览器读取能力，现有服务端公开读取范围、正文转义、身份隔离和失败处理不变。日期格式和社团文案不改变访问范围。",
       "handlers": {
         "GET": {
@@ -658,19 +658,19 @@
         {
           "file": "tests/read-routes.test.mjs",
           "name": "readable notice route reaches the API offset boundary without a looping next link",
-          "sha256": "f05a4f27235bbfc38b4efd77de8d63c8cbb8ac57cc046cd750d09c0645ef9839"
+          "sha256": "062e7f73d9a12d333e4d2f90f4ca5d8efe570c0310f66b055e86fc95d0cfd4e6"
         },
         {
           "file": "tests/read-routes.test.mjs",
           "name": "readable notice route returns an empty bookmarked page to page one",
-          "sha256": "f05a4f27235bbfc38b4efd77de8d63c8cbb8ac57cc046cd750d09c0645ef9839"
+          "sha256": "062e7f73d9a12d333e4d2f90f4ca5d8efe570c0310f66b055e86fc95d0cfd4e6"
         }
       ],
       "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged.\n2026-12-25 local review. Only the transitive manual registration schema changed. This read route keeps the same visibility checks, response projection and upstream allowlist."
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/[postId]/route.ts",
-      "sha256": "e5aff76a4bfce458e8d0642b895e9b625a5ce4d829fcfbf01b15572f7e6e149c",
+      "sha256": "e6849ea35ce6e925c5f45c9a0a0c78ff1e3ae60b3a14d951665dc22f50d8cf67",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/[postId]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.\nThe trusted registration read adds a teamRegistration type in web-data. This public reader keeps its own projection, transport allowlist and output fields.\n2026-12-21 min_team_size: shared Competition type gains an optional minTeamSize; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\n2026-12-21 hall-of-fame member number: shared profiles contract replaced honorTitle with memberNumber; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\nHall admin fix: the shared profiles schema adds memberStatus for initial grading. This read-only handler does not consume the milestone input. GET projection, filtering, response bounds and cache policy are unchanged. Local review only; independent review pending.\n复核简洁阅读依赖。月历仅新增浏览器读取能力，现有服务端公开读取范围、正文转义、身份隔离和失败处理不变。日期格式和社团文案不改变访问范围。",
       "handlers": {
         "GET": {
@@ -700,7 +700,7 @@
     },
     {
       "entry": "src/app/read/profiles/[userId]/experiences/route.ts",
-      "sha256": "23f09cc1c827aa49ef746d7a3f19e67927063b07f459f9615b5843cfc0cd98c0",
+      "sha256": "c5381ceb0ba6c4b7a825d56dd9f4110aae18c30fa1ed7fca1cc8edbb8e372bbc",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/profiles/[userId]/experiences/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.\nThe trusted registration read adds a teamRegistration type in web-data. This public reader keeps its own projection, transport allowlist and output fields.\n2026-12-21 min_team_size: shared Competition type gains an optional minTeamSize; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\n2026-12-21 hall-of-fame member number: shared profiles contract replaced honorTitle with memberNumber; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\nHall admin fix: the shared profiles schema adds memberStatus for initial grading. This read-only handler does not consume the milestone input. GET projection, filtering, response bounds and cache policy are unchanged. Local review only; independent review pending.\n复核简洁阅读依赖。月历仅新增浏览器读取能力，现有服务端公开读取范围、正文转义、身份隔离和失败处理不变。日期格式和社团文案不改变访问范围。",
       "handlers": {
         "GET": {
@@ -846,6 +846,32 @@
       ],
       "sha256": "2ed9984e8d07cd6850a305475ef9c0fb20dc9b44ee27d5a8a2ce5dd42dab20e3",
       "scope": "Team flow 2026-12-12. Local 360px regression using a disposable fixture and browser contexts, without production endpoints.\nThe loopback browser fixture checks captain-only membership, private draft prefill, closing and reopening recruitment, and formal registration review with synthetic accounts.\nThe captain approves in the personal queue, returns to the team list and verifies the new count. The synthetic account and loopback checks still precede launch. Covers omission of review history and contact with the registered applicant during review at mobile width."
+    },
+    {
+      "entry": "scripts/check-web-boundaries.mjs",
+      "sha256": "600b9f053114c38a11655b93cd0269243f13496c7762449e6aaad25e5644b510",
+      "scope": "Local Web import analysis limits SSR reads to data and session modules and rejects presentation dependencies from data modules. It resolves aliases and reads installed package manifests without starting Next.js.",
+      "controls": {
+        "authentication": "not-applicable: The local source checker reads checkout files without accepting a cookie, token or user session.",
+        "authorization": "not-applicable: The checkout path is read with the invoking process identity. No application resource is requested.",
+        "currentPermissions": "not-applicable: Resolving imports never loads persisted roles or reuses a business permission decision.",
+        "origin": "not-applicable: The checker has no browser endpoint and receives no Origin or Referer header.",
+        "rateLimit": "not-applicable: This is an explicit CLI invocation over a checkout with no network listener or provider calls.",
+        "schema": "not-applicable: Local TypeScript, source and dependency manifests supply the graph. The checker parses no application request DTO.",
+        "bodyLimit": "not-applicable: The local filesystem traversal accepts no HTTP body or multipart stream.",
+        "responseLimit": "not-applicable: The process reports local file diagnostics and an exit status without returning an application payload.",
+        "cache": "not-applicable: Import traversal state lives in this process and no session or business records enter a cache.",
+        "sensitiveData": "not-applicable: Credential names in source are detected statically. No runtime credentials, account values or business rows are needed.",
+        "audit": "not-applicable: Import diagnostics perform no writes to accounts, resources, permission grants or audit records.",
+        "stateMachine": "not-applicable: A graph traversal only records visited files and performs no application state transition."
+      },
+      "negativeTests": [
+        {
+          "file": "tests/web-boundaries.test.ts",
+          "name": "Web checker follows aliases, static imports, re-exports and config/build edges",
+          "sha256": "16f962160250eae6810d23f39a5864d83d48f29b73e067ec40c1d559d04f5dcb"
+        }
+      ]
     }
   ],
   "auditExceptions": [

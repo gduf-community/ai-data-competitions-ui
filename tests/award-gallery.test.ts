@@ -251,7 +251,7 @@ test("both real gallery pages preserve URL parsing, limits and rejection before 
     "next/navigation": { notFound: () => { throw notFound; } },
     "@/lib/award-gallery": awardGallery,
     "@/lib/contracts/award-gallery": require("../src/lib/contracts/award-gallery"),
-    "@/lib/web-data": { listAwardsByCompetition: async (...args: unknown[]) => { calls.push(args); return data; },
+    "@/lib/data/honors": { listAwardsByCompetition: async (...args: unknown[]) => { calls.push(args); return data; },
       listAwardsForUser: async (...args: unknown[]) => { calls.push(args); return { ...data, userId: competitionId }; } },
     "@/lib/web-api": { WebApiError: Error },
     "@/components/marketing/award-gallery/competition": { AwardCompetition },
@@ -436,7 +436,7 @@ test("year route rejects invalid or missing years while preserving genuine read 
     "@/lib/contracts/award-gallery": require("../src/lib/contracts/award-gallery"),
     "@/components/marketing/award-gallery/year": { AwardYear },
     "@/components/marketing/award-gallery/search": { honorSearch: async () => ({ active: false }) },
-    "@/lib/web-data": { listAwardCompetitionsByYear: async (year: number) => {
+    "@/lib/data/honors": { listAwardCompetitionsByYear: async (year: number) => {
       reads.push(year);
       if (mode === "failed") throw failed;
       return mode === "missing" ? null : { year, competitionCount: 1, certificateCount: 2, competitions: [{ ...summary, certificateCount: 2, levels: [{ level: "一等奖", certificateCount: 2 }] }] };
@@ -523,7 +523,7 @@ test("shared detail URL has an overview return and labels the upload date withou
     "next/link": link,
     "next/navigation": { notFound: () => { throw missing; } },
     "@/components/shared/lazy-fill-image": { LazyFillImage: () => null },
-    "@/lib/web-data": { getVisibleAwardById: async () => {
+    "@/lib/data/honors": { getVisibleAwardById: async () => {
       if (mode === "failed") throw failed;
       return mode === "missing" ? null : { ...page.awards[0], competitionId, awardYear: 2029, createdAt: "2030-01-01T00:00:00Z" };
     } },
@@ -557,7 +557,7 @@ test("detail renders each remaining qualified tier when the compatibility URL is
   for (const maxDimension of [320, 960] as const) {
     const { default: Detail } = evaluate("src/app/awards/[id]/page.tsx", {
       "next/link": link,
-      "@/lib/web-data": { getVisibleAwardById: async () => ({
+      "@/lib/data/honors": { getVisibleAwardById: async () => ({
         ...page.awards[0], competitionId, createdAt: "2030-01-01T00:00:00Z", imageUrl: "",
         imageSources: [{ maxDimension, imageUrl: "/api/portal/assets?qualified=remaining" }],
       }) },
@@ -574,11 +574,15 @@ test("honor search binds the route, preserves level filters and never requests a
   const { honorSearch } = evaluate("src/components/marketing/award-gallery/search.tsx", {
     "next/link": link,
     "@/components/shared/search-query-form": { SearchQueryForm: () => null },
-    "@/lib/web-api": { WebApiError: Error, readAPI: async (url: string) => {
-      calls.push(url);
-      return { items: [{ item: { id: competitionId, year: 2030, competitionId, currentTitle: "合成赛事",
-        competitionTitle: "历史赛名", names: ["核验成员"], awardLabel: "国家级一等奖", level: "一等奖", reviewComment: "私有标记" } }], total: 50 };
-    } },
+    "@/lib/web-api": { WebApiError: Error },
+    "@/lib/data/honors": evaluate("src/lib/data/honors.ts", {
+      "server-only": {},
+      "@/lib/web-api": { readAPI: async (url: string) => {
+        calls.push(url);
+        return { items: [{ item: { id: competitionId, year: 2030, competitionId, currentTitle: "合成赛事",
+          competitionTitle: "历史赛名", names: ["核验成员"], awardLabel: "国家级一等奖", level: "一等奖", reviewComment: "私有标记" } }], total: 50 };
+      } },
+    }),
   }) as { honorSearch: (params: Record<string, string | string[]>, scope: { year: number; competition: string }) =>
     Promise<{ active: boolean; panel: React.ReactElement }> };
   const scope = { year: 2030, competition: competitionId };

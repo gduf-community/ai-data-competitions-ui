@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { MyAwardList } from "@/components/profile/my-award-list";
-import { listMyAwards } from "@/lib/web-data";
+import { listMyAwards } from "@/lib/data/honors";
 
 export default async function MyAchievementsPage() {
   const awards = await listMyAwards();

@@ -5,7 +5,7 @@ import {
   readUnavailableResponse,
 } from "@/lib/read-route-response";
 import { toReadableCompetitionDetail } from "@/lib/public-readable";
-import { getPublicCompetition } from "@/lib/web-data";
+import { getPublicCompetition } from "@/lib/data/competitions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

@@ -10,7 +10,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getWebSession as auth } from "@/lib/web-session";
-import { getApplicationForEdit, getCompetitionById } from "@/lib/web-data";
+import { getMyApplication } from "@/lib/data/applications";
+import { getRegistrationCompetition } from "@/lib/data/competitions";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -23,12 +24,12 @@ export default async function ApplicationEditPage({ params }: PageProps) {
     redirect("/sign-in?callbackUrl=/me/applications");
   }
 
-  const application = await getApplicationForEdit(id);
+  const application = (await getMyApplication(id))?.editData;
   if (!application) {
     notFound();
   }
 
-  const competition = await getCompetitionById(application.competitionId);
+  const competition = await getRegistrationCompetition(application.competitionId);
   if (!competition) {
     notFound();
   }

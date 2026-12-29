@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 
 import { ClubContentEditor } from "@/components/clubs-admin/club-content-editor";
 import { clubsData } from "@/lib/data/clubs";
-import { getManagedClubs } from "@/lib/web-data";
-import { getManagedClubContent } from "@/lib/web-data";
+import { getManagedClubs, getManagedClubContent } from "@/lib/data/club-content";
 
 /** Date -> ISO 字符串，供 ClubContentEditor 的 defaultValues 使用；空值转为空字符串。 */
 function toIsoOrEmpty(value: Date | null) {

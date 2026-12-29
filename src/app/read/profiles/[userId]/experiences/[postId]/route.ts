@@ -5,7 +5,7 @@ import {
 } from "@/lib/read-route-response";
 import { renderExperienceRead } from "@/lib/read-html";
 import { toReadableExperience } from "@/lib/public-readable";
-import { getPublishedExperiencePost } from "@/lib/web-data";
+import { getPublishedExperiencePost } from "@/lib/data/profiles";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
