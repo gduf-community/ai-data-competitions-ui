@@ -286,12 +286,11 @@ export default function AdminNoticesPage() {
   ];
 
   return (
-    <div className="px-4 lg:px-6">
-      <div className="space-y-8">
+    <div className="editorial editorial-workspace px-4 lg:px-6">
+      <div className="space-y-5">
         {status === "error" ? <p role="alert">暂时无法确认登录账号，请刷新后再编辑通知。</p> : null}
         {detailLoading ? <p role="status">正在读取通知详情… <Button variant="ghost" onClick={cancelDetail}>取消</Button></p> : null}
         <PageHeader
-          eyebrow="通知管理"
           title="通知管理"
           description="支持比赛通知与全站通知的富文本编辑、发布状态控制和草稿暂存。"
           actions={

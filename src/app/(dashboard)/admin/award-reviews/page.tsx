@@ -313,10 +313,9 @@ export default function AdminAwardReviewsPage() {
   const listState = awardReviewListState({ loading, total: awards.length, visible: visibleAwards.length });
 
   return (
-    <div className="px-4 lg:px-6">
-      <div className="space-y-8">
+    <div className="editorial editorial-workspace px-4 lg:px-6">
+      <div className="space-y-5">
         <PageHeader
-          eyebrow="奖状管理"
           title="奖状管理"
           description="审核学生上传的获奖证书，并单独决定哪些奖状可以展示到首页作品墙。首页最多建议维护 20 张以内。"
         />
@@ -477,7 +476,7 @@ export default function AdminAwardReviewsPage() {
                       </Badge>
                     </div>
 
-                    <div className="space-y-1 text-xs text-slate-600">
+                    <div className="space-y-1 text-xs text-muted-foreground">
                       <p>比赛 ID：{award.competitionId}</p>
                       {award.awardYear != null ? (
                         <p>年份：{award.awardYear}</p>
@@ -519,7 +518,7 @@ export default function AdminAwardReviewsPage() {
                     </div>
 
                     {award.reviewComment ? (
-                      <p className="line-clamp-2 text-xs text-slate-500">
+                      <p className="line-clamp-2 text-xs text-muted-foreground">
                         审核备注：{award.reviewComment}
                       </p>
                     ) : null}

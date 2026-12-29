@@ -170,7 +170,7 @@ export function ApplicationReviewDialog({
           event.preventDefault();
           triggerRef.current?.focus();
         }}
-        className="flex max-h-[calc(100vh-1rem)] w-[calc(100%-1rem)] max-w-[620px] flex-col gap-0 overflow-hidden p-0 supports-[height:100dvh]:max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100vh-2rem)] sm:max-w-[620px] sm:supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]"
+        className="editorial editorial-workspace flex max-h-[calc(100vh-1rem)] w-[calc(100%-1rem)] max-w-[620px] flex-col gap-0 overflow-hidden p-0 supports-[height:100dvh]:max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100vh-2rem)] sm:max-w-[620px] sm:supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]"
       >
         <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-4 pr-14 text-left sm:px-6">
           <DialogTitle>审核报名记录</DialogTitle>
@@ -181,7 +181,7 @@ export function ApplicationReviewDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm sm:px-6">
-          <div className="grid gap-3 rounded-2xl border border-dashed border-border/70 bg-muted/40 p-4 md:grid-cols-2">
+          <div className="grid gap-3 border-y bg-muted/40 p-3 md:grid-cols-2">
             <div>
               <p className="text-muted-foreground">学院 / 专业</p>
               <p className="font-medium">
@@ -209,7 +209,7 @@ export function ApplicationReviewDialog({
               <LoadingStatus>加载报名详情中...</LoadingStatus>
             </p>
           ) : detailError ? (
-            <div role="alert" className="space-y-2 rounded-2xl border border-destructive/40 bg-destructive/5 p-4">
+            <div role="alert" className="space-y-2 rounded-sm border border-destructive/40 bg-destructive/5 p-4">
               <p className="font-medium">报名详情未加载</p>
               <p className="text-muted-foreground">{detailError.message}</p>
               <p className="text-xs text-muted-foreground">
@@ -224,7 +224,7 @@ export function ApplicationReviewDialog({
           ) : detail ? (
             <>
               {detail.selectedSubTrack ? (
-                <div className="rounded-2xl border border-dashed border-border/70 bg-muted/40 p-4">
+                <div className="border-y bg-muted/40 p-3">
                   <p className="text-muted-foreground">所选子赛道</p>
                   <p className="font-medium">{detail.selectedSubTrack}</p>
                 </div>
@@ -232,13 +232,13 @@ export function ApplicationReviewDialog({
 
               {detail.mode === "team" ? <div className="rounded-xl border p-4 text-sm"><p>成员来源：{detail.membershipSource === "verified_team" ? "本人申请，队长确认入队（队长为创建者）" : "队长代填，不代表成员本人确认"} · 报名修订 {detail.revisionNo ?? 1}</p></div> : null}
               {detail.teamName ? (
-                <div className="rounded-2xl border border-dashed border-border/70 bg-muted/40 p-4">
+                <div className="border-y bg-muted/40 p-3">
                   <p className="text-muted-foreground">团队名称</p>
                   <p className="break-words font-medium">{detail.teamName}</p>
                 </div>
               ) : null}
 
-              <div className="space-y-3 rounded-2xl border border-dashed border-border/70 bg-muted/40 p-4">
+              <div className="space-y-3 border-y bg-muted/40 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-medium text-muted-foreground">队员信息</p>
                   {teamSummary ? (
@@ -291,7 +291,7 @@ export function ApplicationReviewDialog({
               </div>
 
               {detail.statement ? (
-                <div className="rounded-2xl border border-dashed border-border/70 bg-muted/40 p-4">
+                <div className="border-y bg-muted/40 p-3">
                   <p className="text-muted-foreground">备注</p>
                   <p className="mt-1 whitespace-pre-wrap font-medium leading-relaxed">
                     {detail.statement}
@@ -301,14 +301,17 @@ export function ApplicationReviewDialog({
             </>
           ) : null}
 
-          <Textarea
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            rows={5}
-            placeholder="填写审核意见或补充说明"
-            aria-label="审核意见"
-            className="min-h-28"
-          />
+          <label className="block space-y-2">
+            <span className="font-medium">审核意见</span>
+            <Textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              rows={5}
+              placeholder="填写审核意见或补充说明"
+              aria-label="审核意见"
+              className="min-h-28"
+            />
+          </label>
         </div>
 
         <DialogFooter className="shrink-0 flex-col gap-2 border-t border-border/60 bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:px-6">

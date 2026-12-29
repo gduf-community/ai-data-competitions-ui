@@ -197,7 +197,9 @@ export function MyAwardList({ awards }: MyAwardListProps) {
     }
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete(award: MyAwardRow) {
+    if (!window.confirm(`确定撤销「${award.competitionTitle}」的奖状吗？撤销后将移除这条证书记录。`)) return;
+    const { id } = award;
     setDeletingId(id);
     try {
       const res = await fetchWithCsrf(`/api/me/award-certificates/${id}`, {
@@ -393,7 +395,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">共 {awards.length} 份奖状</p>
         <Button size="sm" onClick={() => setShowUpload(true)}>
           <Plus className="mr-1 size-4" />
@@ -456,7 +458,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
                   {award.competitionYear !== null ? <p className="text-xs text-muted-foreground">比赛年份：{award.competitionYear}</p> : null}
                   {!award.competitionHref ? <p className="text-xs text-muted-foreground">比赛资料暂不可用，历史奖状仍保留。</p> : null}
                   {award.reviewComment ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted-foreground">
                       审核备注：{award.reviewComment}
                     </p>
                   ) : null}
@@ -490,7 +492,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
                         size="sm"
                         className="w-full"
                         disabled={isDeleting}
-                        onClick={() => void handleDelete(award.id)}
+                        onClick={() => void handleDelete(award)}
                       >
                         <Trash2 className="mr-1 size-3.5" />
                         {isDeleting ? "撤销中..." : "撤销奖状"}
@@ -505,7 +507,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
       )}
 
       <Dialog open={detailAward !== null} onOpenChange={open => { if (!open) setDetailAward(null); }}>
-        <DialogContent scrollable className="sm:max-w-2xl">
+        <DialogContent scrollable className="editorial editorial-workspace sm:max-w-2xl">
           <DialogHeader><DialogTitle>证书与审核详情</DialogTitle></DialogHeader>
           {detailAward ? <div className="min-w-0 space-y-3 break-words">
             <p className="font-medium">{detailAward.competitionTitle}</p>
@@ -518,7 +520,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
         </DialogContent>
       </Dialog>
       <Dialog open={showUpload} onOpenChange={setShowUpload}>
-        <DialogContent scrollable className="sm:max-w-md">
+        <DialogContent scrollable className="editorial editorial-workspace sm:max-w-md">
           <DialogHeader>
             <DialogTitle>上传奖状</DialogTitle>
           </DialogHeader>
@@ -674,7 +676,7 @@ export function MyAwardList({ awards }: MyAwardListProps) {
           }
         }}
       >
-        <DialogContent scrollable className="sm:max-w-md">
+        <DialogContent scrollable className="editorial editorial-workspace sm:max-w-md">
           <DialogHeader>
             <DialogTitle>管理奖状</DialogTitle>
           </DialogHeader>

@@ -740,3 +740,12 @@ test("team review keeps stale records visible but disables approval during reloa
     }
   }
 });
+
+test("personal and review lists use the same application labels and reject unknown states", async () => {
+  const { ApplicationStatusBadge } = await import("../src/components/competitions/application-status-timeline.tsx");
+  const { APPLICATION_STATUS_LABEL } = await import("../src/lib/admin-applications.ts");
+  const render = status => renderToStaticMarkup(React.createElement(ApplicationStatusBadge, { status }));
+  for (const [state, label] of Object.entries(APPLICATION_STATUS_LABEL)) assert.ok(render(state).includes(label));
+  assert.match(render("published"), /未知状态/);
+  assert.match(render("constructor"), /未知状态/);
+});

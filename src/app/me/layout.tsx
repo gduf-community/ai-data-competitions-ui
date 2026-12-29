@@ -22,13 +22,14 @@ export default async function MeLayout({
   }
 
   return (
-    <div className="relative min-h-screen bg-background bg-[linear-gradient(180deg,#f8fbff_0%,#f3f8fd_40%,#eef4fb_100%)] dark:bg-none">
+    <div className="relative min-h-screen bg-background">
       <NewNavbar
         currentUser={{ name: sessionUser.name, role: sessionUser.role }}
       />
-      <div className="safe-nav-pt-lg mx-auto max-w-7xl px-4 pb-10 md:px-6">
-        <div className="flex flex-col gap-6 md:flex-row">
-          <aside className="hidden w-60 shrink-0 md:block">
+      <div className="safe-nav-spacer" aria-hidden="true" />
+      <div className="editorial editorial-workspace mx-auto max-w-7xl px-4 pt-4 pb-10 md:px-6 md:pt-8">
+        <div className="flex flex-col gap-6 md:flex-row lg:gap-10">
+          <aside className="hidden w-44 shrink-0 border-r pr-4 md:block lg:w-56">
             <MeSidebar />
           </aside>
           <div className="md:hidden">

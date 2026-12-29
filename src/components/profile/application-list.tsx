@@ -20,8 +20,8 @@ export function ApplicationList({ applications }: ApplicationListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const deleteButtonRefs = useRef(new Map<string, HTMLButtonElement>());
 
-  async function handleDelete(id: string) {
-    if (!window.confirm("确定删除这条报名记录吗？删除后无法恢复。")) return;
+  async function handleDelete(id: string, title: string) {
+    if (!window.confirm(`确定删除「${title}」的报名记录吗？删除后无法恢复。`)) return;
     const currentIndex = applications.findIndex((item) => item.id === id);
     const next =
       applications.slice(currentIndex + 1).find((item) => !item.readOnly) ??
@@ -74,7 +74,7 @@ export function ApplicationList({ applications }: ApplicationListProps) {
               title="删除报名"
               className="ml-auto flex size-11 transition-opacity md:size-8 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
               disabled={deletingId === application.id}
-              onClick={() => void handleDelete(application.id)}
+              onClick={() => void handleDelete(application.id, application.competitionTitle)}
             >
               <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
             </Button>

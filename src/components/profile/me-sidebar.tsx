@@ -47,7 +47,7 @@ export function MeSidebar({ variant = "sidebar" }: MeSidebarProps) {
       <nav
         ref={tabNavRef}
         aria-label="个人中心导航"
-        className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1"
+        className="flex gap-1 overflow-x-auto border-b px-1 py-1"
       >
         {menuItems.map((item) => {
           const isActive = pathname.startsWith(item.href);
@@ -57,9 +57,9 @@ export function MeSidebar({ variant = "sidebar" }: MeSidebarProps) {
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium transition-colors",
+                "flex shrink-0 items-center justify-center gap-1.5 min-h-11 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-background text-foreground shadow-sm"
+                  ? "border-primary text-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -73,7 +73,7 @@ export function MeSidebar({ variant = "sidebar" }: MeSidebarProps) {
   }
 
   return (
-    <nav className="space-y-1">
+    <nav aria-label="个人中心导航" className="space-y-1">
       {menuItems.map((item) => {
         const isActive = pathname.startsWith(item.href);
         return (
@@ -82,9 +82,9 @@ export function MeSidebar({ variant = "sidebar" }: MeSidebarProps) {
             href={item.href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+              "flex items-center gap-3 border-l-2 border-transparent px-3 py-2.5 text-sm font-medium transition-colors",
               isActive
-                ? "bg-primary text-primary-foreground"
+                ? "border-primary bg-secondary text-secondary-foreground"
                 : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
             )}
           >

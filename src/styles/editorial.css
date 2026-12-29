@@ -86,3 +86,44 @@
     transition: none;
   }
 }
+
+/* Keep desktop table rows compact. Dialogs opt in separately via their portal. */
+.editorial-workspace h1 {
+  font-size: clamp(1.25rem, 1rem + 0.6vw, 1.5rem);
+}
+
+.editorial-workspace [data-slot="table-header"] {
+  background-color: var(--muted);
+}
+
+.editorial-workspace [data-slot="table"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-workspace [data-slot="table-container"]:focus-visible {
+  outline-offset: -2px;
+}
+
+.editorial-workspace [data-slot="table-row"]:focus-within {
+  background-color: var(--accent);
+}
+
+.editorial-workspace [data-slot="card"],
+.editorial-workspace[data-slot="dialog-content"] {
+  border-radius: 6px;
+}
+
+.editorial-workspace [data-slot="button"].bg-destructive:enabled {
+  color: var(--background);
+  background-color: var(--destructive);
+}
+
+@media (min-width: 48rem) {
+  .editorial-workspace :is([data-slot="button"], [data-slot="input"], [data-slot="select-trigger"]) {
+    min-height: 2.25rem;
+  }
+
+  .editorial-workspace [data-slot="table"] [data-slot="button"] {
+    min-height: 2rem;
+  }
+}
