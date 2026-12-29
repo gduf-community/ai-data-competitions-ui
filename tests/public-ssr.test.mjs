@@ -749,3 +749,21 @@ test("personal and review lists use the same application labels and reject unkno
   assert.match(render("published"), /未知状态/);
   assert.match(render("constructor"), /未知状态/);
 });
+
+test("reading layout keeps Markdown tables, long code and safe links separate from sanitized HTML", async () => {
+  const { MarkdownContent } = await import("../src/components/questions/markdown-content.tsx");
+  const { RichTextContent } = await import("../src/components/shared/rich-text-content.tsx");
+  const { sanitizeRichTextHtml } = await import("../src/lib/security/html-sanitize.ts");
+  const content = "# 标题\n\n|列|值|\n|---|---|\n|甲|乙|\n\n~~~\n" + "x".repeat(200) + "\n~~~\n\n[链接](javascript:alert(1))\n\n<script>bad()</script>";
+  const html = renderToStaticMarkup(React.createElement(MarkdownContent, { content }));
+  assert.match(html, /<h2>标题/);
+  assert.match(html, /<table tabindex="0"/i);
+  assert.match(html, /<pre tabindex="0"/i);
+  assert.doesNotMatch(html, /<script|href="javascript:/i);
+  const render = (body, reading) => renderToStaticMarkup(React.createElement(RichTextContent, { html: sanitizeRichTextHtml(body), reading }));
+  const rich = render('<p onclick="bad()">正文</p><script>bad()</script>', true);
+  assert.match(rich, /reading-content/);
+  assert.doesNotMatch(rich, /onclick|<script/);
+  assert.match(render("", true), /暂无正文/);
+  assert.equal(render("", false), "");
+});

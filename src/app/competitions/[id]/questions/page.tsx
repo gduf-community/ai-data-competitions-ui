@@ -7,7 +7,7 @@ import { SearchQueryForm } from "@/components/shared/search-query-form";
 
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
-import { Section } from "@/components/marketing/section";
+import { PageMain } from "@/components/shared/page-header";
 import { AskQuestionForm } from "@/components/questions/ask-question-form";
 import { QuestionList } from "@/components/questions/question-list";
 import { getPublicCompetition as getCompetitionById, listQuestionPage } from "@/lib/web-data";
@@ -48,39 +48,35 @@ export default async function QuestionsPage({
   return (
     <div className="min-h-screen bg-background">
       <PortalNavbar />
-      <Section className="pb-10">
-        <div className="mx-auto max-w-3xl space-y-6">
-          <nav className="flex items-center gap-1 text-sm text-muted-foreground">
-            <Link href="/competitions" className="hover:text-foreground">
-              比赛列表
-            </Link>
-            <ChevronRight className="size-3.5" />
-            <Link href={`/competitions/${id}`} className="hover:text-foreground">
-              {competition.title}
-            </Link>
-            <ChevronRight className="size-3.5" />
-            <span className="text-foreground">问答讨论</span>
-          </nav>
+      <PageMain className="editorial max-w-3xl space-y-6">
+        <nav aria-label="当前位置" className="editorial-meta flex flex-wrap items-center gap-2 border-b pb-4 [&_a]:py-1">
+          <Link href="/competitions" className="hover:text-foreground">
+            比赛列表
+          </Link>
+          <ChevronRight className="size-3.5 shrink-0" />
+          <Link href={`/competitions/${id}`} className="hover:text-foreground">
+            {competition.title}
+          </Link>
+          <ChevronRight className="size-3.5 shrink-0" />
+          <span className="text-foreground">问答讨论</span>
+        </nav>
 
-          <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-semibold">问答讨论</h1>
-          </div>
+        <h1>问答讨论</h1>
 
-          <SearchQueryForm key={JSON.stringify(query) + status} path={`/competitions/${id}/questions`} query={query} parameters={urlParams.toString()} allowRegex={allowRegex}
-            placeholder="搜索问题标题或正文" status={status ?? "all"} statuses={[{ value: "open", label: "讨论中" }, { value: "closed", label: "已关闭" }]} />
-          <QuestionList questions={questions} emptyLabel={query.q || status ? "当前搜索没有匹配的问题，可以调整关键词或状态。" : undefined} />
-          <nav aria-label="问答分页" className="flex items-center justify-between text-sm">
-            {page > 1 ? <Link href={href(page - 1)}>上一页</Link> : <span />}
-            <span role="status">共 {total} 个问题 · 第 {page} 页</span>
-            {hasMore ? <Link href={href(page + 1)}>下一页</Link> : <span />}
-          </nav>
+        <SearchQueryForm key={JSON.stringify(query) + status} path={`/competitions/${id}/questions`} query={query} parameters={urlParams.toString()} allowRegex={allowRegex}
+          placeholder="搜索问题标题或正文" status={status ?? "all"} statuses={[{ value: "open", label: "讨论中" }, { value: "closed", label: "已关闭" }]} />
+        <QuestionList questions={questions} emptyLabel={query.q || status ? "当前搜索没有匹配的问题，可以调整关键词或状态。" : undefined} />
+        <nav aria-label="问答分页" className="flex flex-wrap items-center justify-between gap-2 text-sm [&_a]:py-2">
+          {page > 1 ? <Link href={href(page - 1)}>上一页</Link> : <span />}
+          <span role="status">共 {total} 个问题 · 第 {page} 页</span>
+          {hasMore ? <Link href={href(page + 1)}>下一页</Link> : <span />}
+        </nav>
 
-            <div className="rounded-xl border border-border/70 p-5">
-              <h2 className="mb-4 font-medium">我要提问</h2>
-              <AskQuestionForm competitionId={id} requireSession />
-            </div>
+        <div className="border-t pt-6">
+          <h2 className="mb-4 font-medium">我要提问</h2>
+          <AskQuestionForm competitionId={id} requireSession />
         </div>
-      </Section>
+      </PageMain>
       <PortalFooter />
     </div>
   );

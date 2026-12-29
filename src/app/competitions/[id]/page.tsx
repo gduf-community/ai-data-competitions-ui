@@ -46,7 +46,7 @@ export default async function CompetitionDetailPage({
             <section className="space-y-4">
               <h2 className="editorial-heading">比赛简介</h2>
               {competition.description?.trim() ? (
-                <RichTextContent html={competition.description} className="text-base text-foreground" />
+                <RichTextContent reading html={competition.description} />
               ) : <p className="editorial-meta">暂无详细介绍。</p>}
             </section>
 

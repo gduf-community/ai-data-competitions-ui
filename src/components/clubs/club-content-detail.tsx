@@ -20,9 +20,9 @@ export function ClubContentDetail({
   content,
 }: ClubContentDetailProps) {
   return (
-    <section className="relative pt-28 pb-16 sm:pt-34">
+    <section className="editorial safe-nav-pt-lg pb-16">
       <div className="mx-auto max-w-3xl px-4 md:px-6">
-        <div className="mb-6 flex flex-wrap items-center gap-4">
+        <div className="mb-6 flex flex-wrap items-center gap-4 [&_a]:py-2">
           <Link
             href={`/clubs/${clubSlug}`}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -38,20 +38,10 @@ export function ClubContentDetail({
           </a>
         </div>
 
-        <div className="glass-3 overflow-hidden rounded-2xl border border-border/50">
-          {content.coverImage ? (
-            <div className="relative aspect-[21/9] w-full">
-              <LazyFillImage
-                src={content.coverImage}
-                alt={content.title}
-                fallbackText="暂无封面图"
-              />
-            </div>
-          ) : null}
-
-          <div className="p-6 sm:p-8">
+        <article className="space-y-6">
+          <header className="border-b pb-5">
             <ClubContentTypeBadge contentType={content.contentType} />
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="mt-3">
               {content.title}
             </h1>
 
@@ -100,13 +90,19 @@ export function ClubContentDetail({
                 </a>
               </Button>
             ) : null}
+          </header>
+          {content.coverImage ? (
+            <div className="relative aspect-[21/9] w-full overflow-hidden">
+              <LazyFillImage
+                src={content.coverImage}
+                alt={content.title}
+                fallbackText="暂无封面图"
+              />
+            </div>
+          ) : null}
 
-            <RichTextContent
-              html={content.content}
-              className="mt-8 text-sm leading-7 text-muted-foreground"
-            />
-          </div>
-        </div>
+          <RichTextContent reading html={content.content} />
+        </article>
       </div>
     </section>
   );

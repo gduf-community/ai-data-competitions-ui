@@ -4,7 +4,6 @@ import { ArrowLeft, Award, Calendar } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { RichTextContent } from "@/components/shared/rich-text-content";
 import { getPublishedExperiencePost } from "@/lib/web-data";
 
@@ -18,12 +17,12 @@ export default async function ExperiencePostPage({
   const { id, postId } = await params;
   const post = await getPublishedExperiencePost(id, postId);
 
-  if (!post) {
+  if (!post || post.userId !== id || post.id !== postId) {
     notFound();
   }
 
   return (
-    <div className="space-y-8">
+    <article className="editorial mx-auto max-w-[45rem] space-y-6">
       <div className="flex flex-wrap items-center gap-4">
         <Button asChild variant="ghost">
           <Link href={`/profile/${id}`}><ArrowLeft />返回个人主页</Link>
@@ -33,8 +32,8 @@ export default async function ExperiencePostPage({
         </Button>
       </div>
 
-      <div className="space-y-4">
-        <h1 className="text-2xl font-bold text-foreground">{post.title}</h1>
+      <header className="space-y-4 border-b pb-5">
+        <h1>{post.title}</h1>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm text-muted-foreground">{post.userName}</span>
           {post.awardLevel && (
@@ -58,16 +57,8 @@ export default async function ExperiencePostPage({
             </span>
           )}
         </div>
-      </div>
-
-      <Card className="py-0 shadow-sm">
-        <CardContent className="p-6 sm:p-8">
-          <RichTextContent
-            html={post.content}
-            className="text-sm leading-7 text-foreground"
-          />
-        </CardContent>
-      </Card>
-    </div>
+      </header>
+      <RichTextContent reading html={post.content} />
+    </article>
   );
 }
