@@ -1,15 +1,16 @@
 import { z } from "zod";
 
-export type ContactSource = { kind: "team" | "application" | "membership" | "registration" | "admin"; id: string };
+export type ContactSource = { kind: "team" | "application" | "membership" | "registration" | "admin" | "site"; id: string };
 const count = z.number().int().nonnegative();
 export const unreadSchema = z.object({
   enabled: z.boolean(), team: z.boolean(), registration: z.boolean(), admin: z.boolean(),
+  site: z.boolean().default(false),
   readOnly: z.boolean().default(false),
   canContactUsers: z.boolean(), canModerate: z.boolean(), unread: count,
 });
 const thread = z.object({
-  id: z.uuid().nullable(), kind: z.enum(["team", "registration", "admin"]), sourceId: z.string().nullable(),
-  title: z.string(), peer: z.object({ name: z.string(), role: z.enum(["captain", "student", "admin"]) }),
+  id: z.uuid().nullable(), kind: z.enum(["team", "registration", "admin", "site"]), sourceId: z.string().nullable(),
+  title: z.string(), peer: z.object({ name: z.string(), role: z.enum(["captain", "student", "admin", "staff"]) }),
   canSend: z.boolean(), reason: z.string().nullable(), remaining: count.nullable(),
   blocked: z.boolean(), muted: z.boolean(), unread: count, readSeq: count, peerReadSeq: count,
   updatedAt: z.string(), lastText: z.string().nullable(),
@@ -39,6 +40,7 @@ export type Thread = z.infer<typeof thread>;
 export type MessagingAccess = z.infer<typeof unreadSchema>;
 
 export function peerLabel({ kind, peer }: Pick<Thread, "kind" | "peer">) {
+  if (kind === "site") return peer.role === "staff" ? "网站团队" : "咨询人";
   if (peer.role === "admin") return kind === "registration" ? "赛事管理员" : "平台管理员";
   if (peer.role === "captain") return "队长";
   return kind === "registration" ? "报名人" : "用户";

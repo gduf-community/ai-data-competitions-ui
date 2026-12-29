@@ -1,10 +1,11 @@
 import type { Competition } from "@/lib/types";
 
-function formatDateTime(value: string | null | undefined) {
+export function formatCompetitionDateTime(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -18,8 +19,8 @@ export function formatCompetitionWindow(
   startAt: string | null | undefined,
   endAt: string | null | undefined,
 ) {
-  const start = formatDateTime(startAt);
-  const end = formatDateTime(endAt);
+  const start = formatCompetitionDateTime(startAt);
+  const end = formatCompetitionDateTime(endAt);
   if (!start && !end) return "待定";
   return `${start ?? "待定"} 至 ${end ?? "待定"}`;
 }

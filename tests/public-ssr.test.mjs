@@ -87,6 +87,36 @@ test("reduced motion preserves the SSR child structure during hydration", () => 
   }
 });
 
+test("homepage shows one link per featured competition and distinguishes dates from missing values", () => {
+  const { NewFeatured } = evaluate("src/components/marketing/new-featured.tsx", {
+    "@/components/notifications/notice-popup": { HomepageNotices: empty },
+  });
+  const item = { id: "one", title: "合成赛事", category: "数学", registrationMode: "team", status: "registration_open" };
+  const render = competitions => renderToStaticMarkup(React.createElement(NewFeatured, { competitions }));
+  assert.match(render([]), /暂无重点赛事/);
+  const html = render([item, { ...item, id: "two", status: "upcoming", registrationStartAt: "2026-12-01T12:00:00Z" }]);
+  assert.equal(html.match(/href="\/competitions\/one"/g)?.length, 1);
+  assert.match(html, /报名截止 待公布/);
+  assert.match(html, /报名开始 2026/);
+  assert.doesNotMatch(html, /hero-pointer-glow|animate-appear/);
+});
+
+test("homepage announcement states and links use the portal list without marking items read", () => {
+  let value = "loading";
+  const { HomepageNotices } = evaluate("src/components/notifications/notice-popup.tsx", {
+    react: { ...React, useContext: () => value },
+    "@/components/shared/euler-bridge-loader": { LoadingStatus: block },
+  });
+  const render = () => renderToStaticMarkup(React.createElement(HomepageNotices));
+  assert.match(render(), /正在加载通知/);
+  value = "error";
+  assert.match(render(), /role="alert"/);
+  value = [];
+  assert.match(render(), /暂无已发布的通知/);
+  value = [notice];
+  assert.match(render(), /href="\/notifications#notice-notice-1"/);
+});
+
 test("homepage Hero keeps separate background effects guards for pause and motion preferences", () => {
   const css = fs.readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   const layers = [".hero-band-drift", ".hero-dot-matrix", ".hero-orb-float", ".hero-orb-float-delayed"];
@@ -111,9 +141,36 @@ test("reduced motion keeps homepage entrances static and a single wrapping marqu
   const { Marquee } = evaluate("src/components/motion/marquee.tsx", {
     "@/lib/utils": { cn: (...classes) => classes.filter(Boolean).join(" ") },
   });
-  const html = renderToStaticMarkup(React.createElement(Marquee, null, "A"));
+  const html = renderToStaticMarkup(React.createElement(Marquee, null, duplicate => React.createElement("a", { tabIndex: duplicate ? -1 : undefined }, "A")));
+  assert.equal(html.match(/tabindex="-1"/gi)?.length, 1);
+  assert.match(html, /data-pause-on-hover="true"/);
+  assert.match(css, /\[data-pause-on-hover="true"\]:is\(:hover, :focus-within\) > \.animate-marquee\s*\{\s*animation-play-state: paused/);
   assert.match(html, /motion-reduce:w-full[^"]*motion-reduce:flex-wrap[^>]*aria-hidden="false"/);
   assert.match(html, /motion-reduce:hidden[^>]*aria-hidden="true"/);
+});
+
+test("calendar uses Shanghai time, groups same-day events and keeps detail links and empty dates", () => {
+  let events = [
+    { id: "a", title: "跨年赛事", kind: "registrationEndAt", at: "2026-12-31T16:00:00.000Z" },
+    { id: "b", title: "第二场", kind: "eventStartAt", at: "2027-01-01T04:00:00.000Z" },
+  ];
+  const { CompetitionCalendar } = evaluate("src/components/marketing/competition-calendar.tsx", {
+    "next/link": "a", "@/components/ui/button": { Button: "button" },
+    "@/lib/utils": { cn: (...classes) => classes.filter(Boolean).join(" ") },
+    "@/components/shared/euler-bridge-loader": { LoadingStatus: empty },
+    "@/hooks/use-json-resource": { useJSONResource: (url, parse) => {
+      assert.equal(url, "/api/competitions/calendar?month=2027-01");
+      return { data: parse({ events }) };
+    } },
+  });
+  const render = () => renderToStaticMarkup(React.createElement(CompetitionCalendar, { today: "2027-01-01" }));
+  const html = render();
+  assert.match(html, /1月1日，2 项赛程/);
+  assert.match(html, /href="\/competitions\/a".*00:00.*报名截止.*跨年赛事/);
+  assert.match(html, /href="\/competitions\/b".*12:00.*比赛开始.*第二场/);
+  assert.match(html, /1月31日/);
+  events = [];
+  assert.match(render(), /1 月 1 日暂无赛程/);
 });
 
 function notifications(session, list = async () => [notice]) {
@@ -242,7 +299,7 @@ test("closing a critical popup affects only that account or the anonymous tab", 
   let userId, selected;
   const { NoticePopup } = evaluate("src/components/notifications/notice-popup.tsx", {
     react: { ...React, useState: () => [selected, value => { selected = value; }], useEffect: effect => effect(),
-      createContext: initial => initial, useContext: context => Array.isArray(context)
+      createContext: initial => initial, useContext: context => context === "loading"
         ? [{ ...notice, priority: "critical", allowPopup: true }] : { userId, ready: true } },
     "next/navigation": {}, "lucide-react": {}, "@/components/ui/button": { Button: empty },
     "@/lib/auth/client-session": {}, "@/lib/notice-read-state": state, "@/lib/safe-storage": safe,

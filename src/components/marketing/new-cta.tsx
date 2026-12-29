@@ -1,43 +1,29 @@
 "use client";
 
-import { usePortalSession } from "@/components/notifications/notice-popup";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-
+import { usePortalSession } from "@/components/notifications/notice-popup";
 import { Button } from "@/components/ui/button";
-import Glow from "@/components/ui/glow";
+import { canAccessDashboard } from "@/lib/auth/authorization";
 
-interface NewCtaProps {
-  isLoggedIn?: boolean;
-}
-
-export function NewCta({ isLoggedIn }: NewCtaProps) {
-  const { user } = usePortalSession();
-  const resolvedLoggedIn = isLoggedIn ?? Boolean(user);
+export function NewCta() {
+  const { user, status } = usePortalSession();
   return (
-    <section className="relative overflow-hidden py-20 sm:py-28">
-      <Glow variant="bottom" className="opacity-30 dark:opacity-50" />
-      <div className="relative mx-auto max-w-[1400px] px-4 text-center md:px-6">
-        <h2 className="animate-appear text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-          开始你的竞赛之旅
-        </h2>
-        <p className="mx-auto mt-4 max-w-xl animate-appear text-base leading-relaxed text-muted-foreground delay-100">
-          从报名到获奖，一站式管理你的竞赛经历。
-        </p>
-        <div className="mt-8 flex animate-appear flex-wrap items-center justify-center gap-3 delay-200">
-          <Button size="lg" asChild>
-            <Link href="/competitions">
-              查看全部比赛
-              <ArrowRight className="size-4" />
-            </Link>
-          </Button>
-          <Button size="lg" variant="outline" asChild>
-            <Link href={resolvedLoggedIn ? "/me/applications" : "/sign-up"}>
-              {resolvedLoggedIn ? "查看我的报名" : "立即注册"}
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </section>
+    <div className="mt-8 flex animate-appear flex-wrap gap-2 delay-300 lg:gap-3">
+      <Button size="lg" className="max-lg:has-[>svg]:px-2.5" asChild>
+        <Link href="/competitions">查看全部比赛 <ArrowRight className="size-4" /></Link>
+      </Button>
+      <Button size="lg" variant="outline" className="max-lg:px-2.5" asChild>
+        <Link href={user ? "/me/applications" : "/notifications"}>
+          {user ? "查看我的报名" : "查看通知公告"}
+        </Link>
+      </Button>
+      {user && canAccessDashboard(user) && (
+        <Button size="lg" variant="ghost" asChild><Link href="/admin">进入管理台</Link></Button>
+      )}
+      {status === "ready" && !user && (
+        <Button size="lg" variant="ghost" className="px-2 max-[370px]:hidden" asChild><Link href="/sign-up">注册</Link></Button>
+      )}
+    </div>
   );
 }

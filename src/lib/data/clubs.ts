@@ -182,7 +182,7 @@ export const clubsData: ClubRecord[] = [
     shortName: "机器人工作室",
     slogan: "以机甲竞技践行工程理想",
     description:
-      "广金首支深耕RoboMaster赛事的机器人战队BRICKS所属工作室，依托硬核技术打造竞技团队，专注培养综合型工程技术人才。BRICKS战队征战RoboMaster机甲大师高校系列赛（RMU），汇聚全国百余所高校同台比拼。",
+      "深耕RoboMaster赛事的机器人战队BRICKS所属工作室，依托硬核技术打造竞技团队，专注培养综合型工程技术人才。BRICKS战队征战RoboMaster机甲大师高校系列赛（RMU），汇聚全国百余所高校同台比拼。",
     focusAreas: ["机械设计", "嵌入式开发", "视觉算法", "宣传运营"],
     flagshipActivities: [
       {

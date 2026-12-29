@@ -33,6 +33,18 @@ test("asset validation headers and bodyless file lengths survive the actual BFF"
   }
 });
 
+test("calendar only allows public GET and HEAD and does not expose the server team directory", () => {
+  for (const business of [true, false]) {
+    for (const path of ["/api/competitions/calendar?month=2027-01", "/api/competitions/calendar/extra", "/api/profiles/site-team"]) {
+      for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]) {
+        const request = new Request(config.web.origin + path, { method, headers: { host: config.web.host, origin: config.web.origin } });
+        assert.equal(permittedBrowserRequest(request, { ...config, business }),
+          path.includes("calendar?") && (method === "GET" || method === "HEAD"), method + " " + path);
+      }
+    }
+  }
+});
+
 test("public attachment BFF capability is exactly scoped to competition GET/HEAD", () => {
   const competitionId = "00000000-0000-4000-8000-000000000019";
   const attachmentId = "11111111-1111-4111-8111-111111111111";

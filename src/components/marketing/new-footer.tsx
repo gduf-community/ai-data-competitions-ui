@@ -14,7 +14,7 @@ export function NewFooter({ separated = true }: { separated?: boolean }) {
               <span className="text-sm font-semibold">学院竞赛中心</span>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              为广金学子提供从赛事发现、报名参赛到备赛交流的一站式服务平台。
+              为同学们提供从赛事发现、报名参赛到备赛交流的一站式服务平台。
             </p>
           </div>
 

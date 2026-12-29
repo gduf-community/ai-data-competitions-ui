@@ -1,9 +1,7 @@
-"use client";
-
 import { cn } from "@/lib/utils";
 
 interface MarqueeProps {
-  children: React.ReactNode;
+  children: (duplicate: boolean) => React.ReactNode;
   className?: string;
   speed?: number;
   direction?: "left" | "right";
@@ -21,15 +19,15 @@ export function Marquee({
 
   return (
     <div
-      className={cn("group flex overflow-hidden", className)}
+      data-pause-on-hover={pauseOnHover}
+      className={cn("flex gap-4 overflow-hidden", className)}
     >
       {[0, 1].map((i) => (
         <div
           key={i}
           className={cn(
-            "flex shrink-0 gap-4 animate-marquee",
+            "flex min-w-full shrink-0 justify-around gap-4 animate-marquee",
             i === 0 ? "motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center" : "motion-reduce:hidden",
-            pauseOnHover && "group-hover:[animation-play-state:paused]",
           )}
           style={{
             animationDuration: `${speed}s`,
@@ -37,7 +35,7 @@ export function Marquee({
           }}
           aria-hidden={i === 1}
         >
-          {children}
+          {children(i === 1)}
         </div>
       ))}
     </div>

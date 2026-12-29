@@ -31,6 +31,9 @@ test("messages strip unrelated private fields and reject incomplete or oversized
   assert.doesNotMatch(JSON.stringify(parsed), /PRIVATE-FIELD/);
   assert.equal(peerLabel(parsed.thread), "赛事管理员");
   assert.equal(peerLabel({ ...parsed.thread, kind: "admin" }), "平台管理员");
+  const site = resolveSchema.parse({ thread: { ...thread, kind: "site", sourceId: user, peer: { role: "staff", name: "成员" } } }).thread;
+  assert.equal(peerLabel(site), "网站团队");
+  assert.equal(peerLabel({ ...site, peer: { role: "student", name: "甲" } }), "咨询人");
   assert.equal(peerLabel({ ...parsed.thread, peer: { role: "student", name: "甲" } }), "报名人");
   assert.equal(resolveSchema.parse({ thread: { ...thread, id: null } }).thread.id, null);
   assert.equal(historySchema.safeParse({ ...parsed, thread: { ...thread, id: null } }).success, false);

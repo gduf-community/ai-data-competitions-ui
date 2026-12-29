@@ -1,64 +1,13 @@
-import { Crown, Shield, Mail, MessageCircle, Trophy } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Crown, Shield, Mail, MessageCircle, Trophy } from "lucide-react";
 
+import { getSiteTeam } from "@/lib/data/site-team";
+import { ContactButton } from "@/components/messaging/contact-button";
 import { NewFooter } from "@/components/marketing/new-footer";
 import { NewNavbar } from "@/components/marketing/new-navbar";
 import { Section } from "@/components/marketing/section";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-
-const founders = [
-  {
-    name: "李炫良",
-    title: "创始人",
-    role: "全站管理员 · 平台架构师",
-    bio: "完成平台全栈开发，主导系统架构设计、前后端实现、数据库建模、安全防护与性能优化，推动平台技术方向与持续迭代。",
-    email: "19210109091@163.com",
-    college: "量化投资工作室",
-  },
-  {
-    name: "徐鹏程老师",
-    title: "创始人",
-    role: "比赛总管理员",
-    bio: "负责学院所有比赛的统筹管理，包括报名审核、训练营组织、赛事资料维护、通知发布和进度协调。",
-    email: "topoxu@gduf.edu.cn",
-    college: "大数据与人工智能学院",
-  },
-  {
-    name: "林昭漫",
-    title: "平台共建者",
-    role: "内容编辑 · 测试与运维",
-    bio: "参与平台全流程建设，负责需求分析、产品测试、内容管理、赛事数据维护与 FAQ 体系搭建，推动平台从开发到上线的完整交付。",
-    email: "15807670828@163.com",
-    college: "大数据与人工智能学院",
-  },
-];
-
-/*
-const siteMaintainers = [
-  {
-    name: "简健怡",
-    title: "网站维护者",
-    role: "技术运维管理员",
-    bio: "负责平台源码理解、基础运维、安全梳理和日常问题排查，协助维护网站稳定性、可用性与后续扩展能力。",
-    email: "a1330_pxyxjjaqtb@aka.yeah.net",
-    college: "金融数学与统计学院",
-  },
-];
-*/
-
-const competitionAdmins = [
-  { name: "梁至" },
-  { name: "郭庆" },
-  { name: "吕亦" },
-  { name: "王薇雅" },
-  { name: "罗润健" },
-];
-
-const securityAdmins = [
-  { name: "唐子皓" },
-  { name: "杨鸿鹏" },
-  { name: "许瑶" },
-];
 
 const joinContacts = [
   {
@@ -108,7 +57,24 @@ const platformHighlights = [
   },
 ];
 
+type Member = Awaited<ReturnType<typeof getSiteTeam>>[number];
+
+function MemberName({ member }: { member: Member }) {
+  return (
+    <div id={"member-" + member.id} className="flex flex-wrap items-center gap-3 scroll-mt-28">
+      <h3 className={cn("font-semibold", member.bio && "text-xl")}>
+        <Link href={`/profile/${member.id}`} className="inline-flex items-center gap-1 hover:text-primary hover:underline after:absolute after:inset-0 after:rounded-xl">
+          {member.name} <ArrowUpRight aria-hidden="true" className="size-4 text-muted-foreground" />
+        </Link>
+      </h3>
+      {member.contactId && <ContactButton className="relative" source={{ kind: "site", id: member.contactId }} />}
+    </div>
+  );
+}
+
 export default async function TeamPage() {
+  const members = await getSiteTeam();
+  const founders = members.filter(member => member.bio);
 
   return (
     <div className="relative min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#f3f8fd_42%,#edf4fb_100%)]">
@@ -168,8 +134,8 @@ export default async function TeamPage() {
               </h2>
               {founders.map((member) => (
                 <Card
-                  key={member.email}
-                  className="border-border/70 bg-[linear-gradient(135deg,rgba(183,140,64,0.04),rgba(17,24,39,0.02))]"
+                  key={member.key}
+                  className="relative border-border/70 bg-[linear-gradient(135deg,rgba(183,140,64,0.04),rgba(17,24,39,0.02))]"
                 >
                   <CardContent className="p-6">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
@@ -178,7 +144,7 @@ export default async function TeamPage() {
                       </div>
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-xl font-semibold text-slate-900">{member.name}</h3>
+                          <MemberName member={member} />
                           <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                             {member.title}
                           </span>
@@ -200,59 +166,16 @@ export default async function TeamPage() {
               ))}
             </div>
 
-            {/*
-            <div className="space-y-4">
-              <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <Wrench className="size-5 text-emerald-600" />
-                网站维护者
-              </h2>
-              {siteMaintainers.map((member) => (
-                <Card
-                  key={member.email}
-                  className="border-border/70 bg-[linear-gradient(135deg,rgba(16,185,129,0.04),rgba(17,24,39,0.02))]"
-                >
-                  <CardContent className="p-6">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
-                      <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800">
-                        <Wrench className="size-7" />
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-xl font-semibold text-slate-900">{member.name}</h3>
-                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                            {member.title}
-                          </span>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {member.role} · {member.college}
-                        </p>
-                        <p className="text-sm leading-6 text-slate-700">
-                          {member.bio}
-                        </p>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Mail className="size-3.5" />
-                          {member.email}
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            */}
-
             <div className="space-y-4">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
                 <Trophy className="size-5 text-amber-600" />
                 比赛管理员
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {competitionAdmins.map((admin) => (
-                  <Card key={admin.name} className="border-border/70">
+                {members.filter(member => member.title === "比赛管理员").map((admin) => (
+                  <Card key={admin.key} className="relative border-border/70">
                     <CardContent className="p-4">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base font-semibold">{admin.name}</h3>
-                      </div>
+                      <MemberName member={admin} />
                     </CardContent>
                   </Card>
                 ))}
@@ -265,12 +188,10 @@ export default async function TeamPage() {
                 安全管理员
               </h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                {securityAdmins.map((admin) => (
-                  <Card key={admin.name} className="border-border/70">
+                {members.filter(member => member.title === "安全管理员").map((admin) => (
+                  <Card key={admin.key} className="relative border-border/70">
                     <CardContent className="p-4">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base font-semibold">{admin.name}</h3>
-                      </div>
+                      <MemberName member={admin} />
                     </CardContent>
                   </Card>
                 ))}

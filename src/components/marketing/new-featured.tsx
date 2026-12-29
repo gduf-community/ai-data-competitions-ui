@@ -1,65 +1,63 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 
-import { CompetitionCard } from "@/components/competitions/competition-card";
-import { FadeInOnScroll } from "@/components/motion/fade-in-on-scroll";
-import { StaggerChildren } from "@/components/motion/stagger-children";
+import { CompetitionStatusBadge } from "@/components/competitions/competition-status-badge";
+import { HomepageNotices } from "@/components/notifications/notice-popup";
 import { Button } from "@/components/ui/button";
-import { DashedLine } from "@/components/ui/dashed-line";
-import type { PublicCompetitionSummary as Competition } from "@/lib/contracts/public-portal";
+import { formatCompetitionDateTime } from "@/lib/competition-date";
+import { isCompetitionRegistrationAvailable } from "@/lib/competition-status";
+import type { PublicCompetitionSummary } from "@/lib/contracts/public-portal";
 
-interface NewFeaturedProps {
-  competitions: Competition[];
-}
-
-export function NewFeatured({ competitions }: NewFeaturedProps) {
+export function NewFeatured({ competitions }: { competitions: PublicCompetitionSummary[] }) {
   return (
-    <section id="featured-competitions" className="py-16 sm:py-20">
-      <div className="mx-auto max-w-[1400px] px-4 md:px-6">
-        <FadeInOnScroll direction="up">
-          <div className="mb-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <p className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-                重点赛事
-              </p>
-              <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                近期可参与的比赛
-              </h2>
-              <p className="text-base leading-relaxed text-muted-foreground">
-                首页重点承接正在报名、即将开始和进行中的比赛，进入后直接找到能参加什么。
-              </p>
-            </div>
-            <Button variant="outline" asChild>
-              <Link href="/competitions">
-                查看全部比赛
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-          </div>
-        </FadeInOnScroll>
-
-        <DashedLine className="mb-10" />
-
-        {competitions.length > 0 ? (
-          <StaggerChildren
-            className="grid items-stretch gap-5 xl:grid-cols-3"
-            staggerDelay={0.12}
-          >
-            {competitions.map((competition) => (
-              <CompetitionCard key={competition.id} competition={competition} />
-            ))}
-          </StaggerChildren>
-        ) : (
-          <FadeInOnScroll>
-            <div className="glass-2 rounded-xl p-8 text-center">
-              <p className="font-medium text-foreground">当前暂无可展示赛事</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                比赛发布后会自动按状态进入首页重点赛事区。
-              </p>
-            </div>
-          </FadeInOnScroll>
-        )}
-      </div>
-    </section>
+    <div className="editorial-grid pb-12">
+      <section id="featured-competitions" className="col-span-full border-t-2 border-foreground lg:col-span-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b py-4">
+          <h2 className="editorial-heading">重点赛事</h2>
+          <Button variant="ghost" size="sm" className="text-primary" asChild>
+            <Link href="/competitions">全部比赛 <ArrowRight /></Link>
+          </Button>
+        </div>
+        {competitions.length ? (
+          <ul className="divide-y">
+            {competitions.map((item, index) => {
+              const open = isCompetitionRegistrationAvailable(item.status);
+              const date = open ? item.registrationEndAt : item.status === "upcoming" ? item.registrationStartAt : item.eventStartAt;
+              return (
+                <li key={item.id}>
+                  <Link href={`/competitions/${item.id}`}
+                    className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+                    <span aria-hidden="true" className="row-span-2 pt-1 font-mono text-sm text-primary">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="text-balance font-semibold leading-7 group-hover:text-primary sm:text-lg">{item.title}</span>
+                    <span className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                      <span>{item.category}</span>
+                      <span>{item.registrationMode === "team" ? "团队报名" : "个人报名"}</span>
+                    </span>
+                    <span className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:flex-col sm:items-end">
+                      <CompetitionStatusBadge status={item.status} />
+                      <span className="editorial-meta">
+                        {open ? "报名截止" : item.status === "upcoming" ? "报名开始" : "比赛开始"} {formatCompetitionDateTime(date) ?? "待公布"}
+                      </span>
+                    </span>
+                    <ArrowUpRight className="col-start-3 row-start-1 mt-1 size-4 text-muted-foreground group-hover:text-primary sm:col-start-4" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="editorial-meta py-8">暂无重点赛事，可查看全部比赛。</p>}
+      </section>
+      <section className="col-span-full border-t-2 border-foreground lg:col-span-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b py-4">
+          <h2 className="editorial-heading">通知公告</h2>
+          <Button variant="ghost" size="sm" className="text-primary" asChild>
+            <Link href="/notifications">全部通知 <ArrowRight /></Link>
+          </Button>
+        </div>
+        <HomepageNotices />
+      </section>
+    </div>
   );
 }
