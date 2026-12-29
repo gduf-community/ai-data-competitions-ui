@@ -47,7 +47,7 @@ export default function AdminAwardReviewsPage() {
   const [awards, setAwards] = useState<AwardForReviewRow[]>([]);
   const [canManage, setCanManage] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("pending");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [reviewTarget, setReviewTarget] = useState<AwardForReviewRow | null>(null);
   const [savingShowcaseId, setSavingShowcaseId] = useState<string | null>(null);
   const [deletingAwardId, setDeletingAwardId] = useState<string | null>(null);
@@ -335,6 +335,7 @@ export default function AdminAwardReviewsPage() {
               type="button"
               size="sm"
               variant={statusFilter === option.value ? "default" : "outline"}
+              aria-pressed={statusFilter === option.value}
               onClick={() => handleStatusFilterChange(option.value)}
             >
               {option.label}

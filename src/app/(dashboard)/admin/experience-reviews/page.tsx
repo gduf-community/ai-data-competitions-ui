@@ -81,7 +81,7 @@ export default function AdminExperienceReviewsPage() {
   const [posts, setPosts] = useState<ExperiencePostSummary[]>([]);
   const [canManage, setCanManage] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("pending_review");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [reviewTarget, setReviewTarget] = useState<ExperiencePost | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const detailRequest = useRef<AbortController | null>(null);
@@ -255,6 +255,7 @@ export default function AdminExperienceReviewsPage() {
               type="button"
               size="sm"
               variant={statusFilter === option.value ? "default" : "outline"}
+              aria-pressed={statusFilter === option.value}
               onClick={() => handleStatusFilterChange(option.value)}
             >
               {option.label}

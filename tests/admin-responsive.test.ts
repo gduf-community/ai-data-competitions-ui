@@ -7,6 +7,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import { ApplicationReviewDialog } from "@/components/admin/application-review-dialog";
 import AdminApplicationsPage from "../src/app/(dashboard)/admin/applications/page";
+import AdminAwardReviewsPage from "../src/app/(dashboard)/admin/award-reviews/page";
+import AdminExperienceReviewsPage from "../src/app/(dashboard)/admin/experience-reviews/page";
 import {
   applicationBulkErrorMessage,
   applicationCompetitionScopeLabel,
@@ -80,6 +82,14 @@ test("compact rows follow the external server page instead of the raw data array
   assert.match(html, /摘要 server-page-record/);
   assert.match(html, /第 2 页 \/ 共 4 页/);
   assert.doesNotMatch(html, /暂无记录/);
+});
+
+test("award and experience reviews start with all statuses selected", () => {
+  for (const Page of [AdminAwardReviewsPage, AdminExperienceReviewsPage]) {
+    const html = renderToStaticMarkup(createElement(Page));
+    assert.match(html, /aria-pressed="true"[^>]*>全部<\/button>/);
+    assert.match(html, /aria-pressed="false"[^>]*>待审核<\/button>/);
+  }
 });
 
 test("applications page first paint exposes the selection and export scope", () => {
