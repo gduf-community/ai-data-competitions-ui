@@ -14,7 +14,7 @@ import { okSchema, peerLabel, reportsSchema, threadsSchema } from "@/lib/contrac
 import { accessLost, messageError, messageRequest } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
-const filters = [["", "全部"], ["team", "组队"], ["admin", "管理员"]];
+const filters = [["", "全部"], ["team", "组队"], ["admin", "管理员"], ["site", "网站团队"]];
 
 function ThreadList({ kind, before, selected, select, paginate }: {
   kind: string; before?: string; selected?: string;
@@ -69,8 +69,8 @@ function Inbox() {
   const before = cursors[cursors.length - 1];
   return <div className="flex h-[min(72dvh,52rem)] min-h-[32rem] overflow-hidden rounded-2xl border bg-card">
     <section aria-label="会话列表" className={cn("w-full min-w-0 flex-col lg:flex lg:w-72 lg:shrink-0 lg:border-r", selected ? "hidden" : "flex")}>
-      <div className="flex gap-1 border-b p-2">
-        {filters.map(([key, label]) => <Button key={key} className="flex-1" size="sm" variant={key === kind ? "secondary" : "ghost"}
+      <div className="flex flex-wrap gap-1 border-b p-2">
+        {filters.map(([key, label]) => <Button key={key} className="flex-1 px-2" size="sm" variant={key === kind ? "secondary" : "ghost"}
           aria-pressed={key === kind} onClick={() => { setKind(key); setCursors([]); select(undefined); }}>{label}</Button>)}
       </div>
       <ThreadList key={kind + before} kind={kind} before={before} selected={selected} select={select}

@@ -1,4 +1,3 @@
-import { NewCta } from "@/components/marketing/new-cta";
 import { NewFeatured } from "@/components/marketing/new-featured";
 import { NewFooter } from "@/components/marketing/new-footer";
 import { HonorShowcase } from "@/components/marketing/honor-showcase";
@@ -8,21 +7,20 @@ import { getHomepagePortalData } from "@/lib/web-data";
 
 export default async function HomePage() {
   const homepageData = await getHomepagePortalData();
-
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(new Date());
 
   return (
     <div className="relative min-h-screen bg-background">
       <NewNavbar />
       <main>
-        <NewHero
-          featuredCompetitions={homepageData.featuredCompetitions}
-        />
-        <NewFeatured competitions={homepageData.featuredCompetitions.slice(0, 3)} />
-        <HonorShowcase
-          awards={homepageData.awardShowcaseEntries}
-          hallOfFameEntries={homepageData.hallOfFameEntries}
-        />
-        <NewCta />
+        <NewHero today={today} />
+        <div className="editorial mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-14">
+          <NewFeatured competitions={homepageData.featuredCompetitions} />
+          <HonorShowcase
+            awards={homepageData.awardShowcaseEntries}
+            hallOfFameEntries={homepageData.hallOfFameEntries}
+          />
+        </div>
       </main>
       <NewFooter />
     </div>

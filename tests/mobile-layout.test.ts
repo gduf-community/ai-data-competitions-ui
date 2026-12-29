@@ -8,7 +8,8 @@ const source = (path: string) => readFileSync(path, "utf8");
 test("mobile navbar keeps account actions in the sheet and names the menu trigger", () => {
   const navbar = source("src/components/marketing/new-navbar.tsx");
   assert.match(navbar, /aria-label="打开导航菜单"/);
-  assert.match(navbar, /hidden items-center gap-1\.5 md:flex/);
+  assert.match(navbar, /hidden items-center gap-1\.5 lg:flex/);
+  assert.match(navbar, /size-10 rounded-full lg:hidden/);
   assert.match(navbar, /aria-current=\{active \? "page" : undefined\}/);
   assert.match(navbar, /onClick=\{\(\) => setMobileMenuOpen\(false\)\}/);
   assert.match(navbar, /safe-nav-top/);

@@ -198,7 +198,7 @@ export default function Conversation({ userId, source, threadId, back }: Convers
       : <LoadingStatus>正在读取私信…</LoadingStatus>}
   </div>;
 
-  const asAdmin = thread.kind !== "team" && thread.peer.role !== "admin";
+  const asAdmin = (thread.kind === "admin" || thread.kind === "registration") && thread.peer.role !== "admin";
   const href = thread.kind === "team" && thread.sourceId ? "/teams/" + encodeURIComponent(thread.sourceId)
     : thread.kind === "registration" && !asAdmin && thread.sourceId ? "/me/applications/" + encodeURIComponent(thread.sourceId) : null;
   return <>

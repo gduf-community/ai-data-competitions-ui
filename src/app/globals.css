@@ -257,6 +257,11 @@
   animation: marquee linear infinite;
 }
 
+/* The shorthand above resets layered play-state utilities. Pause both copies together. */
+[data-pause-on-hover="true"]:is(:hover, :focus-within) > .animate-marquee {
+  animation-play-state: paused;
+}
+
 /* Floating gradient orb */
 @keyframes float-orb {
   0%, 100% {

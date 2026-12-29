@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import Link from "next/link";
+import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
 import { usePathname } from "next/navigation";
 import type { PublishedNoticeRecord } from "@/lib/contracts/portal";
 import { X, Megaphone } from "lucide-react";
@@ -18,7 +20,9 @@ import { getSafeStorageItem, setSafeStorageItem } from "@/lib/safe-storage";
 import { Button } from "@/components/ui/button";
 
 const GUEST_DISMISSED_KEY = "dismissed_notice_popups:guest";
-const PublishedNoticesContext = createContext<PublishedNoticeRecord[]>([]);
+type NoticeList = PublishedNoticeRecord[] | "loading" | "error";
+const PublishedNoticesContext = createContext<NoticeList>("loading");
+const emptyNotices: PublishedNoticeRecord[] = [];
 type PortalSession = {
   user: ClientSessionUser | null;
   navbarUser?: Pick<ClientSessionUser, "name" | "role"> | null;
@@ -31,7 +35,7 @@ export function usePortalSession() { return useContext(PortalSessionContext); }
 export function useNoticeIdentity() { return useContext(NoticeIdentityContext); }
 
 export function NoticeProvider({ children }: { children: React.ReactNode }) {
-  const [notices, setNotices] = useState<PublishedNoticeRecord[]>([]);
+  const [notices, setNotices] = useState<NoticeList>("loading");
   const [session, setSession] = useState<PortalSession>(initialSession);
   const [readSession, setReadSession] = useState<PortalSession | null>(null);
   const pathname = usePathname();
@@ -99,6 +103,7 @@ export function NoticeProvider({ children }: { children: React.ReactNode }) {
         if (active) setNotices(payload.notices);
       } catch (error) {
         if (!active) return;
+        setNotices("error");
         console.warn("[notices] optional public fetch failed", error instanceof Error ? error.name : "unknown");
         retry = setTimeout(() => { void loadNotices(); }, 30_000);
       } finally {
@@ -118,7 +123,29 @@ export function NoticeProvider({ children }: { children: React.ReactNode }) {
     <PublishedNoticesContext value={notices}>{children}</PublishedNoticesContext>
   </NoticeIdentityContext></PortalSessionContext>;
 }
-export function usePublishedNotices() { return useContext(PublishedNoticesContext); }
+export function usePublishedNotices() {
+  const value = useContext(PublishedNoticesContext);
+  return Array.isArray(value) ? { notices: value, status: "ready" } : { notices: emptyNotices, status: value };
+}
+
+export function HomepageNotices() {
+  const { notices, status } = usePublishedNotices();
+  if (status === "loading") return <LoadingStatus className="py-6">正在加载通知…</LoadingStatus>;
+  if (status === "error") return <p role="alert" className="py-6">通知暂时无法加载，将自动重试。</p>;
+  if (!notices.length) return <p className="editorial-meta py-8">暂无已发布的通知。</p>;
+  return (
+    <ul className="divide-y">
+      {notices.slice(0, 5).map(notice => (
+        <li key={notice.id}>
+          <Link href={`/notifications#notice-${notice.id}`} className="group block space-y-2 py-5">
+            <p className="editorial-meta">{formatNoticeDate(notice.publishedAt)} · {notice.competitionTitle || "平台公告"}</p>
+            <p className="font-medium leading-7 group-hover:text-primary">{notice.title}</p>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function guestDismissals() {
   return parseReadNoticeIds(getSafeStorageItem(GUEST_DISMISSED_KEY, "session"));
@@ -152,7 +179,7 @@ function getPopupNotice(
 }
 
 export function NoticePopup() {
-  const notices = usePublishedNotices();
+  const { notices } = usePublishedNotices();
   const { userId, ready } = useNoticeIdentity();
   const [selection, setSelection] = useState<{ notice: PublishedNoticeRecord | null; userId: string | null } | null>(null);
 
@@ -179,10 +206,10 @@ export function NoticePopup() {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm">
-      <div className="relative mx-4 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="editorial relative mx-4 max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-md bg-card p-6 shadow-xl">
         <button
           onClick={handleClose}
-          className="absolute top-4 right-4 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          className="absolute top-4 right-4 rounded-full p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           aria-label="关闭"
         >
           <X className="size-5" />
@@ -202,10 +229,10 @@ export function NoticePopup() {
           </div>
         </div>
 
-        <h2 className="mb-2 text-lg font-semibold text-slate-900">
+        <h2 className="mb-2 text-lg font-semibold text-foreground">
           {notice.title}
         </h2>
-        <p className="text-sm leading-6 text-slate-600">{toPlainText(notice.content)}</p>
+        <p className="text-sm leading-6 text-muted-foreground">{toPlainText(notice.content)}</p>
 
         <div className="mt-5 flex justify-end">
           <Button size="sm" onClick={handleClose}>

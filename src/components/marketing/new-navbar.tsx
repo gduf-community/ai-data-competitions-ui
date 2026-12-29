@@ -134,6 +134,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
       )}
     >
       <nav
+        aria-label="主导航"
         className={cn(
           "flex items-center gap-2 rounded-full backdrop-blur-md transition-all duration-300",
           isCompact
@@ -144,18 +145,19 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
       >
         <Link
           href="/"
+          aria-label="学院竞赛中心首页"
           className={cn(
             "flex items-center gap-2 transition-all",
             isCompact ? "pr-1" : "pr-2",
           )}
         >
           <Logo size={32} className={cn("transition-all", isCompact ? "size-7" : "size-8")} />
-          <span className={cn("hidden font-semibold lg:inline", isCompact ? "text-xs" : "text-sm")}>
+          <span className={cn("hidden whitespace-nowrap font-semibold min-[360px]:inline", isCompact ? "text-xs" : "text-sm")}>
             学院竞赛中心
           </span>
         </Link>
 
-        <div className={cn("hidden items-center md:flex", isCompact ? "gap-0.5" : "gap-1")}>
+        <div className={cn("hidden items-center lg:flex", isCompact ? "gap-0.5" : "gap-1")}>
           {navLinks.map((link) => (
             <NavLink
               key={link.href}
@@ -179,12 +181,12 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
           <MessageLink className="size-10" />
           <NotificationBell />
           {awaitingSession && <noscript><Link href="/sign-in">登录</Link></noscript>}
-          <div className="hidden items-center gap-1.5 md:flex md:gap-2">
+          <div className="hidden items-center gap-1.5 lg:flex xl:gap-2">
             {resolvedUser ? (
               <>
                 <div
                 className={cn(
-                  "hidden items-center gap-2 rounded-full lg:flex",
+                  "hidden items-center gap-2 rounded-full xl:flex",
                   isCompact
                     ? "border border-border/50 bg-card/80"
                     : "border border-white/40 bg-white/55",
@@ -194,7 +196,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                 <div className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <ScrollText className="size-3" />
                 </div>
-                <span className={cn("font-medium", isCompact ? "text-[11px]" : "text-xs")}>
+                <span className={cn("max-w-24 truncate font-medium", isCompact ? "text-[11px]" : "text-xs")}>
                   {resolvedUser.name}
                 </span>
               </div>
@@ -258,7 +260,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
               variant="ghost"
               size="icon"
               aria-label="打开导航菜单"
-              className="size-10 rounded-full md:hidden"
+              className="size-10 rounded-full lg:hidden"
             >
               <Menu className="size-4" />
             </Button>
@@ -282,8 +284,8 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                   onClick={() => setMobileMenuOpen(false)}
                 />
               ))}
-              {!awaitingSession && <Link
-                href={resolvedUser ? "/me" : "/sign-in"}
+              {resolvedUser && <Link
+                href="/me"
                 className="text-base font-medium text-foreground"
                 aria-current={
                   pathname === "/me" || pathname.startsWith("/me/")
@@ -292,7 +294,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                 }
                 onClick={() => setMobileMenuOpen(false)}
               >
-                {resolvedUser ? "个人中心" : "登录"}
+                个人中心
               </Link>}
               {showAdminEntry && (
                 <Link
@@ -326,6 +328,9 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                       <Link href="/sign-in" onClick={() => setMobileMenuOpen(false)}>
                         登录
                       </Link>
+                    </Button>
+                    <Button variant="outline" asChild className="min-h-11 w-full">
+                      <Link href="/sign-up" onClick={() => setMobileMenuOpen(false)}>注册</Link>
                     </Button>
                     <Button asChild className="min-h-11 w-full">
                       <Link href="/competitions" onClick={() => setMobileMenuOpen(false)}>

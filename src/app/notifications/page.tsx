@@ -17,7 +17,7 @@ export default async function NotificationsPage() {
     <div className="min-h-screen bg-background">
       <PortalNavbar />
       <Section className="pb-16">
-        <div className="mx-auto max-w-3xl space-y-8">
+        <div className="editorial mx-auto max-w-3xl space-y-8">
           <div className="space-y-3">
             <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
               <Bell className="size-7 text-primary" />
@@ -47,7 +47,8 @@ export default async function NotificationsPage() {
               {publishedNotices.map((notice) => (
                 <Card
                   key={notice.id}
-                  className="border-border/70 transition-colors hover:border-border"
+                  id={`notice-${notice.id}`}
+                  className="border-border/70 transition-colors hover:border-border target:border-primary"
                 >
                   <CardContent className="p-5">
                     <div className="flex items-start gap-4">
@@ -64,9 +65,9 @@ export default async function NotificationsPage() {
                       </div>
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-semibold">
+                          <h2 className="text-base font-semibold">
                             {notice.title}
-                          </h3>
+                          </h2>
                           {notice.priority !== "normal" && (
                             <span
                               className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
@@ -86,7 +87,7 @@ export default async function NotificationsPage() {
                         </div>
                         <RichTextContent
                           html={notice.content}
-                          className="text-sm leading-6 text-slate-600"
+                          className="text-sm leading-6 text-muted-foreground"
                         />
                         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                           <span>

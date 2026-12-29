@@ -31,7 +31,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const { userId } = useNoticeIdentity();
   const [readNoticeIds, setReadNoticeIds] = useState<string[]>([]);
-  const notices = usePublishedNotices();
+  const { notices, status } = usePublishedNotices();
 
   useEffect(() => {
     const refresh = () => {
@@ -59,26 +59,26 @@ export function NotificationBell() {
         >
           <Bell className="size-5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+            <span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-rose-700 text-[10px] font-bold text-white">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[calc(100vw-2rem)] max-w-80 p-0">
+      <PopoverContent align="end" className="editorial w-[calc(100vw-2rem)] max-w-80 p-0">
         <div className="border-b px-4 py-3">
           <h3 className="text-sm font-semibold">通知公告</h3>
         </div>
         <div className="max-h-72 overflow-y-auto">
           {notices.length === 0 ? (
-            <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-              暂无新通知
+            <div role={status === "error" ? "alert" : "status"} className="px-4 py-6 text-center text-sm text-muted-foreground">
+              {status === "loading" ? "正在加载通知…" : status === "error" ? "通知暂时无法加载，将自动重试。" : "暂无新通知"}
             </div>
           ) : (
             notices.map((notice) => (
               <div
                 key={notice.id}
-                className="border-b border-border/50 px-4 py-3 last:border-b-0 hover:bg-slate-50"
+                className="border-b border-border/50 px-4 py-3 last:border-b-0 hover:bg-muted"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-sm font-medium leading-5">{notice.title}</p>
@@ -97,25 +97,25 @@ export function NotificationBell() {
                   {toPlainText(notice.content)}
                 </p>
                 <div className="mt-1 flex items-center justify-between gap-2">
-                  <p className="text-xs text-muted-foreground/70">
+                  <p className="text-xs text-muted-foreground">
                     {formatNoticeDate(notice.publishedAt)}
                   </p>
                   {!readSet.has(notice.id) ? (
                     userId ? (
                       <button
                         type="button"
-                        className="text-xs text-primary hover:underline"
+                        className="min-h-8 text-xs text-primary hover:underline"
                         onClick={() => markNoticeRead(notice.id, userId)}
                       >
                         标记已读
                       </button>
                     ) : (
-                      <span className="text-xs text-muted-foreground/70">
+                      <span className="text-xs text-muted-foreground">
                         登录后可标记
                       </span>
                     )
                   ) : (
-                    <span className="text-xs text-muted-foreground/70">已读</span>
+                    <span className="text-xs text-muted-foreground">已读</span>
                   )}
                 </div>
               </div>

@@ -52,6 +52,7 @@ const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolea
   { path: /^\/api\/me\/team-notifications\/read$/, methods: ["POST"] },
   { path: new RegExp(`^/api/team-applications/${AWARD_UUID}/(?:cancel|leader-review)$`), methods: ["POST"] },
   { path: /^\/api\/notices\/published$/, methods: ["GET", "HEAD"], public: true },
+  { path: /^\/api\/competitions\/calendar$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/portal\/assets$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/portal\/competitions\/[A-Za-z0-9_-]+\/attachments\/[A-Za-z0-9_-]+$/, methods: ["GET", "HEAD"], public: true },
   { path: /^\/api\/uploads$/, methods: ["GET", "HEAD", "POST"], public: true },

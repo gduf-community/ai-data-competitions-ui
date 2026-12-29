@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 
 import { Marquee } from "@/components/motion/marquee";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { PublicHallOfFameEntry } from "@/lib/contracts/profiles";
 
@@ -10,10 +11,10 @@ interface HallOfFameCompactProps {
   entries: PublicHallOfFameEntry[];
 }
 
-function PersonCardCompact({ entry }: { entry: PublicHallOfFameEntry }) {
+function PersonCardCompact({ entry, duplicate }: { entry: PublicHallOfFameEntry; duplicate: boolean }) {
   return (
-    <Link href={`/profile/${entry.userId}`} className="block">
-      <div className="flex w-[180px] flex-col items-center gap-2 rounded-xl border border-border/40 bg-background/60 p-4 text-center backdrop-blur-sm transition hover:scale-[1.02] hover:border-border">
+    <Link href={`/profile/${entry.userId}`} tabIndex={duplicate ? -1 : undefined} className="block">
+      <div className="flex h-full w-[180px] flex-col items-center gap-2 rounded-xl border border-border/40 bg-background/60 p-4 text-center backdrop-blur-sm transition hover:scale-[1.02] hover:border-border">
         <Avatar className="size-12 border border-border/60">
           <AvatarImage
             src={entry.userImage ?? undefined}
@@ -52,20 +53,16 @@ export function HallOfFameCompact({ entries }: HallOfFameCompactProps) {
         <h3 className="text-lg font-semibold text-foreground">
           竞赛达人风采
         </h3>
-        <Link
-          href="/hall-of-fame"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          更多
-          <ArrowRight className="size-3.5" />
-        </Link>
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/hall-of-fame">更多 <ArrowRight /></Link>
+        </Button>
       </div>
       <div className="relative overflow-hidden py-1">
         <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-background to-transparent motion-reduce:hidden" />
         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-background to-transparent motion-reduce:hidden" />
         <Marquee speed={25} pauseOnHover>
-          {entries.map((entry) => (
-            <PersonCardCompact key={entry.id} entry={entry} />
+          {duplicate => entries.map((entry) => (
+            <PersonCardCompact key={entry.id} entry={entry} duplicate={duplicate} />
           ))}
         </Marquee>
       </div>
