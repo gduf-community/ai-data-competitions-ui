@@ -260,7 +260,7 @@ function notifications(session, list = async () => [notice]) {
     "@/components/shared/rich-text-content": { RichTextContent: ({ html }) => React.createElement("div", { dangerouslySetInnerHTML: { __html: html } }) },
     "@/components/ui/card": { Card: block, CardContent: block },
     "@/lib/web-session": { getOptionalWebSession: session },
-    "@/lib/web-data": { listPublishedNotices: list },
+    "@/lib/data/portal": { listPublishedNoticePage: async limit => ({ notices: await list(limit) }) },
     "@/lib/notice-format": { formatNoticeDate: () => "2026-11-16" },
   }).default;
 }

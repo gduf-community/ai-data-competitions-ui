@@ -80,7 +80,7 @@ function noticeRoute(list) {
   return evaluate(
     "src/app/read/notifications/route.ts",
     withRealModules({
-      "@/lib/web-data": {
+      "@/lib/data/portal": {
         listPublishedNoticePage: async (limit, offset) => {
           const all = await list(limit, offset);
           return {

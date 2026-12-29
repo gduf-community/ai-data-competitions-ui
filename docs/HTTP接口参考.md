@@ -5,10 +5,10 @@
 | 调用方 | 使用入口 | 可访问范围 |
 | --- | --- | --- |
 | 浏览器组件 | 同源 `/api/...`，JSON 优先用 `requestJSON`，上传用 `fetchWithCsrf` | 必须命中 BFF 的路径和方法策略；完整业务要求 trusted 模式 |
-| Server Component / 服务端数据函数 | `readAPI`、`readOptionalAPI` 或 `web-data.ts` 的适配函数 | public 只允许公开读取策略；trusted 可带当前会话读取业务数据 |
+| Server Component / 服务端数据函数 | `lib/data` 按领域调用 `readAPI` 或 `readOptionalAPI` | public 只允许公开读取策略；trusted 可带当前会话读取业务数据 |
 | Web 页面入口检查 | `proxy.ts` → API `/api/web/access?path=...` | Web 内部服务调用，浏览器 BFF 不开放此路径 |
 
-源码：[BFF](<../src/app/api/[...path]/route.ts>)、[传输策略](../src/lib/web-transport.ts)、[SSR 客户端](../src/lib/web-api.ts)、[数据适配](../src/lib/web-data.ts)、[浏览器客户端](../src/lib/http-client.ts)、[页面 proxy](../src/proxy.ts)。运行配置见[开发环境与 HTTP 边界](./开发环境与HTTP边界.md)。
+源码：[BFF](<../src/app/api/[...path]/route.ts>)、[传输策略](../src/lib/web-transport.ts)、[SSR 客户端](../src/lib/web-api.ts)、[数据适配](../src/lib/data)、[浏览器客户端](../src/lib/http-client.ts)、[页面 proxy](../src/proxy.ts)。运行配置见[开发环境与 HTTP 边界](./开发环境与HTTP边界.md)。
 
 API 路径和方法从 [API 仓库](https://github.com/gduf-community/competition-Q-A-website)运行 `node scripts/check-docs.mjs --facts` 查询。浏览器能否访问由 [hasBrowserApiCapability](../src/lib/web-transport.ts) 判定，公开 SSR 另查 `permittedPublicServerRead`。公开预览可读取已发布通知、允许的素材和跳转，不能登录或写入。Auth.js 的 catch-all 只允许策略列出的子路径。
 
@@ -117,7 +117,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 
 `PublicCompetitionSummary` 只含 ID、标题、分类、年份、认定、状态、摘要、负责单位、报名模式/人数限制、四类时间、官网/推文 URL 和 CTA 字段。详情增加地点、说明、亮点、时间线、FAQ、受控附件链接和关联问答；`attachments` 文件名数组保留为兼容字段，新消费者使用 `attachmentLinks`，且不暴露 storageKey、bucket 或内部路径。报名表使用 trusted 的 `/api/competitions/[id]` 返回 `{competition: Competition}`。不要将公开详情类型当成完整报名配置。
 
-合同中的社团/经验 `Date` 是适配后的本地类型，JSON 时间仍为字符串或 null；`web-data.ts` 显式恢复其日期。其他 DTO 的字符串时间按各自定义消费，不能对整个响应盲目转 Date。
+合同中的社团/经验 `Date` 是适配后的本地类型，JSON 时间仍为字符串或 null；[发布日期适配](../src/lib/data/publication.ts)统一恢复创建、更新和发布时间，其余字段由对应领域恢复。其他 DTO 的字符串时间按各自定义消费，不能对整个响应盲目转 Date。
 
 比赛与问答的查询参数、排序和错误码见[搜索协议](./搜索协议.md)。荣誉聚合与分页见[成果与奖状](https://github.com/gduf-community/competition-Q-A-website/blob/main/docs/modules/成果与奖状.md)。
 

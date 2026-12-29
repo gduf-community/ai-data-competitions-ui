@@ -3,7 +3,7 @@ import { NewFooter } from "@/components/marketing/new-footer";
 import { HonorShowcase } from "@/components/marketing/honor-showcase";
 import { NewHero } from "@/components/marketing/new-hero";
 import { NewNavbar } from "@/components/marketing/new-navbar";
-import { getHomepagePortalData } from "@/lib/web-data";
+import { getHomepagePortalData } from "@/lib/data/portal";
 
 export default async function HomePage() {
   const homepageData = await getHomepagePortalData();
