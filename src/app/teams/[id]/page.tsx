@@ -7,8 +7,8 @@ import { Card } from "@/components/ui/card";
 import { TeamCard } from "@/components/teams/team-card";
 import { ContactButton } from "@/components/messaging/contact-button";
 import { TeamDetailActions } from "@/components/teams/team-workspace";
-import { canApplyToTeam, teamDetailSchema } from "@/lib/contracts/teams";
-import { readOptionalAPI } from "@/lib/web-api";
+import { canApplyToTeam } from "@/lib/contracts/teams";
+import { getTeamDetail } from "@/lib/data/teams";
 
 export const dynamic = "force-dynamic";
 export default async function TeamPage({ params, searchParams }: {
@@ -23,9 +23,8 @@ export default async function TeamPage({ params, searchParams }: {
     if (typeof value === "string" && value) filters.set(key, value);
   }
   const suffix = filters.size ? "?" + filters : "";
-  const payload = await readOptionalAPI("/api/teams/" + encodeURIComponent(id));
-  if (!payload) notFound();
-  const detail = teamDetailSchema.parse(payload);
+  const detail = await getTeamDetail(id);
+  if (!detail) notFound();
   const session = process.env.WEB_RELEASE_MODE === "trusted" ? await getWebSession() : null;
   return <div className="mx-auto max-w-4xl space-y-6">
     <PageHeader

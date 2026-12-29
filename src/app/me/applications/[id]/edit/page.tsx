@@ -10,7 +10,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getWebSession as auth } from "@/lib/web-session";
-import { getApplicationForEdit, getCompetitionById } from "@/lib/web-data";
+import { getApplicationForEdit } from "@/lib/web-data";
+import { getRegistrationCompetition } from "@/lib/data/competitions";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -28,7 +29,7 @@ export default async function ApplicationEditPage({ params }: PageProps) {
     notFound();
   }
 
-  const competition = await getCompetitionById(application.competitionId);
+  const competition = await getRegistrationCompetition(application.competitionId);
   if (!competition) {
     notFound();
   }

@@ -8,9 +8,9 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { PageHeader, PageMain } from "@/components/shared/page-header";
 import { publicCompetitionFilterStatuses } from "@/lib/competition-status";
-import { readAPI, WebApiError } from "@/lib/web-api";
+import { WebApiError } from "@/lib/web-api";
 import type { CompetitionStatus } from "@/lib/types";
-import type { PublicCompetitionSummary } from "@/lib/contracts/public-portal";
+import { searchCompetitions } from "@/lib/data/competitions";
 
 export default async function CompetitionsPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -52,16 +52,10 @@ async function competitionResults(urlParams: URLSearchParams) {
     return <div role="alert">{error instanceof SearchQueryError ? error.message : "无效搜索参数"}{reset}</div>;
   }
   const page = search.page;
-  const query = new URLSearchParams({ search: "1", q: search.q, mode: search.mode, page: String(page), pageSize: String(search.pageSize) });
-  if (status !== "all") query.set("status", status);
-  if (year !== null) query.set("year", String(year));
-  else query.set("defaultYear", "latest");
   let result;
-  try { result = await readAPI<{
-    competitions: PublicCompetitionSummary[]; total: number; years: Array<{ year: number; total: number }>;
-    resolvedYear: number | null; searchCapabilities?: { regex: boolean };
-  }>("/api/competitions?" + query); }
-  catch (error) {
+  try {
+    result = await searchCompetitions(search, status, year);
+  } catch (error) {
     if (!(error instanceof WebApiError)) throw error;
     return <div role="alert" className="space-y-4">
       <p>{error.publicMessage}</p>

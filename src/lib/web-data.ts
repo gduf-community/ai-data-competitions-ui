@@ -1,10 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import { readAPI, readOptionalAPI } from "@/lib/web-api";
-import type { Competition, ApplicationRecord } from "@/lib/types";
-import type { PublicCompetitionDetail, PublicCompetitionSummary } from "@/lib/contracts/public-portal";
+import type { ApplicationRecord } from "@/lib/types";
+import type { PublicCompetitionSummary } from "@/lib/contracts/public-portal";
 import type { ApplicationDetailForReview, ApplicationForEdit, ApplicationAuditLog } from "@/lib/contracts/applications";
-import type { QuestionWithAuthor } from "@/lib/contracts/questions";
 import type { PublishedNoticeRecord } from "@/lib/contracts/portal";
 import {
   awardGalleryRowSchema,
@@ -23,7 +22,6 @@ import type {
   PublicHallOfFameEntry,
   PublicExperiencePost,
   ExperiencePostRow,
-  PublishedExperiencePostByCompetitionRow,
   MeProfileData,
   TitleInfo,
 } from "@/lib/contracts/profiles";
@@ -32,27 +30,6 @@ export const getHomepagePortalData = cache(async () => {
   const payload = await readAPI<{ featuredCompetitions: PublicCompetitionSummary[]; awardShowcaseEntries: unknown[]; hallOfFameEntries: PublicHallOfFameEntry[] }>("/api/homepage");
   return { ...payload, awardShowcaseEntries: payload.awardShowcaseEntries.map((row) => awardShowcaseRowSchema.parse(row)) };
 });
-export async function getPublicCompetition(
-  competitionId: string,
-  options: { trackView?: boolean } = {},
-) {
-  const suffix = options.trackView === false ? "?trackView=0" : "";
-  return (
-    await readOptionalAPI<{ competition: PublicCompetitionDetail }>(
-      "/api/portal/competitions/" + id(competitionId) + suffix,
-    )
-  )?.competition ?? null;
-}
-export async function listReadableCompetitionPage(limit: number, offset: number) {
-  return readAPI<{ competitions: PublicCompetitionSummary[]; total: number }>(
-    `/api/competitions?limit=${limit}&offset=${offset}`,
-  );
-}
-export async function getCompetitionById(competitionId: string) {
-  return (await readOptionalAPI<{ competition: Competition & { teamRegistration: "required" | "closed" | "manual" } }>(
-    "/api/competitions/" + id(competitionId),
-  ))?.competition ?? null;
-}
 const applicationRead = cache((applicationId: string) => readOptionalAPI<{application: ApplicationDetailForReview; logs: ApplicationAuditLog[]; editData: ApplicationForEdit | null}>("/api/me/applications/" + id(applicationId)));
 export async function getApplicationDetailForUser(applicationId: string) { return (await applicationRead(applicationId))?.application ?? null; }
 export async function listRegistrationAuditLogsByApplicationIds(ids: string[]) { return (await Promise.all(ids.map(applicationRead))).flatMap(data => data?.logs ?? []); }
@@ -149,20 +126,3 @@ export async function listPublishedNoticePage(limit: number, offset = 0) {
 export async function listPublishedNotices(limit: number) {
   return (await listPublishedNoticePage(limit)).notices;
 }
-export const getCompetitionShowcase = cache((competitionId: string) => readAPI<{posts: PublishedExperiencePostByCompetitionRow[]; entries: PublicHallOfFameEntry[]}>("/api/competitions/" + id(competitionId) + "/showcase"));
-export async function listPublishedPostsByCompetition(competitionId: string, limit: number) { return (await getCompetitionShowcase(competitionId)).posts.slice(0, limit); }
-export async function getQuestionSummaryByCompetition(competitionId: string, limit: number) { return (await readAPI<{questions: QuestionWithAuthor[]}>("/api/questions?competitionId=" + id(competitionId) + "&pageSize=" + limit)).questions; }
-export async function listQuestionPage(competitionId: string, query: import("@/lib/search").SearchQuery, status?: "open" | "closed") {
-  const params = new URLSearchParams({ search: "1", competitionId, q: query.q, mode: query.mode, page: String(query.page), pageSize: String(query.pageSize) });
-  if (status) params.set("status", status);
-  return readAPI<import("@/lib/contracts/questions").QuestionListResponse & import("@/lib/search").SearchResult<import("@/lib/contracts/questions").QuestionWithAuthor>>("/api/questions?" + params);
-}
-export async function getQuestionDetail(competitionId: string, questionId: string, options: {
-  answerPage?: number; commentPage?: number; commentAnswerId?: string; commentParentId?: string;
-} = {}) {
-  const params = new URLSearchParams({ competitionId, paged: "1" });
-  for (const [key, value] of Object.entries(options)) if (value !== undefined) params.set(key, String(value));
-  return readOptionalAPI<import("@/lib/contracts/questions").QuestionDetailResponse>("/api/questions/" + id(questionId) + "?" + params);
-}
-
-export async function listCompetitions() { return (await readAPI<{competitions: Pick<Competition, "id" | "title" | "timeline">[]}>("/api/admin/competitions?projection=schedule")).competitions; }

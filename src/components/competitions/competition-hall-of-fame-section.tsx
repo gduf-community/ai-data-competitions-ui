@@ -3,7 +3,7 @@ import { ArrowRight, Award, UserCircle2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getCompetitionShowcase } from "@/lib/web-data";
+import { getCompetitionShowcase } from "@/lib/data/competitions";
 
 interface CompetitionHallOfFameSectionProps {
   competitionId: string;

@@ -8,7 +8,7 @@ import { PageMain } from "@/components/shared/page-header";
 import { AnswerForm } from "@/components/questions/answer-form";
 import { QuestionDetail } from "@/components/questions/question-detail";
 import { QuestionModerationBar } from "@/components/questions/question-moderation-bar";
-import { getPublicCompetition as getCompetitionById, getQuestionDetail } from "@/lib/web-data";
+import { getPublicCompetition, getQuestionDetail } from "@/lib/data/competitions";
 import { CommentTree } from "@/components/questions/comment-tree";
 import { QuestionDetailAnswers } from "./question-detail-answers";
 
@@ -25,7 +25,7 @@ export default async function QuestionDetailPage({
     (query.thread !== undefined && typeof query.thread !== "string") || (query.parent !== undefined && typeof query.parent !== "string")) notFound();
 
   const [competition, data] = await Promise.all([
-    getCompetitionById(id),
+    getPublicCompetition(id),
     getQuestionDetail(id, qid, { answerPage: Number(answerPage), commentPage: Number(commentPage),
       commentAnswerId: query.thread as string | undefined, commentParentId: query.parent as string | undefined }),
   ]);

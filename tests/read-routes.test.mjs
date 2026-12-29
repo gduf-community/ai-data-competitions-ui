@@ -52,7 +52,7 @@ function listRoute(list) {
   return evaluate(
     "src/app/read/competitions/route.ts",
     withRealModules({
-      "@/lib/web-data": { listReadableCompetitionPage: list },
+      "@/lib/data/competitions": { listReadableCompetitionPage: list },
     }),
   ).GET;
 }
@@ -61,7 +61,7 @@ function detailRoute(getCompetition) {
   return evaluate(
     "src/app/read/competitions/[id]/route.ts",
     withRealModules({
-      "@/lib/web-data": { getPublicCompetition: getCompetition },
+      "@/lib/data/competitions": { getPublicCompetition: getCompetition },
     }),
   ).GET;
 }

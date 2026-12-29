@@ -19,6 +19,14 @@ function evaluate(file, dependencies, globals = {}) {
     require: name => name in dependencies ? dependencies[name] : require(name) });
   return sandbox.exports;
 }
+function withData(name, api) {
+  return {
+    "@/lib/web-api": api,
+    ["@/lib/data/" + name]: evaluate("src/lib/data/" + name + ".ts", {
+      "server-only": {}, "@/lib/web-api": api,
+    }, { URLSearchParams }),
+  };
+}
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const block = ({ children }) => React.createElement("section", null, children);
 const empty = () => null;
@@ -487,9 +495,9 @@ test("competition list uses a single paged request for latest and explicit years
       "@/components/shared/empty-state": { EmptyState: empty },
       "@/components/shared/page-header": { PageHeader: empty, PageMain: block },
       "@/lib/competition-status": { publicCompetitionFilterStatuses: ["upcoming", "finished", "registration_open"] },
-      "@/lib/web-api": { WebApiError: class extends Error {}, readAPI: async url => {
+      ...withData("competitions", { WebApiError: class extends Error {}, readAPI: async url => {
         requests.push(url); return { competitions: [], total: 0, years: [{ year: 2026, total: 1 }, { year: 2025, total: 1 }], resolvedYear: Number(selected ?? 2026), searchCapabilities: { regex: false } };
-      } },
+      } }),
     }, { process: { env: {} }, URLSearchParams }).default;
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve(selected ? { year: selected } : {}) }));
     assert.match(html, /aria-label="比赛分页"/);
@@ -507,7 +515,7 @@ test("competition list keeps its shell and recovery links for invalid filters an
   class WebApiError extends Error { publicMessage = "暂时无法读取比赛"; }
   const Page = evaluate("src/app/competitions/page.tsx", {
     "@/components/marketing/portal-layout": ({ children }) => React.createElement("div", { "data-portal": true }, children),
-    "@/lib/web-api": { WebApiError, readAPI: async () => { reads++; throw new WebApiError(); } },
+    ...withData("competitions", { WebApiError, readAPI: async () => { reads++; throw new WebApiError(); } }),
   }, { process: { env: {} }, URLSearchParams }).default;
   for (const year of ["bad", ["2026", "2025"], "2026"]) {
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ year }) }));
@@ -574,7 +582,7 @@ test("public competition body does not wait for identity, while drafts still req
     "@/components/questions/question-summary-card": { QuestionSummaryCard: empty },
     "@/components/competitions/competition-experience-section": { CompetitionExperienceSection: empty },
     "@/components/competitions/competition-hall-of-fame-section": { CompetitionHallOfFameSection: empty },
-    "@/lib/web-data": { getPublicCompetition: async () => ({ id: "c", status, timeline: [], faqs: [], ...materials }) },
+    "@/lib/data/competitions": { getPublicCompetition: async () => ({ id: "c", status, timeline: [], faqs: [], ...materials }) },
   }).default;
   const outcome = await Promise.race([Page({ params: Promise.resolve({ id: "c" }) }).then(tree => ({ tree })), turn().then(() => null)]);
   assert.ok(outcome); assert.equal(authReads, 0);
@@ -608,8 +616,8 @@ test("registration uses the competition policy even when there are no team creat
   };
   const Page = evaluate("src/app/competitions/[id]/apply/page.tsx", {
     "@/lib/web-session": { getWebSession: async () => ({ user: { id: "captain" } }) },
-    "@/lib/web-data": { getCompetitionById: async () => competition },
-    "@/lib/web-api": { readOptionalAPI: async path => { assert.equal(path, "/api/teams/t"); return detail; } },
+    "@/lib/data/competitions": { getRegistrationCompetition: async () => competition },
+    ...withData("teams", { readOptionalAPI: async path => { assert.equal(path, "/api/teams/t"); return detail; } }),
     "@/components/teams/verified-team-application-form": { VerifiedTeamApplicationForm: () => "已确认队伍报名表" },
     "@/components/competitions/application-form": { ApplicationForm: ({ userId }) => {
       assert.equal(userId, "captain");
@@ -726,9 +734,9 @@ test("resource refresh drops inaccessible rows but keeps a transient failure ret
 test("team filters submit the native GET fields and preserve the query across pages", async () => {
   const id = "11111111-1111-4111-8111-111111111111";
   const Page = evaluate("src/app/teams/page.tsx", {
-    "@/lib/web-api": { WebApiError: class extends Error {}, readAPI: async url =>
+    ...withData("teams", { WebApiError: class extends Error {}, readAPI: async url =>
       url.endsWith("/competition-options") ? { items: [{ id, title: "合成比赛", subTracks: ["建模"], maxTeamSize: 3, advisorsRequired: false, maxAdvisors: 2 }], enabled: true }
-        : { items: [], total: 48, page: 2, pageSize: 20, enabled: true } },
+        : { items: [], total: 48, page: 2, pageSize: 20, enabled: true } }),
   }, { URLSearchParams }).default;
   const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({
     competitionId: id, selectedSubTrack: "建模", recruiting: "1", page: "2",

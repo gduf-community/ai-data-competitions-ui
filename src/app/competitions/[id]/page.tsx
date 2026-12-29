@@ -18,7 +18,7 @@ import {
 import { QuestionSummaryCard } from "@/components/questions/question-summary-card";
 import { CompetitionExperienceSection } from "@/components/competitions/competition-experience-section";
 import { CompetitionHallOfFameSection } from "@/components/competitions/competition-hall-of-fame-section";
-import { getPublicCompetition } from "@/lib/web-data";
+import { getPublicCompetition } from "@/lib/data/competitions";
 
 export default async function CompetitionDetailPage({
   params,

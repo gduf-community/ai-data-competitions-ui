@@ -10,7 +10,7 @@ import { PortalNavbar } from "@/components/marketing/portal-navbar";
 import { PageMain } from "@/components/shared/page-header";
 import { AskQuestionForm } from "@/components/questions/ask-question-form";
 import { QuestionList } from "@/components/questions/question-list";
-import { getPublicCompetition as getCompetitionById, listQuestionPage } from "@/lib/web-data";
+import { getPublicCompetition, listQuestionPage } from "@/lib/data/competitions";
 
 export default async function QuestionsPage({
   params, searchParams,
@@ -19,7 +19,7 @@ export default async function QuestionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const competition = await getCompetitionById(id);
+  const competition = await getPublicCompetition(id);
 
   if (!competition) {
     notFound();

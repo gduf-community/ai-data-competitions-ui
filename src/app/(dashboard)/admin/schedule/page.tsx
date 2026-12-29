@@ -1,15 +1,15 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { listCompetitions } from "@/lib/web-data";
+import { listScheduleCompetitions } from "@/lib/data/competitions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSchedulePage() {
-  let competitions: Awaited<ReturnType<typeof listCompetitions>> = [];
+  let competitions: Awaited<ReturnType<typeof listScheduleCompetitions>> = [];
   let error: string | null = null;
 
   try {
-    competitions = await listCompetitions();
+    competitions = await listScheduleCompetitions();
   } catch (e) {
     console.error("[schedule] failed to load competitions:", e);
     error = "赛程数据加载失败，请刷新页面重试。";
