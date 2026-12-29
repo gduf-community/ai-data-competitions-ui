@@ -59,8 +59,16 @@ test("Web checker follows aliases, static imports, re-exports and config/build e
   write("src/app/(dashboard)/admin/security/actions/page.tsx", 'export default function Page(){return null}');
   write("src/page.tsx", 'import {value} from "@/dto"; export default function Page(){return value}');
   write("src/dto.ts", 'export const value = "actions"');
+  write("src/contexts/portal-session.tsx", "export function usePortalSession(){}");
+  write("src/lib/web-api.ts", "export function readAPI(){} export class WebApiError extends Error {}");
+  write("src/lib/data/teams.ts", 'import { readAPI } from "../web-api"; export const read = readAPI;');
+  write("src/app/teams/page.tsx", 'import { WebApiError } from "@/lib/web-api"; import { read } from "@/lib/data/teams";');
   assert.deepEqual(scanWebBoundaries(root, {dependencies:false}), []);
   const cases = [
+    ["src/app/teams/detail.tsx", 'import { readAPI as load } from "@/lib/web-api"'],
+    ["src/components/teams/card.tsx", 'const load = import("../../lib/web-api")'],
+    ["src/lib/data/records.ts", 'import "@/app/teams/page"'],
+    ["src/lib/data/records.ts", 'import "@/contexts/portal-session"'],
     ["src/page.tsx", 'import "hidden"'],
     ["src/page.tsx", 'export * from "hidden"'],
     ["src/page.tsx", 'const data=import("hidden")'],

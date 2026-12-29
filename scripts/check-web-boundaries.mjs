@@ -59,6 +59,18 @@ export function scanWebBoundaries(root, { dependencies = true } = {}) {
         if (forbidden.test(packagePath)) report(file, "resolved backend import: " + value);
       }
       else if (resolved) {
+        const target = relative(resolved);
+        if (target === "src/lib/web-api.ts" && !name.startsWith("src/lib/data/") && name !== "src/lib/web-session.ts") {
+          const clause = ts.isImportDeclaration(expression.parent) && expression.parent.importClause;
+          const bindings = clause?.namedBindings;
+          if (!bindings || clause.name || !ts.isNamedImports(bindings) ||
+              bindings.elements.some(item => (item.propertyName ?? item.name).text !== "WebApiError")) {
+            report(file, "SSR reads belong in lib/data or web-session");
+          }
+        }
+        if (name.startsWith("src/lib/data/") && /^src\/(app|components|contexts|hooks)\//.test(target)) {
+          report(file, "data module imports presentation code");
+        }
         queue.push(resolved);
         localEdges.set(file, [...(localEdges.get(file) ?? []), fs.realpathSync(resolved)]);
       }
