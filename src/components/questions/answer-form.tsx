@@ -64,6 +64,7 @@ export function AnswerForm({
     });
   }
 
+  if (session.user?.role === "teacher_user") return null;
   if (requireSession && !session.user) return <p className="text-sm text-muted-foreground">{session.status === "loading" ? "正在确认登录状态…" : <Link href="/sign-in">登录后可参与讨论</Link>}</p>;
 
   return (

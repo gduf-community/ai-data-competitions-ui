@@ -1,6 +1,7 @@
 "use client";
 
 import { useNoticeReads } from "@/contexts/notices";
+import { usePortalSession } from "@/contexts/portal-session";
 import { requestJSON } from "@/lib/http-client";
 import { markNoticeRead } from "@/lib/notice-read-state";
 
@@ -32,12 +33,14 @@ export function NoticeReadState({ noticeId }: { noticeId: string }) {
 }
 
 export function NoticeCompetitionLink({ noticeId }: { noticeId: string }) {
+  const { navbarUser } = usePortalSession();
   const href = `/api/notices/${noticeId}/open`;
   return (
     <a
       href={href}
       className="text-primary hover:underline"
       onClick={() => {
+        if (navbarUser?.role === "teacher_user") return;
         // Start before navigation and retain the request during page unload.
         // Telemetry failure must not prevent the user's original navigation.
         void requestJSON(href, { method: "POST", keepalive: true }).catch(() => undefined);

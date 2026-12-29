@@ -174,6 +174,16 @@ test("foreign authority cannot be promoted by browser forwarding headers",()=>{
   assert.equal(headers.get("x-forwarded-host"),config.web.host);
   assert.equal(headers.get("origin"),"https://attacker.example.invalid");
 });
+test("basic user profile reads require the trusted host and one user id", () => {
+  const path = "/api/admin/users/11111111-1111-4111-8111-111111111111";
+  const get = (url: string) => new Request(config.web.origin + url, { headers: { host: config.web.host } });
+  assert.equal(permittedBrowserRequest(get(path), config), true);
+  assert.equal(permittedBrowserRequest(get(path), { ...config, business: false }), false);
+  for (const url of [path + "/extra", "/api/admin/users/all", path.replace("/users/", "/notices/")]) {
+    assert.equal(permittedBrowserRequest(get(url), config), false);
+  }
+});
+
 test("public preview cannot forward cookies or access private reads and writes",()=>{
   const preview={...config,business:false};
   const headers=forwardedHeaders(new Headers({cookie:"authjs.session-token=synthetic","x-forwarded-host":"attacker.invalid"}),preview);
