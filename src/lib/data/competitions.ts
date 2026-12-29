@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { z } from "zod";
 import { readAPI, readOptionalAPI } from "@/lib/web-api";
 import type { Competition, CompetitionStatus } from "@/lib/types";
 import type { PublicCompetitionDetail, PublicCompetitionSummary } from "@/lib/contracts/public-portal";
@@ -19,6 +20,17 @@ export function searchCompetitions(search: SearchQuery, status: CompetitionStatu
     competitions: PublicCompetitionSummary[]; total: number; years: Array<{ year: number; total: number }>;
     resolvedYear: number | null; searchCapabilities?: { regex: boolean };
   }>("/api/competitions?" + query);
+}
+
+export async function listOfficialAwardCompetitions(competitionIds: string[] | null) {
+  const payload = await readAPI<unknown>("/api/admin/competitions?projection=options");
+  const { competitions } = z.object({
+    competitions: z.array(z.object({ id: z.uuid(), title: z.string().trim().min(1) })),
+  }).parse(payload);
+  // 管理台可能还有其他角色授予的赛事，不能把这些选项直接交给浏览器。
+  if (competitionIds === null) return competitions;
+  const allowed = new Set(competitionIds);
+  return competitions.filter(item => allowed.has(item.id));
 }
 
 export async function getPublicCompetition(

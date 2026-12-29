@@ -32,4 +32,6 @@ export type SessionCapabilities = ReturnType<typeof getSessionCapabilities> & {
    * 缺失时按无权限处理（fail-closed），Web 不依据角色自行推导。
    */
   canReadOfficialAwards?: boolean;
+  /** 仅 null 表示全站授权，不能用通用后台赛事范围代替。 */
+  officialAwardsCompetitionIds?: string[] | null;
 };
