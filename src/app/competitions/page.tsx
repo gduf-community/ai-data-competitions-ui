@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { parseSearchQuery, serializeSearchQuery, searchParameter, SearchQueryError } from "@/lib/search";
 import { CompetitionCard } from "@/components/competitions/competition-card";
-import { CompetitionFilterBar } from "@/components/competitions/competition-filter-bar";
+import { CompetitionFilterBar, CompetitionLoginPrompt } from "@/components/competitions/competition-filter-bar";
 import PortalLayout from "@/components/marketing/portal-layout";
 import { ListPagination } from "@/components/shared/list-pagination";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -15,22 +15,24 @@ import type { PublicCompetitionSummary } from "@/lib/contracts/public-portal";
 export default async function CompetitionsPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const results = await competitionResults(await searchParams);
+  const params = await searchParams;
+  const urlParams = new URLSearchParams();
+  for (const [key, entry] of Object.entries(params)) for (const item of Array.isArray(entry) ? entry : entry === undefined ? [] : [entry]) urlParams.append(key, item);
+  const results = await competitionResults(urlParams);
   return (
     <PortalLayout>
       <PageMain className="editorial space-y-6">
-        <PageHeader eyebrow="Competitions" title="比赛列表" />
+        <PageHeader title="比赛列表" />
+        <CompetitionLoginPrompt parameters={urlParams.toString()} />
         {results}
       </PageMain>
     </PortalLayout>
   );
 }
 
-async function competitionResults(params: Record<string, string | string[] | undefined>) {
+async function competitionResults(urlParams: URLSearchParams) {
   let allowRegex = process.env.SEARCH_REGEX_ENABLED === "true";
   const reset = <Button asChild variant="link"><Link href="/competitions">重置搜索</Link></Button>;
-  const urlParams = new URLSearchParams();
-  for (const [key, entry] of Object.entries(params)) for (const item of Array.isArray(entry) ? entry : entry === undefined ? [] : [entry]) urlParams.append(key, item);
   let search;
   let status: CompetitionStatus | "all" = "all";
   let year: number | null = null;
@@ -70,9 +72,7 @@ async function competitionResults(params: Record<string, string | string[] | und
   const { competitions, total, years } = result;
   year = result.resolvedYear;
   allowRegex = allowRegex && result.searchCapabilities?.regex === true;
-  // The API returns year buckets newest first; the filter chips read as a
-  // timeline, so render them oldest first. The default selected year above
-  // still comes from the latest bucket.
+  // 年份按时间正序展示，默认选中年份由 API 决定。
   const yearOptions = [...years].sort((a, b) => a.year - b.year);
   const href = (nextPage: number, nextYear = year) => {
     const navigation = serializeSearchQuery({ ...search, page: nextPage }, urlParams);
@@ -85,21 +85,23 @@ async function competitionResults(params: Record<string, string | string[] | und
   const pages = Math.max(1, Math.ceil(total / search.pageSize));
 
   return <>
-    <nav aria-label="比赛年份" className="flex flex-wrap gap-3">
-      {yearOptions.map(item => (
-        <Button asChild key={item.year} variant={year === item.year ? "default" : "outline"} className="tabular-nums">
-          <Link href={href(1, item.year)} aria-current={year === item.year ? "page" : undefined}>
-            {item.year} 年<span className="text-xs">{item.total}</span>
+    {yearOptions.length > 0 && (
+      <nav aria-label="比赛年份" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <span className="text-sm text-muted-foreground">比赛年份</span>
+        {yearOptions.map(item => (
+          <Link key={item.year} href={href(1, item.year)} aria-current={year === item.year ? "page" : undefined}
+            className="inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent tabular-nums hover:text-primary aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary">
+            {item.year} 年 <span className="text-sm">{item.total} 场</span>
           </Link>
-        </Button>
-      ))}
-    </nav>
+        ))}
+      </nav>
+    )}
     <CompetitionFilterBar key={JSON.stringify(search) + status + year} query={search} status={status} year={year} parameters={urlParams.toString()} allowRegex={allowRegex} />
     {competitions.length ? (
-      <div className="editorial-grid">
-        {competitions.map(competition => <div key={competition.id} className="col-span-full xl:col-span-6"><CompetitionCard competition={competition} /></div>)}
+      <div className="divide-y border-t-2 border-b border-t-foreground">
+        {competitions.map(competition => <CompetitionCard key={competition.id} competition={competition} />)}
       </div>
-    ) : <EmptyState title="没有匹配的比赛" description="试试其他年份、状态或关键词。" action={reset} />}
+    ) : <EmptyState title={years.length ? "没有匹配的比赛" : "暂无公开比赛"} description={years.length ? "试试其他年份、状态或关键词。" : "新比赛发布后会在这里展示。"} action={reset} />}
     <ListPagination label="比赛分页" totalLabel={`共 ${total} 场`} page={page} pages={pages} href={href} />
   </>;
 }

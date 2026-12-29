@@ -1,17 +1,11 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarRange, ExternalLink, Users } from "lucide-react";
+import { ArrowUpRight, ExternalLink } from "lucide-react";
 
 import type { PublicCompetitionSummary as Competition } from "@/lib/contracts/public-portal";
 import { formatRegistrationWindow } from "@/lib/competition-date";
+import { isCompetitionRegistrationAvailable } from "@/lib/competition-status";
+import { competitionRecognitionLabelMap } from "@/lib/competition-recognition";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { CompetitionRecognitionBadge } from "./competition-recognition-badge";
 import { CompetitionStatusBadge } from "./competition-status-badge";
 
 interface CompetitionCardProps {
@@ -31,111 +25,66 @@ function getCardCtaLabel(competition: Competition): string {
   }
 }
 
-export function CompetitionCard({
-  competition,
-  compact = false,
-}: CompetitionCardProps) {
-  const ctaLabel = getCardCtaLabel(competition);
-  const isExternalCta =
-    competition.ctaType === "official_only" && Boolean(competition.officialUrl);
-  const isRegistrationOpen =
-    competition.status === "registration_open" ||
-    competition.status === "previous_recording";
-
+export function RegistrationActions({ competition }: { competition: Competition }) {
+  const label = getCardCtaLabel(competition);
+  const official = `/api/competitions/${competition.id}/official-link`;
   return (
-    <Card className="group flex h-full flex-col border-border bg-card transition-colors duration-150 hover:border-border">
-      <CardHeader className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 basis-60 space-y-3">
-            <div className="text-xs font-semibold tracking-[0.22em] text-muted-foreground uppercase">
-              {competition.category}
-            </div>
-            <CardTitle className={compact ? "text-xl leading-8" : "text-2xl leading-8"}>
-              {competition.title}
-            </CardTitle>
-          </div>
-          <div className="flex max-w-full flex-wrap gap-2">
-            <CompetitionStatusBadge status={competition.status} />
-            <CompetitionRecognitionBadge recognition={competition.recognition} />
-          </div>
-        </div>
-      </CardHeader>
+    <>
+      {!isCompetitionRegistrationAvailable(competition.status) ? (
+        <Button disabled>报名未开放</Button>
+      ) : competition.ctaType === "official_only" && competition.officialUrl ? (
+        <Button className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere" asChild>
+          <a href={official} target="_blank" rel="noopener noreferrer">{label} <ExternalLink className="size-4" /></a>
+        </Button>
+      ) : (
+        <Button className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere" asChild>
+          <Link href={`/competitions/${competition.id}/apply`}>{label}</Link>
+        </Button>
+      )}
+      {competition.ctaType === "official_plus_profile" && competition.officialUrl && (
+        <Button variant="outline" asChild>
+          <a href={official} target="_blank" rel="noopener noreferrer">查看官网 <ExternalLink className="size-4" /></a>
+        </Button>
+      )}
+    </>
+  );
+}
 
-      <CardContent className="flex-1 space-y-4">
-        <p className="text-sm leading-7 text-muted-foreground">{competition.summary}</p>
-        <div className="grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">
-          <div className="flex items-start gap-2">
-            <CalendarRange className="mt-0.5 size-4 text-primary" />
-            <div>
-              <p className="font-medium text-foreground">报名时间</p>
-              <p>{formatRegistrationWindow(competition)}</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2">
-            <Users className="mt-0.5 size-4 text-primary" />
-            <div>
-              <p className="font-medium text-foreground">报名方式</p>
-              <p>{competition.registrationMode === "team" ? "团队报名" : "个人报名"}</p>
-            </div>
-          </div>
-        </div>
-      </CardContent>
-
-      <CardFooter className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border/60">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-            {competition.competitionYear} 年
-          </span>
-          <span className="text-sm text-muted-foreground">{competition.department}</span>
+export function CompetitionCard({ competition, compact = false }: CompetitionCardProps) {
+  const href = `/competitions/${competition.id}`;
+  return (
+    <article className="editorial-grid items-start py-6">
+      <div className="col-span-full flex flex-wrap items-center gap-3 lg:col-span-2 lg:flex-col lg:items-start">
+        <CompetitionStatusBadge status={competition.status} />
+        <span className="editorial-meta">{competition.competitionYear} · {competition.category}</span>
+      </div>
+      <div className="col-span-full space-y-2 lg:col-span-6">
+        <h2 className={compact ? "text-lg font-semibold" : "editorial-heading"}>
+          <Link href={href} className="hover:text-primary hover:underline">{competition.title}</Link>
+        </h2>
+        {competition.summary && <p className="leading-7">{competition.summary}</p>}
+        <p className="editorial-meta flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>{competition.registrationMode === "team" ? "团队报名" : "个人报名"}</span>
+          <span>{competition.department}</span>
+          <span>{competitionRecognitionLabelMap[competition.recognition]}</span>
           {competition.wechatArticleUrl && (
-            <a
-              href={competition.wechatArticleUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-primary hover:underline"
-            >
-              微信推文
-            </a>
+            <a href={competition.wechatArticleUrl} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-8 items-center gap-1 text-primary hover:underline">微信推文 <ExternalLink className="size-3.5" /></a>
           )}
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {!isRegistrationOpen ? (
-            <Button
-              size="sm"
-              disabled
-              className="cursor-not-allowed"
-            >
-              报名未开放
-            </Button>
-          ) : isExternalCta ? (
-            <Button asChild size="sm">
-              <a
-                href={`/api/competitions/${competition.id}/official-link`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {ctaLabel}
-                <ExternalLink className="ml-1 size-3.5" />
-              </a>
-            </Button>
-          ) : (
-            <Button asChild size="sm">
-              <Link href={`/competitions/${competition.id}/apply`}>{ctaLabel}</Link>
-            </Button>
-          )}
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className=""
-          >
-            <Link href={`/competitions/${competition.id}`}>
-              查看详情
-              <ArrowUpRight className="size-4" />
-            </Link>
+        </p>
+      </div>
+      <div className="col-span-full space-y-3 lg:col-span-4">
+        <p className="text-sm leading-6 tabular-nums">
+          <span className="block text-muted-foreground">报名时间</span>
+          {formatRegistrationWindow(competition)}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <RegistrationActions competition={competition} />
+          <Button asChild variant="ghost">
+            <Link href={href}>查看详情 <ArrowUpRight className="size-4" /></Link>
           </Button>
         </div>
-      </CardFooter>
-    </Card>
+      </div>
+    </article>
   );
 }
