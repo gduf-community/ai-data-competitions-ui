@@ -7,6 +7,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { SidebarConfigProvider } from "@/contexts/sidebar-context";
+import { PortalSessionProvider } from "@/contexts/portal-session";
 import { NoticePopup, NoticeProvider } from "@/components/notifications/notice-popup";
 import { MessagingProvider } from "@/components/messaging/session";
 import { SecurityFetchProvider } from "@/components/security/security-fetch-provider";
@@ -76,12 +77,14 @@ export default async function RootLayout({
         <BrowserSupportNotice assessment={browserSupport} locale={locale} />
         <ThemeProvider defaultTheme="system" storageKey="nextjs-ui-theme">
           <SidebarConfigProvider>
-            <NoticeProvider>
-              <SecurityFetchProvider />
-              <MessagingProvider>{children}</MessagingProvider>
-              <NoticePopup />
-              <Toaster richColors position="top-center" />
-            </NoticeProvider>
+            <PortalSessionProvider>
+              <NoticeProvider>
+                <SecurityFetchProvider />
+                <MessagingProvider>{children}</MessagingProvider>
+                <NoticePopup />
+                <Toaster richColors position="top-center" />
+              </NoticeProvider>
+            </PortalSessionProvider>
           </SidebarConfigProvider>
         </ThemeProvider>
       </body>

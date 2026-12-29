@@ -236,7 +236,7 @@ test("competition sign-in prompt waits for anonymous session and preserves filte
     "next/link": "a", "@/components/ui/button": { Button: block },
     "@/components/ui/dialog": { Dialog: ({ open, children }) => open ? React.createElement("div", { role: "dialog" }, children) : null,
       DialogContent: block, DialogHeader: block, DialogTitle: block, DialogDescription: block, DialogFooter: block },
-    "@/components/notifications/notice-popup": { usePortalSession: () => session },
+    "@/contexts/portal-session": { usePortalSession: () => session },
     "@/components/shared/search-query-form": {}, "@/lib/competition-status": {},
   });
   const parameters = "year=2027&status=upcoming";
@@ -396,7 +396,11 @@ function providerHarness(session, read = async userId => ({ noticeIds: ["server-
   const slots = [], pendingEffects = [], events = new EventTarget();
   let cursor = 0, tree, pathname = "/", currentUserId, sessions = 0;
   const requests = [], merged = [];
-  const render = () => { cursor = 0; tree = Provider({ children: null }); };
+  const render = () => {
+    cursor = 0;
+    tree = PortalSessionProvider({ children: null });
+    NoticeProvider({ children: null });
+  };
   const hooks = {
     ...React,
     useState(initial) {
@@ -412,16 +416,22 @@ function providerHarness(session, read = async userId => ({ noticeIds: ["server-
       }
     },
   };
-  const { NoticeProvider: Provider } = evaluate("src/components/notifications/notice-popup.tsx", {
-    react: hooks, "next/navigation": { usePathname: () => pathname },
-    "lucide-react": { X: empty, Megaphone: empty }, "@/components/ui/button": { Button: empty },
-    "@/lib/auth/client-session": { CLIENT_SESSION_EVENT: "session-change", invalidateClientSession: () => events.dispatchEvent(new Event("session-change")),
-      fetchClientSessionUser: async () => { sessions++; const user = await session(); currentUserId = user?.id; return user; } },
-    "@/lib/notice-read-state": { markNoticeRead() {}, mergeReadNoticeIdsFromServer: (...args) => merged.push(args), isNoticeRead: () => false },
-    "@/lib/notice-format": { formatNoticeDate: () => "date" },
-    "@/lib/safe-storage": { getSafeStorageItem: () => null, setSafeStorageItem: () => true },
-  }, { window: events, document: Object.assign(new EventTarget(), { visibilityState: "visible" }), Event,
-    AbortController, AbortSignal, setTimeout, clearTimeout, console,
+  const client = {
+    CLIENT_SESSION_EVENT: "session-change",
+    invalidateClientSession: () => events.dispatchEvent(new Event("session-change")),
+    fetchClientSessionUser: async () => { sessions++; const user = await session(); currentUserId = user?.id; return user; },
+  };
+  const { PortalSessionProvider, usePortalSession } = evaluate("src/contexts/portal-session.tsx", {
+    react: { ...hooks, useContext: () => tree.props.value },
+    "next/navigation": { usePathname: () => pathname },
+    "@/lib/auth/client-session": client,
+  }, { window: events, document: Object.assign(new EventTarget(), { visibilityState: "visible" }) });
+  const { NoticeProvider } = evaluate("src/components/notifications/notice-popup.tsx", {
+    react: hooks,
+    "@/contexts/portal-session": { usePortalSession },
+    "@/lib/auth/client-session": client,
+    "@/lib/notice-read-state": { mergeReadNoticeIdsFromServer: (...args) => merged.push(args) },
+  }, { AbortController, AbortSignal, setTimeout, clearTimeout, console,
     fetch: async url => { requests.push(url); return { ok: true, json: async () => url.startsWith("/api/notices/published") ? { notices: [notice] } : read(currentUserId) }; } });
   render();
   const settle = async () => {
@@ -687,7 +697,7 @@ test("competition and notice editors cancel old details and serialize writes bef
         if (section === "competitions") assert.match(url, /page=1&pageSize=20&keyword=/);
         return { reload: () => reloads++ };
       } },
-      "@/components/notifications/notice-popup": { usePortalSession: () => ({ user: { id: "owner" }, status: "ready" }) },
+      "@/contexts/portal-session": { usePortalSession: () => ({ user: { id: "owner" }, status: "ready" }) },
       "@/lib/http-client": { isAbortError: () => false, requestJSON: (url, options) =>
         new Promise(resolve => requests.push({ url, options, resolve })) },
     };

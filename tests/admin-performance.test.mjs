@@ -73,7 +73,7 @@ function analytics() {
     require(name) {
       if (name === "react") return react;
       if (name === "react/jsx-runtime") return require(name);
-      if (name === "@/components/notifications/notice-popup") return { usePortalSession: () => session };
+      if (name === "@/contexts/portal-session") return { usePortalSession: () => session };
       if (name === "@/lib/i18n/toast") return { toast: { error() {} } };
       if (name === "@/lib/security/security-ui-monitor") return { getFriendlyUiMessage: () => "读取失败", reportSecurityUiIssue: async () => {} };
       return visuals;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { usePortalSession } from "@/components/notifications/notice-popup";
+import { usePortalSession } from "@/contexts/portal-session";
 import {
   isNoticeRead,
   markNoticeRead,
