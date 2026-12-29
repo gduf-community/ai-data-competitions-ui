@@ -1,23 +1,15 @@
 "use client"
 
-import {
-  EllipsisVertical,
-  LogOut,
-  CircleUser,
-  FileSpreadsheet,
-  Shield,
-} from "lucide-react"
-import Link from "next/link"
+import { EllipsisVertical, LogOut } from "lucide-react"
 import { useRef, useState } from "react"
 import { signOut } from "next-auth/react"
 
 import { Logo } from "@/components/logo"
-import { fetchClientSessionUser } from "@/lib/auth/client-session"
+import { fetchClientSessionUser, invalidateClientSession, type ClientSessionUser } from "@/lib/auth/client-session"
 import { toast } from "@/lib/i18n/toast"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -34,15 +26,17 @@ import { EulerBridgeLoader } from "@/components/shared/euler-bridge-loader";
 export function NavUser({
   user,
 }: {
-  user: {
-    name: string
-    email: string
-    avatar: string
-  }
+  user: Pick<ClientSessionUser, "name" | "studentNo">
 }) {
   const { isMobile } = useSidebar()
   const signingOut = useRef(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
+  const summary = (
+    <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+      <span className="truncate font-medium">{user.name}</span>
+      {user.studentNo && <span className="text-muted-foreground truncate text-xs">{user.studentNo}</span>}
+    </div>
+  )
 
   async function handleSignOut() {
     if (signingOut.current) return
@@ -50,6 +44,7 @@ export function NavUser({
     setIsSigningOut(true)
     try {
       await signOut({ redirect: false, callbackUrl: "/sign-in" })
+      invalidateClientSession()
       if (await fetchClientSessionUser()) {
         throw new Error("会话仍然有效")
       }
@@ -69,18 +64,14 @@ export function NavUser({
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
+              aria-label={`账户菜单，${user.name}`}
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
                 <Logo size={28} />
               </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{user.name}</span>
-                <span className="text-muted-foreground truncate text-xs">
-                  {user.email}
-                </span>
-              </div>
-              <EllipsisVertical className="ml-auto size-4" />
+              <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">{summary}</div>
+              <EllipsisVertical className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -94,35 +85,9 @@ export function NavUser({
                 <div className="h-8 w-8 rounded-lg">
                   <Logo size={28} />
                 </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{user.name}</span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {user.email}
-                  </span>
-                </div>
+                {summary}
               </div>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem asChild className="cursor-pointer">
-                <Link href="/admin/users">
-                  <CircleUser />
-                  账号与权限
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild className="cursor-pointer">
-                <Link href="/me/applications">
-                  <FileSpreadsheet />
-                  我的报名
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild className="cursor-pointer">
-                <Link href="/admin">
-                  <Shield />
-                  管理台
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="cursor-pointer"

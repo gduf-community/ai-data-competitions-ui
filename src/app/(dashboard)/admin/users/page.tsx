@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type PaginationState } from "@tanstack/react-table";
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 
@@ -31,7 +31,9 @@ import {
 } from "@/lib/auth/role-utils";
 import type { UserRole } from "@/lib/types";
 import { clubsData } from "@/lib/data/clubs";
-import { fetchWithCsrf } from "@/lib/security/csrf-client";
+import { usePortalSession } from "@/contexts/portal-session";
+import { invalidateClientSession } from "@/lib/auth/client-session";
+import { HttpRequestError, requestJSON } from "@/lib/http-client";
 
 type UserStatus = "active" | "pending_verification" | "disabled";
 
@@ -60,7 +62,7 @@ interface AdminRoleAssignmentRecord {
 interface AdminUserRecord {
   id: string;
   name: string;
-  email: string;
+  studentNo: string | null;
   college: string;
   status: UserStatus;
   primaryRole: UserRole;
@@ -110,110 +112,85 @@ function formatExpiryLabel(value: string | null) {
 }
 
 export default function AdminUsersPage() {
+  const { user, status } = usePortalSession();
+  const [ownerId, setOwnerId] = useState(user?.id);
+  // Keep an edit through a focus refresh, but never carry it into another account.
+  if (user && ownerId !== user.id) setOwnerId(user.id);
+  if (status === "error") return <p role="alert">暂时无法确认登录账号，请刷新后重试。</p>;
+  if (status === "ready" && !user?.capabilities?.canReadUserManagement) {
+    return <p role="alert">{user ? "无权访问用户管理。" : "请重新登录。"}</p>;
+  }
+  return <UserManagement key={ownerId} active={status === "ready"} />;
+}
+
+function UserManagement({ active }: { active: boolean }) {
   const { tt } = useI18nText();
-  const [users, setUsers] = useState<AdminUserRecord[]>([]);
-  const [competitions, setCompetitions] = useState<CompetitionOption[]>([]);
-  const [permissions, setPermissions] = useState<PagePermissions>({
-    canManageRoles: false,
-    canDeleteUsers: false,
-    canSearchExactEmail: false,
-  });
+  const [page, setPage] = useState<{
+    users: AdminUserRecord[];
+    competitions: CompetitionOption[];
+    permissions: PagePermissions;
+    total: number;
+  }>();
+  const { users = [], competitions = [], total = 0 } = page ?? {};
+  const permissions = page?.permissions ?? { canManageRoles: false, canDeleteUsers: false, canSearchExactEmail: false };
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [formState, setFormState] = useState<EditFormState>(defaultEditFormState);
   const [keyword, setKeyword] = useState("");
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
-  const [total, setTotal] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const recheckingAccess = useRef(false);
 
   const roleCatalogMap = new Map(roleCatalog.map((item) => [item.role, item]));
 
-  const fetchUsersPayload = useCallback(async (searchKeyword: string, signal?: AbortSignal) => {
-    const params = new URLSearchParams({ page: String(pagination.pageIndex + 1), pageSize: String(pagination.pageSize) });
-    if (searchKeyword.trim()) {
-      params.set("keyword", searchKeyword.trim());
-    }
-
-    const query = params.toString();
-    const response = await fetch(query ? `/api/admin/users?${query}` : "/api/admin/users", {
-      cache: "no-store",
-      signal,
-    });
-    const payload = (await response.json()) as {
-      users?: AdminUserRecord[];
-      total: number;
-      competitions?: CompetitionOption[];
-      permissions?: PagePermissions;
-      message?: string;
-    };
-    if (!response.ok) {
-      throw new Error(payload.message ?? "加载用户数据失败");
-    }
-    return payload;
-  }, [pagination.pageIndex, pagination.pageSize]);
-
-  async function loadUsers(searchKeyword = keyword) {
-    try {
-      const payload = await fetchUsersPayload(searchKeyword);
-      setUsers(payload.users ?? []);
-      setTotal(payload.total);
-      setCompetitions(payload.competitions ?? []);
-      setPermissions(
-        payload.permissions ?? {
-          canManageRoles: false,
-          canDeleteUsers: false,
-          canSearchExactEmail: false,
-        },
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "加载用户数据失败";
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
+  function reloadUsers() {
+    setLoading(true);
+    setRevision(value => value + 1);
   }
 
   useEffect(() => {
-    let cancelled = false;
+    if (!active) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const payload = await fetchUsersPayload(keyword, controller.signal);
-          if (cancelled) {
-            return;
-          }
-
-          setUsers(payload.users ?? []);
-          setTotal(payload.total);
-          setCompetitions(payload.competitions ?? []);
-          setPermissions(
-            payload.permissions ?? {
-              canManageRoles: false,
-              canDeleteUsers: false,
-              canSearchExactEmail: false,
-            },
-          );
-        } catch (error) {
-          if (cancelled) {
-            return;
-          }
-          const message = error instanceof Error ? error.message : "加载用户数据失败";
-          toast.error(message);
-        } finally {
-          if (!cancelled) {
-            setLoading(false);
-          }
+    const timer = window.setTimeout(async () => {
+      const params = new URLSearchParams({ page: String(pagination.pageIndex + 1), pageSize: String(pagination.pageSize) });
+      if (keyword.trim()) params.set("keyword", keyword.trim());
+      try {
+        const payload = await requestJSON<typeof page>(`/api/admin/users?${params}`, { cache: "no-store", signal: controller.signal });
+        if (controller.signal.aborted) return;
+        recheckingAccess.current = false;
+        setPage(payload);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setPage(undefined);
+        setEditingUserId(null);
+        // The list also uses 403 for expired sessions. Recheck once per denial.
+        if (error instanceof HttpRequestError && [401, 403].includes(error.status) && !recheckingAccess.current) {
+          recheckingAccess.current = true;
+          invalidateClientSession();
         }
-      })();
+        toast.error(error instanceof Error ? error.message : "加载用户数据失败");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }, 150);
 
     return () => {
-      cancelled = true;
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [keyword, fetchUsersPayload]);
+  }, [active, keyword, pagination.pageIndex, pagination.pageSize, revision]);
+
+  if (!active) return <LoadingStatus>正在确认登录账号…</LoadingStatus>;
+
+  function reportWriteError(error: unknown, fallback: string) {
+    if (error instanceof HttpRequestError && [401, 403].includes(error.status)) {
+      setPage(undefined);
+      cancelEdit();
+      invalidateClientSession();
+    }
+    toast.error(error instanceof Error ? error.message : fallback);
+  }
 
   function startEdit(user: AdminUserRecord) {
     if (!permissions.canManageRoles) {
@@ -292,27 +269,16 @@ export default function AdminUsersPage() {
         }
       }
 
-      const response = await fetch(`/api/admin/users/${editingUserId}`, {
+      await requestJSON(`/api/admin/users/${editingUserId}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          status: formState.status,
-          roleAssignments,
-        }),
+        json: { status: formState.status, roleAssignments },
       });
-      const payload = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(payload.message ?? "更新用户失败");
-      }
 
       toast.success("用户信息已更新");
       cancelEdit();
-      await loadUsers();
+      reloadUsers();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "更新用户失败";
-      toast.error(message);
+      reportWriteError(error, "更新用户失败");
     } finally {
       setSubmitting(false);
     }
@@ -322,15 +288,13 @@ export default function AdminUsersPage() {
     if (!editingUserId || submitting || !permissions.canManageRoles) return;
     setSubmitting(true);
     try {
-      const response = await fetchWithCsrf(`/api/admin/users/${editingUserId}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clubAssignment: { clubSlug, action: grant ? "revoke" : "grant", expectedAssignmentId: grant?.id ?? null } }),
+      await requestJSON(`/api/admin/users/${editingUserId}`, {
+        method: "PATCH",
+        json: { clubAssignment: { clubSlug, action: grant ? "revoke" : "grant", expectedAssignmentId: grant?.id ?? null } },
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.message ?? "社团授权更新失败");
-      await loadUsers();
+      reloadUsers();
       toast.success("社团授权已更新");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "社团授权更新失败"); }
+    } catch (error) { reportWriteError(error, "社团授权更新失败"); }
     finally { setSubmitting(false); }
   }
 
@@ -348,23 +312,18 @@ export default function AdminUsersPage() {
 
     setSubmitting(true);
     try {
-      const response = await fetch(`/api/admin/users/${user.id}`, {
+      const payload = await requestJSON<{ message?: string }>(`/api/admin/users/${user.id}`, {
         method: "DELETE",
       });
-      const payload = (await response.json()) as { message?: string };
-      if (!response.ok) {
-        throw new Error(payload.message ?? "删除用户失败");
-      }
 
       if (editingUserId === user.id) {
         cancelEdit();
       }
 
       toast.success(payload.message ?? "用户已删除");
-      await loadUsers();
+      reloadUsers();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "删除用户失败";
-      toast.error(message);
+      reportWriteError(error, "删除用户失败");
     } finally {
       setSubmitting(false);
     }
@@ -377,7 +336,7 @@ export default function AdminUsersPage() {
       cell: ({ row }) => (
         <div className="space-y-1">
           <div className="font-medium">{row.original.name}</div>
-          <div className="text-xs text-muted-foreground">{row.original.email}</div>
+          {row.original.studentNo && <div className="text-xs text-muted-foreground">{row.original.studentNo}</div>}
         </div>
       ),
     },

@@ -8,6 +8,7 @@ export interface ClientSessionUser {
   id: string;
   name: string;
   email: string;
+  studentNo: string | null;
   image: string | null;
   role: UserRole;
   roles: UserRole[];
@@ -24,10 +25,10 @@ export function invalidateClientSession() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CLIENT_SESSION_EVENT));
 }
 
-export function fetchClientSessionUser() {
+export function fetchClientSessionUser({ fresh = false } = {}) {
   // Share only concurrent reads. Authorization callers still get a fresh read
   // once the current request settles; the portal provider owns display state.
-  if (sessionRequest) return sessionRequest;
+  if (!fresh && sessionRequest) return sessionRequest;
   const request = readClientSessionUser();
   sessionRequest = request;
   void request.finally(() => {

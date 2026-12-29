@@ -131,11 +131,11 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | POST `/api/auth/callback/credentials` | 由 `signIn('credentials', ...)` 发送凭据及 Auth.js CSRF | 沿用 Auth.js 登录/重定向协议，不手工保存服务 Token |
 | POST `/api/auth/signout` | 由 Auth.js signOut 发送 | 退出后使用当前页面的刷新/跳转逻辑 |
 | POST `/api/auth/register/send-code` | `{email}` | `{message}`；邮箱重复 409、发送限流 429；响应成功不等于真实邮箱投递已核验 |
-| POST `/api/auth/register` | `{name,studentId,college,className,grade,email,password,verificationCode}` | 201 `{user:{id,name,email}}`；学号 6–12 位字母/数字，验证码 6 位数字，密码至少 8 位且含字母/数字 |
+| POST `/api/auth/register` | `{name,studentId,college,className,grade,email,password,verificationCode}` | 201 `{user:{id,name,email}}`；学号恰好 9 位 ASCII 字母或数字，验证码 6 位数字，密码至少 8 位且含字母/数字 |
 | POST `/api/auth/register/teacher` | `{email,password}` | 201 `{user:{id,name,email}}`；沿用教师注册业务规则，不能从路径推断获得管理权限 |
 | POST `/api/auth/forgot-password` | `{email}` | `{message}`；统一成功文案不暴露账号存在性 |
 | POST `/api/auth/reset-password` | `{email,password,confirmPassword,verificationCode? ,token?}` | `{message}`；要求有效 token 或 6 位验证码，密码两次一致 |
-| GET `/api/me/session` | 当前会话 Cookie | `{user: ClientSessionUser}`；401 表示未登录 |
+| GET `/api/me/session` | 当前会话 Cookie | `{user: ClientSessionUser}` 含本人 `studentNo: string \| null`，401 表示未登录 |
 
 `ClientSessionUser` 包含 `id/name/email/image/role/roles/scopedCompetitionIds/scopedClubSlugs/capabilities`。导航使用 API capability，敏感动作仍须 API 复核；不要仅用一个 role 推断所有权限。登录 callback 只保留经过 Web proxy 覆写/校验的内部路径，不能信任浏览器自带 `x-web-current-path`。
 
@@ -185,7 +185,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 
 消费者：[profile 组件](../src/components/profile)、[通知组件](../src/components/notifications)、[个人 DTO](../src/lib/contracts/profiles.ts)。
 
-个人奖状分类与上传者更正由 [API #170](https://github.com/gduf-community/competition-Q-A-website/issues/170) 追踪，配套 API #159 / Web #158；先显式数据库增量与API、再Web，生产未发布。范围为亚洲级/世界级/国家级/省级/校级/其他；奖级保留非空原文，金银铜不换算，支持自定义名称；年份1900–2100整数，历史未知为NULL。奖级/展示文案的120个UTF-16单元上限分别集中在 `src/lib/contracts/profiles.ts` 的常量，POST/PATCH一致，清洗后超长400；公共限长组件仍由API #160跟踪。DTO同步包含 `awardScope/awardLevel/awardLevelText/awardYear`。
+个人奖状分类与上传者更正由 [API #170](https://github.com/gduf-community/competition-Q-A-website/issues/170) 追踪，配套 API #159 / Web #158；先显式数据库增量与API、再Web，生产未发布。范围为亚洲级/世界级/国家级/省级/校级/其他；奖级保留非空原文，金银铜不换算，支持自定义名称；年份1900–2100整数，历史未知为NULL。奖级/展示文案的120个UTF-16单元上限分别集中在 `src/lib/contracts/profiles.ts` 的常量，POST/PATCH一致，清洗后超长400；上传与管理弹窗共用 [LimitedInput](../src/components/ui/limited-input.tsx) 和 [awardLevelTextRule](../src/lib/award-level-text.ts)。DTO同步包含 `awardScope/awardLevel/awardLevelText/awardYear`。
 
 | 方法/路径 | 输入 | 返回/限制 |
 | --- | --- | --- |
@@ -242,9 +242,9 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | --- | --- | --- |
 | GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`，选择器传 `projection=options`。POST 为比赛编辑器请求 | GET 摘要 `{competitions,total,page,pageSize}`，options 仅返回授权比赛的 id/title。POST `{competition}` |
 | GET / PATCH / DELETE `/api/admin/competitions/[id]` | PATCH 编辑请求、DELETE 无业务体 | GET/PATCH `{competition}`；删除成功后重载列表 |
-| GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `{users,total,page,pageSize,competitions,permissions,roles}`；用户权限、可分配角色按响应显示 |
+| GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `users[]` 含 `studentNo: string \| null`，保留脱敏邮箱。完整邮箱搜索依赖 `permissions.canSearchExactEmail`，分页、比赛和角色信息随响应返回 |
 | PATCH / DELETE `/api/admin/users/[id]` | PATCH `{status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`；删除走独立管理权限 |
-| GET / POST `/api/admin/notices` | GET可用 `id=UUID` 取单条正文；POST `{competitionId: string|null,title,content,status}` | 列表 `{notices,competitions,canManageGlobal}` 中notice为含excerpt的摘要；单条GET `{notice}`；POST 201 `{notice}` |
+| GET / POST `/api/admin/notices` | GET可用 `id=UUID` 取单条正文；POST `{competitionId: string|null,title,content,status}` | 列表 `{notices,competitions,canManageGlobal}` 的摘要含 `excerpt` 与对应更新时间的 `lastOperator`，仅 `kind=system` 显示系统，缺失显示未知。单条GET `{notice}`，POST 201 `{notice}` |
 | PATCH / DELETE `/api/admin/notices/[id]` | PATCH 上述可选字段 | PATCH `{notice}`；DELETE `{success:true}` |
 | GET `/api/admin/award-certificates` | `status=pending/approved/rejected` 可选 | `{data,permissions}` |
 | POST `/api/admin/award-certificates/[id]/review` | `{action:approve/reject,comment?}` | `{success:true}`；只有待审核记录可审核 |
