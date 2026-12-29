@@ -362,7 +362,7 @@ export function ClubContentEditor({
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" asChild>
+        <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-8" asChild>
           <Link href={`/admin/clubs/${clubId}/contents`} onClick={event => { if (form.formState.isDirty && !confirmI18n("当前编辑尚未保存，确认离开？")) event.preventDefault(); }}>
             <ArrowLeft className="mr-1 size-4" />
             返回
@@ -526,7 +526,7 @@ export function ClubContentEditor({
               </> : null}
             </section>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:[&_button]:min-h-11">
             <Button loading={submitting}
               type="button"
               variant="outline"

@@ -17,7 +17,7 @@ import { requestJSON } from "@/lib/http-client";
 import { useEditorRequests } from "@/hooks/use-editor-requests";
 import { useJSONResource } from "@/hooks/use-json-resource";
 import { usePortalSession } from "@/contexts/portal-session";
-import { AdminDataTable } from "@/components/admin/admin-data-table";
+import { AdminDataTable, focusEditorTitle, renderCompactRecord } from "@/components/admin/admin-data-table";
 import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -306,7 +306,9 @@ export default function AdminNoticesPage() {
         {showForm && (draftKey || status === "loading") ? (
           <Card hidden={!draftKey} className="border-border/70">
             <CardHeader>
-              <CardTitle>{editingId ? "编辑通知" : "新建通知"}</CardTitle>
+              <CardTitle ref={editingId && draftKey ? focusEditorTitle : undefined} tabIndex={-1} className="scroll-mt-24" role="heading" aria-level={2}>
+                {editingId ? "编辑通知" : "新建通知"}
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
@@ -423,6 +425,8 @@ export default function AdminNoticesPage() {
 
         <AdminDataTable
           data={notices}
+          tableLabel={tt("通知管理")}
+          renderCompactRow={renderCompactRecord}
           getRowId={item => item.id}
           loading={resource.loading}
           error={resource.error}

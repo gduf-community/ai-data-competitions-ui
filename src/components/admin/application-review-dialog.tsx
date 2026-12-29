@@ -10,6 +10,7 @@ import {
   applicationDetailTeamSummary,
   applicationReviewBlockedReason,
   isApplicationDetail,
+  shouldRefreshAfterReviewError,
   type ApplicationReviewAction,
 } from "@/lib/admin-applications";
 import { HttpRequestError, requestJSON } from "@/lib/http-client";
@@ -47,6 +48,15 @@ const FALLBACK_NOTE: Record<ApplicationReviewAction, string> = {
 const ACTION_ORDER: ApplicationReviewAction[] = ["reject", "withdraw", "cancel", "approve"];
 const reviewButtonSize = "min-h-11 sm:min-h-8";
 
+/** 换屏或刷新后原按钮可能隐藏或已被替换。隐藏视图中的按钮不会获得焦点。 */
+export function focusReviewTrigger(applicationId: string) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>("button[data-review-id]")) {
+    if (button.dataset.reviewId !== applicationId) continue;
+    button.focus();
+    if (document.activeElement === button) return;
+  }
+}
+
 function actionVariant(action: ApplicationReviewAction): "outline" | "secondary" | "default" {
   if (action === "withdraw") return "secondary";
   if (action === "approve") return "default";
@@ -66,7 +76,7 @@ export function ApplicationReviewDialog({
   const [detailError, setDetailError] = useState<{ message: string; retryable: boolean } | null>(null);
   const loadingDetail = open && detail === null && detailError === null;
   const [detailRequestKey, setDetailRequestKey] = useState(0);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const reviewRequest = useRef<AbortController | null>(null);
   useEffect(() => () => reviewRequest.current?.abort(), [application.id]);
   const contentId = useId();
@@ -78,6 +88,26 @@ export function ApplicationReviewDialog({
     setDetail(null);
     setDetailError(null);
   };
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return;
+    // 部分移动浏览器弹出键盘时只缩小 visual viewport，100dvh 仍是原高度。
+    const fitKeyboard = () => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const reduced = viewport.scale === 1 && viewport.height < window.innerHeight - 1;
+      dialog.style.top = reduced ? `${viewport.offsetTop + viewport.height / 2}px` : "";
+      dialog.style.maxHeight = reduced ? `calc(${viewport.height}px - 1rem)` : "";
+    };
+    fitKeyboard();
+    viewport.addEventListener("resize", fitKeyboard);
+    viewport.addEventListener("scroll", fitKeyboard);
+    return () => {
+      viewport.removeEventListener("resize", fitKeyboard);
+      viewport.removeEventListener("scroll", fitKeyboard);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -132,7 +162,13 @@ export function ApplicationReviewDialog({
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof HttpRequestError && error.status >= 400 && error.status < 500) {
-        toast.error(error.message);
+        if (shouldRefreshAfterReviewError(error.status, error.message)) {
+          toast.error(`${error.message} 请核对最新报名状态后再操作。`);
+          handleOpenChange(false);
+          onUpdated?.(application.id);
+        } else if (error.status === 401) toast.error("请重新登录后再审核。");
+        else if (error.status === 403) toast.error("当前账号无权审核该报名。");
+        else toast.error(error.message);
         return;
       }
       toast.error("审核结果未确认，请核对最新列表后再操作。");
@@ -149,7 +185,7 @@ export function ApplicationReviewDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <Button
-        ref={triggerRef}
+        data-review-id={application.id}
         type="button"
         size="sm"
         variant="outline"
@@ -165,22 +201,28 @@ export function ApplicationReviewDialog({
         {triggerLabel}
       </Button>
       <DialogContent
+        ref={dialogRef}
         id={contentId}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          triggerRef.current?.focus();
+          focusReviewTrigger(application.id);
         }}
-        className="editorial editorial-workspace flex max-h-[calc(100vh-1rem)] w-[calc(100%-1rem)] max-w-[620px] flex-col gap-0 overflow-hidden p-0 supports-[height:100dvh]:max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100vh-2rem)] sm:max-w-[620px] sm:supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]"
+        className="editorial editorial-workspace flex max-h-[calc(100vh-1rem)] w-[calc(100%-1rem)] max-w-[620px] flex-col gap-0 overflow-y-auto overscroll-contain p-0 supports-[height:100dvh]:max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100vh-2rem)] sm:max-w-[620px] sm:supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]"
       >
-        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-4 pr-14 text-left sm:px-6">
+        <DialogHeader className="min-h-16 shrink-0 justify-center border-b border-border/60 px-4 py-3 pr-16 text-left sm:pl-6">
           <DialogTitle>审核报名记录</DialogTitle>
-          <DialogDescription className="break-words">
-            {application.competitionTitle} · {application.applicantName}
-          </DialogDescription>
-          {detail && <ContactButton className={`self-start ${reviewButtonSize}`} source={{ kind: "registration", id: detail.id }} />}
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm sm:px-6">
+        <div
+          role="region"
+          aria-label="报名详情与审核意见"
+          tabIndex={0}
+          className="min-h-20 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm outline-offset-[-3px] sm:px-6"
+        >
+          <DialogDescription className="break-words">
+            {application.applicantName} · {application.competitionTitle}
+          </DialogDescription>
+          {detail && <ContactButton className={`self-start ${reviewButtonSize}`} source={{ kind: "registration", id: detail.id }} />}
           <div className="grid gap-3 border-y bg-muted/40 p-3 md:grid-cols-2">
             <div>
               <p className="text-muted-foreground">学院 / 专业</p>
@@ -309,7 +351,7 @@ export function ApplicationReviewDialog({
               rows={5}
               placeholder="填写审核意见或补充说明"
               aria-label="审核意见"
-              className="min-h-28"
+              className="max-h-48 min-h-28"
             />
           </label>
         </div>

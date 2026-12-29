@@ -107,6 +107,85 @@ async function loadModules() {
   return { ...rtl, ApplicationReviewDialog: dialog.ApplicationReviewDialog };
 }
 
+test("compact records reuse filtered cells, permissions and the current page's action", async t => {
+  const { AdminDataTable, renderCompactRecord } = await import("@/components/admin/admin-data-table");
+  const { cleanup, fireEvent, render, screen, within } = await loadModules();
+  t.after(cleanup);
+  const data = [
+    { id: "a", name: "甲", scope: "公开", status: "草稿" },
+    { id: "b", name: "乙", scope: "校内", status: "草稿" },
+    { id: "c", name: "丙", scope: "校内", status: "已发布" },
+  ];
+  const edits: string[] = [];
+  render(createElement(AdminDataTable<typeof data[number]>, {
+    data, getRowId: item => item.id, tableLabel: "通知管理", renderCompactRow: renderCompactRecord,
+    searchPlaceholder: "查找通知", pageSize: 1,
+    columns: [
+      { accessorKey: "name", header: "标题" },
+      { accessorKey: "scope", header: "范围" },
+      { accessorKey: "status", header: "状态" },
+      { id: "actions", header: "操作", cell: ({ row }) => row.id === "b" ? "只读"
+        : createElement("button", { onClick: () => edits.push(row.id) }, "编辑") },
+    ],
+  }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "校内" } });
+  const list = within(screen.getByRole("list", { name: /通知管理/ }));
+  const table = within(screen.getByRole("table", { name: "通知管理" }));
+  assert.ok(list.getByText("只读"));
+  assert.equal(list.queryByRole("button"), null);
+  fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+  assert.equal(screen.getByRole("button", { name: "第 2 页" }).getAttribute("aria-current"), "page");
+  for (const view of [list, table]) {
+    assert.ok(view.getByText("丙"));
+    assert.ok(view.getByText("已发布"));
+    fireEvent.click(view.getByRole("button", { name: "编辑" }));
+  }
+  assert.deepEqual(edits, ["c", "c"]);
+});
+
+test("opening a row editor focuses its heading once and keeps focus while typing", async t => {
+  const { CompetitionEditor, createDefaultCompetitionFormValues } = await import("@/components/admin/competition-editor");
+  const { cleanup, fireEvent, render, screen } = await loadModules();
+  t.after(cleanup);
+  render(createElement(CompetitionEditor, {
+    competition: { ...createDefaultCompetitionFormValues(), id: "competition-1", title: "合成比赛" },
+    submitting: false, onSave: async () => undefined, onCancel: () => undefined,
+  }));
+  const heading = screen.getByRole("heading", { name: "编辑比赛" });
+  assert.ok(document.activeElement === heading);
+  const input = screen.getByDisplayValue("合成比赛");
+  input.focus();
+  fireEvent.change(input, { target: { value: "新标题" } });
+  assert.ok(document.activeElement === input);
+});
+
+test("review keeps long descriptions in the scroll region and adapts to the visual viewport", async t => {
+  const { cleanup, fireEvent, render, screen, within, ApplicationReviewDialog } = await loadModules();
+  const viewport = Object.assign(new win.EventTarget(), { height: win.innerHeight, offsetTop: 0, scale: 1 });
+  Object.defineProperty(win, "visualViewport", { configurable: true, value: viewport });
+  t.after(() => { cleanup(); Reflect.deleteProperty(win, "visualViewport"); });
+  globalThis.fetch = async () => Response.json({ application: detail });
+  const competitionTitle = "长比赛名".repeat(40);
+  render(createElement(ApplicationReviewDialog, { application: { ...application, competitionTitle } }));
+  fireEvent.click(screen.getByRole("button", { name: /审核/ }));
+  await screen.findByText(/团队报名，共 1 名队员/);
+  const dialog = screen.getByRole("dialog");
+  const body = within(screen.getByRole("region", { name: "报名详情与审核意见" }));
+  assert.ok(body.getByText(competitionTitle, { exact: false }));
+  assert.equal(body.queryByRole("button", { name: "审核通过" }), null);
+  const note = body.getByRole("textbox");
+  fireEvent.change(note, { target: { value: "保留审核意见" } });
+  viewport.height = 320;
+  viewport.offsetTop = 25;
+  viewport.dispatchEvent(new win.Event("resize"));
+  assert.equal(dialog.style.top, "185px");
+  assert.match(dialog.style.maxHeight, /320px/);
+  viewport.height = win.innerHeight;
+  viewport.dispatchEvent(new win.Event("resize"));
+  assert.equal(dialog.style.maxHeight, "");
+  assert.equal((note as HTMLTextAreaElement).value, "保留审核意见");
+});
+
 test("busy review trigger cannot open the dialog, then opens once busy clears", async () => {
   globalThis.fetch = (async () => new Response(JSON.stringify({ application: detail }), {
     status: 200,
@@ -322,6 +401,64 @@ test("application bulk submission locks synchronously against a second click and
   await act(async () => finish(Response.json({})));
   await screen.findByText(/提交结果未确认/);
   assert.equal(writes.length, 1);
+});
+
+test("after review the refreshed row regains focus and leaves the bulk selection", async t => {
+  const other = { ...application, id: "application-2", applicantName: "另一位学生" };
+  const approved = { ...application, status: "approved" };
+  let reviewed = false;
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === "POST") {
+      reviewed = true;
+      return Response.json({ application: approved });
+    }
+    if (String(input).endsWith("/application-1")) return Response.json({ application: detail });
+    return Response.json({ applications: reviewed ? [other, approved] : [application, other], total: 2, competitionOptions: [] });
+  };
+  const { default: Page } = await import("@/app/(dashboard)/admin/applications/page");
+  const { cleanup, fireEvent, render, screen, within, waitFor } = await loadModules();
+  t.after(cleanup);
+  render(createElement(Page));
+  const table = within(screen.getByRole("table"));
+  fireEvent.click(await table.findByRole("checkbox", { name: /合成学生/ }));
+  fireEvent.click(table.getByRole("button", { name: /合成学生/ }));
+  await screen.findByText(/团队报名，共 1 名队员/);
+  fireEvent.click(screen.getByRole("button", { name: "审核通过" }));
+  await table.findByText("已通过");
+  await waitFor(() => assert.ok(document.activeElement === table.getByRole("button", { name: /合成学生/ })));
+  assert.equal(table.getByRole("checkbox", { name: /合成学生/ }).getAttribute("aria-checked"), "false");
+});
+
+test("a stale review reloads once and returns to the last remaining filtered page without replay", async t => {
+  const pages: string[] = [];
+  let posts = 0;
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === "POST") {
+      posts++;
+      return Response.json({ message: "非法状态流转: approved -> approved" }, { status: 400 });
+    }
+    if (String(input).endsWith("/application-1")) return Response.json({ application: detail });
+    const page = new URL(String(input), win.location.href).searchParams.get("page")!;
+    pages.push(page);
+    return Response.json({ total: posts ? 50 : 51, competitionOptions: [],
+      applications: page === "1" ? [{ ...application, id: "first", applicantName: "第一页学生" }] : posts ? [] : [application] });
+  };
+  const { default: Page } = await import("@/app/(dashboard)/admin/applications/page");
+  const { cleanup, fireEvent, render, screen, within, waitFor } = await loadModules();
+  t.after(cleanup);
+  render(createElement(Page));
+  await screen.findAllByText("第一页学生", { exact: false });
+  fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+  const list = within(await screen.findByRole("list", { name: /报名审核记录/ }));
+  fireEvent.click(list.getByRole("checkbox"));
+  fireEvent.click(list.getByRole("button", { name: /合成学生/ }));
+  await screen.findByText(/团队报名，共 1 名队员/);
+  fireEvent.click(screen.getByRole("button", { name: "审核通过" }));
+  await screen.findAllByText("第一页学生", { exact: false });
+  await waitFor(() => assert.ok(win.document.activeElement === screen.getByRole("heading", { name: "报名审核" })));
+  assert.ok(screen.getByText(/已选 0 条.*当前页 1\/1/));
+  assert.deepEqual(pages, ["1", "2", "2", "1"]);
+  assert.equal(posts, 1);
 });
 
 test("a late applications response cannot replace the active filter or unlock malformed results", async t => {
