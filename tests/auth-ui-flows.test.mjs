@@ -16,6 +16,8 @@ import { ResetPasswordForm1 } from "../src/app/(auth)/reset-password/components/
 import { LoginForm1 } from "../src/app/(auth)/sign-in/components/login-form-1.tsx";
 import { SignupForm1 } from "../src/app/(auth)/sign-up/components/signup-form-1.tsx";
 import { TeacherSignupForm } from "../src/app/(auth)/sign-up/teacher/components/teacher-signup-form.tsx";
+import { getRoleLabel, pickPrimaryRole } from "../src/lib/auth/role-utils.ts";
+import { canAccessDashboard } from "../src/lib/auth/authorization.ts";
 import { ForgotPasswordForm1 } from "../src/app/(auth)/forgot-password/components/forgot-password-form-1.tsx";
 import { newPasswordFields, postAuthForm } from "../src/app/(auth)/components/credentials.ts";
 
@@ -280,6 +282,12 @@ test("student signup and optional profile schemas enforce nine ASCII alphanumeri
   }
 });
 
+test("teacher is a distinct public-only role", () => {
+  assert.equal(getRoleLabel("teacher_user"), "教师用户");
+  assert.equal(pickPrimaryRole(["teacher_user"]), "teacher_user");
+  assert.equal(canAccessDashboard("teacher_user"), false);
+});
+
 for (const [name, Component] of Object.entries({
   login: LoginForm1,
   studentSignup: SignupForm1,
@@ -294,6 +302,7 @@ for (const [name, Component] of Object.entries({
     assert.match(html.match(/<fieldset\b[^>]*>/)?.[0] ?? "", /\bdisabled=""/);
     assert.match(html, /正在加载安全表单/);
     assert.match(html, /启用 JavaScript/);
+    if (name === "teacherSignup") assert.match(html, /仅可浏览公开内容.*邮箱.*关联指导老师/);
     assert.match(html, /type="submit"/);
   });
 }

@@ -132,7 +132,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | POST `/api/auth/signout` | 由 Auth.js signOut 发送 | 退出后使用当前页面的刷新/跳转逻辑 |
 | POST `/api/auth/register/send-code` | `{email}` | `{message}`；邮箱重复 409、发送限流 429；响应成功不等于真实邮箱投递已核验 |
 | POST `/api/auth/register` | `{name,studentId,college,className,grade,email,password,verificationCode}` | 201 `{user:{id,name,email}}`；学号 6–12 位字母/数字，验证码 6 位数字，密码至少 8 位且含字母/数字 |
-| POST `/api/auth/register/teacher` | `{email,password}` | 201 `{user:{id,name,email}}`；沿用教师注册业务规则，不能从路径推断获得管理权限 |
+| POST `/api/auth/register/teacher` | `{email,password}` | 201 `{user:{id,name,email}}`。教师注册授予只读的 `teacher_user`，学生正式报名时按指导老师邮箱自动关联有效教师账号 |
 | POST `/api/auth/forgot-password` | `{email}` | `{message}`；统一成功文案不暴露账号存在性 |
 | POST `/api/auth/reset-password` | `{email,password,confirmPassword,verificationCode? ,token?}` | `{message}`；要求有效 token 或 6 位验证码，密码两次一致 |
 | GET `/api/me/session` | 当前会话 Cookie | `{user: ClientSessionUser}`；401 表示未登录 |
@@ -243,7 +243,8 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`；显式 `projection=options|schedule`；POST为比赛编辑器请求 | GET摘要 `{competitions,total,page,pageSize}`；options为完整授权id/title，schedule为id/title/timeline；POST `{competition}` |
 | GET / PATCH / DELETE `/api/admin/competitions/[id]` | PATCH 编辑请求、DELETE 无业务体 | GET/PATCH `{competition}`；删除成功后重载列表 |
 | GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `{users,total,page,pageSize,competitions,permissions,roles}`；用户权限、可分配角色按响应显示 |
-| PATCH / DELETE `/api/admin/users/[id]` | PATCH `{status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`；删除走独立管理权限 |
+| GET `/api/admin/users/[id]` | 仅可编辑用户的管理员按人读取 | `{profile}` 包含姓名、昵称、性别、生日、学号、学院、专业、年级、班级和手机号。列表仍脱敏 |
+| PATCH / DELETE `/api/admin/users/[id]` | PATCH `{profile?,status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`。仅传变更字段，资料编辑不重发赋权，邮箱保持只读。教师角色由注册入口授予 |
 | GET / POST `/api/admin/notices` | GET可用 `id=UUID` 取单条正文；POST `{competitionId: string|null,title,content,status}` | 列表 `{notices,competitions,canManageGlobal}` 中notice为含excerpt的摘要；单条GET `{notice}`；POST 201 `{notice}` |
 | PATCH / DELETE `/api/admin/notices/[id]` | PATCH 上述可选字段 | PATCH `{notice}`；DELETE `{success:true}` |
 | GET `/api/admin/award-certificates` | `status=pending/approved/rejected` 可选 | `{data,permissions}` |

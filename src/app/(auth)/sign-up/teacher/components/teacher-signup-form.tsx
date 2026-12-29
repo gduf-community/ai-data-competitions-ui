@@ -35,7 +35,7 @@ export function TeacherSignupForm(props: React.ComponentProps<"div">) {
     <AuthForm
       containerProps={props}
       title="教师注册"
-      description="使用邮箱注册教师账号以查看竞赛管理平台"
+      description="教师账号仅可浏览公开内容。学生报名时填写此邮箱即可关联指导老师。"
       form={form}
       onSubmit={({ email, password }) => register({ email, password })}
       footer={<>

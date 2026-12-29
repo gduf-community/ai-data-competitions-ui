@@ -98,6 +98,7 @@ const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolea
   { path: /^\/api\/admin\/(?:competitions|applications|notices|hall-of-fame)$/, methods: ["GET", "HEAD", "POST"] },
   { path: /^\/api\/admin\/competitions\/[A-Za-z0-9_-]+$/, methods: ["GET", "HEAD", "PATCH", "DELETE"] },
   { path: /^\/api\/admin\/(?:users|award-certificates|notices)\/[A-Za-z0-9_-]+$/, methods: ["PATCH", "DELETE"] },
+  { path: new RegExp(`^/api/admin/users/${HOF_UUID}$`, "i"), methods: ["GET"] },
   { path: /^\/api\/admin\/hall-of-fame\/(?!candidates$|photo-requests$)[A-Za-z0-9_-]+$/, methods: ["GET", "HEAD", "PUT", "DELETE"] },
   { path: /^\/api\/admin\/hall-of-fame\/candidates$/, methods: ["GET", "HEAD"] },
   { path: /^\/api\/admin\/hall-of-fame\/(?!candidates$|photo-requests$)[A-Za-z0-9_-]+\/milestones$/, methods: ["POST"] },
