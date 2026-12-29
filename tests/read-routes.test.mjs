@@ -71,7 +71,7 @@ function clubRoute(getContent, clubs = [{ id: "quant-investment", name: "量化�
     "src/app/read/clubs/[slug]/[contentId]/route.ts",
     withRealModules({
       "@/lib/data/clubs": { clubsData: clubs },
-      "@/lib/web-data": { getPublishedClubContentById: getContent },
+      "@/lib/data/club-content": { getPublishedClubContentById: getContent },
     }),
   ).GET;
 }

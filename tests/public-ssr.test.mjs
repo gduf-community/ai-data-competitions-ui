@@ -24,6 +24,34 @@ const block = ({ children }) => React.createElement("section", null, children);
 const empty = () => null;
 const notice = { id: "notice-1", title: "公开通知", content: "<p>公开正文</p>", priority: "normal", deliveryScope: "global", competitionId: "competition-1" };
 
+test("moderation, club management and public lists restore the same dates without changing the wire data", async () => {
+  const iso = "2026-12-23T18:23:00.000Z";
+  const row = { publishedAt: iso, createdAt: iso, updatedAt: iso, eventStartAt: iso, eventEndAt: null,
+    recruitmentStartAt: null, recruitmentEndAt: null, reviewComment: "合成记录" };
+  const requests = [];
+  const clubs = evaluate("src/lib/data/club-content.ts", {
+    "server-only": {},
+    "@/lib/web-api": { readAPI: async path => { requests.push(path); return { data: [row] }; } },
+  }, { Date });
+  const lists = [
+    await clubs.listPublishedClubContentsForModeration(),
+    await clubs.listManagedClubContents("a/b"),
+    (await clubs.getClubContentPage("a/b", "activity", 10, 20)).data,
+  ];
+  assert.deepEqual(requests, [
+    "/api/admin/clubs/contents?status=published", "/api/admin/clubs/a%2Fb/contents",
+    "/api/clubs/a%2Fb/contents?overview=1&type=activity&limit=10&offset=20",
+  ]);
+  for (const [item] of lists) {
+    assert.equal(item.publishedAt.toISOString(), iso);
+    assert.equal(item.createdAt.toISOString(), iso);
+    assert.equal(item.eventStartAt.toISOString(), iso);
+    assert.equal(item.eventEndAt, null);
+  }
+  assert.equal(row.eventStartAt, iso);
+  assert.equal(row.publishedAt, iso);
+});
+
 test("SSR read diagnostics finish after JSON and preserve empty, failure and optional-404 semantics", async () => {
   const logs = [], apiId = "00000000-0000-4000-8000-000000000148";
   const transport = evaluate("src/lib/web-transport.ts", {}, { URL, Headers, performance,
@@ -504,7 +532,7 @@ test("club detail requests only the selected tab page and a single overview", as
     "@/lib/data/clubs": { clubsData: [{ id: "club-a" }] }, "@/lib/i18n": { normalizeLocale: () => "zh-CN" },
     "@/components/clubs/club-content-tabs": { ClubContentTabs: empty }, "@/components/clubs/club-detail-hero": { ClubDetailHero: empty },
     "@/components/marketing/new-navbar": { NewNavbar: empty }, "@/components/marketing/new-footer": { NewFooter: empty },
-    "@/lib/web-data": { getClubContentPage: async (...args) => { requests.push(args); return { data: [], contacts: [], counts: {}, pagination: { total: 60, limit: 20, offset: 20 } }; } },
+    "@/lib/data/club-content": { getClubContentPage: async (...args) => { requests.push(args); return { data: [], contacts: [], counts: {}, pagination: { total: 60, limit: 20, offset: 20 } }; } },
   }).default;
   await Page({ params: Promise.resolve({ slug: "club-a" }), searchParams: Promise.resolve({ type: "activity", page: "2" }) });
   assert.deepEqual(JSON.parse(JSON.stringify(requests)), [["club-a", "activity", 20, 20]]);

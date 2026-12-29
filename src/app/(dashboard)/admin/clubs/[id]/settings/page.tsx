@@ -3,9 +3,7 @@ import { notFound } from "next/navigation";
 import { clubsData } from "@/lib/data/clubs";
 import { ClubContactsEditor } from "@/components/admin/club-contacts-editor";
 import { PageHeader } from "@/components/shared/page-header";
-import {
-  getAdminClubContacts,
-} from "@/lib/web-data";
+import { getAdminClubContacts } from "@/lib/data/club-content";
 
 export default async function AdminClubDetailPage({
   params,

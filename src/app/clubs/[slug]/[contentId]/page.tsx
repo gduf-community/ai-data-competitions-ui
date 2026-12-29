@@ -4,7 +4,7 @@ import { clubsData } from "@/lib/data/clubs";
 import { ClubContentDetail } from "@/components/clubs/club-content-detail";
 import { NewFooter } from "@/components/marketing/new-footer";
 import { NewNavbar } from "@/components/marketing/new-navbar";
-import { getPublishedClubContentById } from "@/lib/web-data";
+import { getPublishedClubContentById } from "@/lib/data/club-content";
 
 export default async function ClubContentDetailPage({
   params,

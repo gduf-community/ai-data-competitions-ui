@@ -6,7 +6,7 @@ import {
   readUnavailableResponse,
 } from "@/lib/read-route-response";
 import { toReadableClubContent } from "@/lib/public-readable";
-import { getPublishedClubContentById } from "@/lib/web-data";
+import { getPublishedClubContentById } from "@/lib/data/club-content";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

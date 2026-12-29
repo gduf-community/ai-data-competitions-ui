@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { ClubContentManageList } from "@/components/clubs-admin/club-content-manage-list";
 import { clubsData } from "@/lib/data/clubs";
-import { getManagedClubs } from "@/lib/web-data";
+import { getManagedClubs, listManagedClubContents } from "@/lib/data/club-content";
 import type { ManagedClubContentSummary } from "@/lib/contracts/clubs";
-import { listManagedClubContents } from "@/lib/web-data";
 
 export default async function ManageClubContentsPage({
   params,
