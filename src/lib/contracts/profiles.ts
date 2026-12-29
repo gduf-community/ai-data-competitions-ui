@@ -210,6 +210,8 @@ export type AdminHallOfFameMilestone = z.infer<
 >;
 
 export const adminHallOfFameEntrySchema = z.object({
+  canReinvite: z.boolean().optional(),
+  canCorrectLevel: z.boolean().optional(),
   id: z.string(),
   userId: z.string(),
   userName: z.string(),

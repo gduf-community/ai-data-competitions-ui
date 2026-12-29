@@ -55,6 +55,7 @@ interface HallOfFameEditDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entry: AdminHallOfFameEntry | null;
+  reinvite?: boolean;
   onSaved: () => Promise<void>;
   onRefreshEntry?: (entryId: string) => Promise<AdminHallOfFameEntry | null>;
   onOpenPromote?: (entry: AdminHallOfFameEntry) => void;
@@ -65,6 +66,7 @@ export function HallOfFameEditDialog({
   open,
   onOpenChange,
   entry: initialEntry,
+  reinvite = false,
   onSaved,
   onRefreshEntry,
   onOpenPromote,
@@ -73,16 +75,16 @@ export function HallOfFameEditDialog({
   // 只有管理员确认采用新版本后，才替换编辑与调级共用的成员快照。
   const [adoptedEntry, setAdoptedEntry] = useState<AdminHallOfFameEntry | null>(null);
   const entry = adoptedEntry ?? initialEntry;
-  const isEdit = Boolean(entry);
+  const isEdit = Boolean(entry) && !reinvite;
   const currentYear = new Date().getFullYear();
 
   // 邀请模式状态
   const [selectedCandidate, setSelectedCandidate] =
     useState<HallOfFameCandidate | null>(null);
   const [identityConfirmed, setIdentityConfirmed] = useState(false);
-  const [inviteLevel, setInviteLevel] = useState<string>("1");
+  const [inviteLevel, setInviteLevel] = useState<string>(String(entry?.level ?? ""));
   const [inviteMemberStatus, setInviteMemberStatus] =
-    useState<HallOfFameMemberStatus>("serving");
+    useState<HallOfFameMemberStatus>(entry?.memberStatus ?? "serving");
   const [achievementYear, setAchievementYear] = useState<string>(
     String(currentYear),
   );
@@ -126,12 +128,20 @@ export function HallOfFameEditDialog({
   const [errorMessage, setErrorMessage] = useState<string>("");
 
   async function handleInviteSubmit() {
-    if (submitting) return;
+    if (submitting || hasConflict) return;
     const parsedLevel = Number(inviteLevel) as HallOfFameLevel;
+    if (!HALL_OF_FAME_LEVEL_ORDER.includes(parsedLevel)) {
+      setErrorMessage("请选择入选等级。");
+      return;
+    }
+    if (reinvite && (!entry?.canReinvite || entry.revision === undefined || !identityConfirmed)) {
+      setErrorMessage("请确认原受邀成员身份，若记录已变化请刷新列表。");
+      return;
+    }
     const payloadResult = buildHallOfFameInvitePayload({
-      userId: selectedCandidate?.id ?? null,
+      userId: (reinvite ? entry?.userId : selectedCandidate?.id) ?? null,
       confirmed: identityConfirmed,
-      level: HALL_OF_FAME_LEVEL_ORDER.includes(parsedLevel) ? parsedLevel : 1,
+      level: parsedLevel,
       memberStatus: inviteMemberStatus,
       achievementYear: Number(achievementYear),
       eventYear: Number(eventYear),
@@ -149,11 +159,16 @@ export function HallOfFameEditDialog({
     setSubmitting(true);
     setErrorMessage("");
     try {
-      await requestJSON<unknown>("/api/admin/hall-of-fame", {
-        method: "POST",
-        json: payloadResult.data,
-      });
-      toast.success("已发送名人堂邀请");
+      const base = "/api/admin/hall-of-fame";
+      if (reinvite && entry) {
+        await requestJSON(base + "/" + encodeURIComponent(entry.id), {
+          method: "PUT",
+          json: { action: "reinvite", expectedRevision: entry.revision, invitation: payloadResult.data },
+        });
+      } else {
+        await requestJSON(base, { method: "POST", json: payloadResult.data });
+      }
+      toast.success(reinvite ? "已重新发送名人堂邀请" : "已发送名人堂邀请");
       onOpenChange(false);
       await onSaved();
     } catch (error) {
@@ -161,8 +176,14 @@ export function HallOfFameEditDialog({
       if (parsedError.isForbidden) {
         onPermissionRevoked?.();
       }
+      if (reinvite && parsedError.isConflict) {
+        setHasConflict(true);
+        if (entry) await onRefreshEntry?.(entry.id).catch(() => null);
+      }
       setErrorMessage(
-        parsedError.isConflict
+        reinvite && parsedError.isConflict
+          ? "记录已变化，请关闭弹窗并在列表中核对最新状态。"
+          : parsedError.isConflict
           ? `${parsedError.message}（已保留当前填写的入选理由与年份，便于核对）`
           : parsedError.message,
       );
@@ -173,7 +194,7 @@ export function HallOfFameEditDialog({
   }
 
   async function handleEditSubmit() {
-    if (!entry || submitting || refreshing || hasConflict) return;
+    if (!entry || submitting || refreshing || hasConflict || entry.canReinvite) return;
     if (entry.revision === undefined) {
       setErrorMessage("缺少资料版本，请刷新列表后再保存。");
       return;
@@ -250,6 +271,9 @@ export function HallOfFameEditDialog({
     setHasConflict(false);
     setLatestServerEntry(null);
     setErrorMessage("");
+    if (latestServerEntry.canReinvite) {
+      setErrorMessage("邀请已撤回，请关闭弹窗，在成员列表中重新邀请。");
+    }
     if (keepDraft) {
       toast.info("已更新修订版本号，并保留你的当前输入内容，请确认后保存");
       return;
@@ -276,11 +300,12 @@ export function HallOfFameEditDialog({
       <DialogContent showCloseButton={!submitting} className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? "编辑名人堂成员资料" : "发起名人堂邀请"}
+            {isEdit ? "编辑名人堂成员资料" : reinvite ? "重新邀请名人堂成员" : "发起名人堂邀请"}
           </DialogTitle>
           <DialogDescription>
             {isEdit
               ? "维护成员展示快照、称号、单项获奖项目、现役/荣誉身份、排序与状态。等级调整请通过专用操作记录履历。"
+              : reinvite ? "请核对原账号和入选等级，重新填写年份与入选理由。成员需重新提交资料、照片并同意公开。"
               : "请先通过姓名搜索并确认成员四项身份信息，再指定初始等级、成员身份、两个年份与入选理由。称号和获奖项目可在发布前补齐。"}
           </DialogDescription>
         </DialogHeader>
@@ -537,7 +562,7 @@ export function HallOfFameEditDialog({
                       <SelectItem value="active">
                         {HALL_OF_FAME_STATUS_LABELS.active}
                       </SelectItem>
-                      <SelectItem value="hidden">
+                      <SelectItem value="hidden" disabled={entry.status === "invited" || entry.status === "candidate"}>
                         {HALL_OF_FAME_STATUS_LABELS.hidden}
                       </SelectItem>
                     </SelectContent>
@@ -628,21 +653,32 @@ export function HallOfFameEditDialog({
                 </div>
               ) : null}
 
-              <HallOfFameUserPicker
+              {reinvite && entry ? (
+                <label className="flex min-h-11 items-center gap-3 rounded-md border p-3 text-sm">
+                  <input type="checkbox" checked={identityConfirmed} disabled={submitting}
+                    onChange={event => setIdentityConfirmed(event.target.checked)} />
+                  <span className="min-w-0 break-words">
+                    确认重新邀请原账号「{entry.userName}」
+                    <span className="block text-muted-foreground">
+                      {[entry.displayGrade, entry.college, entry.displayMajor, entry.memberNumber].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                </label>
+              ) : <HallOfFameUserPicker
                 selected={selectedCandidate}
                 confirmed={identityConfirmed}
                 onSelect={(candidate) => setSelectedCandidate(candidate)}
                 onConfirmChange={setIdentityConfirmed}
                 disabled={submitting}
                 onPermissionRevoked={onPermissionRevoked}
-              />
+              />}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
                   <Label htmlFor="hof-invite-level">入选等级</Label>
                   <Select value={inviteLevel} onValueChange={setInviteLevel}>
                     <SelectTrigger id="hof-invite-level">
-                      <SelectValue />
+                      <SelectValue placeholder="请选择入选等级" />
                     </SelectTrigger>
                     <SelectContent>
                       {HALL_OF_FAME_LEVEL_ORDER.map((lvl) => (
@@ -762,7 +798,7 @@ export function HallOfFameEditDialog({
             <Button
               type="button"
               loading={submitting}
-              disabled={submitting || refreshing || hasConflict}
+              disabled={submitting || refreshing || hasConflict || entry?.canReinvite}
               onClick={() => void handleEditSubmit()}
             >
               {submitting ? "保存中..." : "保存修改"}
@@ -771,10 +807,10 @@ export function HallOfFameEditDialog({
             <Button
               type="button"
               loading={submitting}
-              disabled={submitting}
+              disabled={submitting || hasConflict}
               onClick={() => void handleInviteSubmit()}
             >
-              {submitting ? "发送中..." : "确认发送邀请"}
+              {submitting ? "发送中..." : reinvite ? "确认重新邀请" : "确认发送邀请"}
             </Button>
           )}
         </DialogFooter>

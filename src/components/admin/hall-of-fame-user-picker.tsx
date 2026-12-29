@@ -298,7 +298,7 @@ export function HallOfFameUserPicker({
                       variant={isBlocked ? "secondary" : "outline"}
                       className="text-[11px]"
                     >
-                      {isBlocked ? "已邀请" : "可邀请"}
+                      {isBlocked ? "已有记录，请在成员管理中调整或重新邀请" : "可邀请"}
                     </Badge>
                     {candidate.maskedHint ? (
                       <Badge variant="secondary" className="text-[11px]">
