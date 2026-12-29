@@ -32,6 +32,28 @@ const block = ({ children }) => React.createElement("section", null, children);
 const empty = () => null;
 const notice = { id: "notice-1", title: "公开通知", content: "<p>公开正文</p>", priority: "normal", deliveryScope: "global", competitionId: "competition-1" };
 
+test("dashboard sidebar immediately drops the previous profile and menu capabilities on revalidation", () => {
+  let user = { name: "Old Admin", email: "old@example.org", capabilities: { canManageSecurityCenter: true } };
+  const { AppSidebar } = evaluate("src/components/app-sidebar.tsx", {
+    "@/contexts/portal-session": { usePortalSession: () => ({ user }) },
+    "@/components/nav-main": { NavMain: ({ items }) => items.map(item => item.title).join(",") },
+    "@/components/nav-user": { NavUser: ({ user }) => user.name + user.email },
+    "@/components/logo": { Logo: () => null },
+    "@/components/ui/sidebar": new Proxy({}, { get: () => "div" }),
+    "next/link": "a",
+  });
+  const render = () => renderToStaticMarkup(React.createElement(AppSidebar));
+  assert.match(render(), /Old Admin/);
+  assert.match(render(), /告警中心/);
+  user = null;
+  assert.doesNotMatch(render(), /Old Admin|old@example.org|告警中心/);
+  user = { name: "New User", capabilities: { canReadOfficialAwards: true, canReadUserManagement: true } };
+  const html = render();
+  assert.match(html, /New User/);
+  assert.match(html, /官方获奖名单/);
+  assert.doesNotMatch(html, /用户管理|告警中心|old@example.org/);
+});
+
 test("moderation, club management and public lists restore the same dates without changing the wire data", async () => {
   const iso = "2026-12-23T18:23:00.000Z";
   const row = { publishedAt: iso, createdAt: iso, updatedAt: iso, eventStartAt: iso, eventEndAt: null,

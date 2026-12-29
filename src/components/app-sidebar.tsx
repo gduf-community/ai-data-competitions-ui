@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import type * as React from "react";
 import {
   Activity,
   Award,
@@ -19,9 +19,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import type { UserRole } from "@/lib/types";
 import type { SessionCapabilities } from "@/lib/auth/session-capabilities";
-import { fetchClientSessionUser } from "@/lib/auth/client-session";
+import { usePortalSession } from "@/contexts/portal-session";
 import { Logo } from "@/components/logo";
 import { NavMain } from "@/components/nav-main";
 import { NavUser } from "@/components/nav-user";
@@ -35,17 +34,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
-interface SidebarUser {
-  name: string;
-  email: string;
-  avatar: string;
-  role?: UserRole;
-  roles?: UserRole[];
-  scopedCompetitionIds?: string[];
-  capabilities?: SessionCapabilities;
-}
-
-const fallbackUser: SidebarUser = {
+const fallbackUser = {
   name: "管理员用户",
   email: "unknown@local",
   avatar: "",
@@ -109,35 +98,12 @@ const navGroups: Array<{ label: string; capability?: keyof SessionCapabilities; 
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const [user, setUser] = React.useState<SidebarUser>(fallbackUser);
-  React.useEffect(() => {
-    let cancelled = false;
-
-    const loadSessionUser = async () => {
-      try {
-        const sessionUser = await fetchClientSessionUser();
-        if (cancelled || !sessionUser) {
-          return;
-        }
-        setUser({
-          name: sessionUser.name?.trim() || fallbackUser.name,
-          email: sessionUser.email?.trim() || fallbackUser.email,
-          avatar: sessionUser.image ?? "",
-          role: sessionUser.role as UserRole | undefined,
-          roles: sessionUser.roles as UserRole[] | undefined,
-          scopedCompetitionIds: sessionUser.scopedCompetitionIds ?? [],
-          capabilities: sessionUser.capabilities,
-        });
-      } catch {
-        // keep fallback user
-      }
-    };
-
-    void loadSessionUser();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { user } = usePortalSession();
+  const profile = user ? {
+    name: user.name?.trim() || fallbackUser.name,
+    email: user.email?.trim() || fallbackUser.email,
+    avatar: user.image ?? "",
+  } : fallbackUser;
 
   return (
     <Sidebar {...props}>
@@ -158,11 +124,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         {navGroups.map(group => {
-          const groupAllowed = !group.capability || user.capabilities?.[group.capability] === true;
+          const groupAllowed = !group.capability || user?.capabilities?.[group.capability] === true;
           // 分组权限不足时，只允许「官方获奖名单」这类自身带独立受限能力的条目继续展示；
           // 不能因此把其他菜单一并放开（例如 canReadUserManagement 不应绕过业务管理分组）。
           const items = group.items.filter(item => {
-            const itemAllowed = !item.capability || user.capabilities?.[item.capability] === true;
+            const itemAllowed = !item.capability || user?.capabilities?.[item.capability] === true;
             if (!itemAllowed) return false;
             if (groupAllowed) return true;
             return item.capability === "canReadOfficialAwards";
@@ -171,7 +137,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         })}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={user} />
+        <NavUser user={profile} />
       </SidebarFooter>
     </Sidebar>
   );
