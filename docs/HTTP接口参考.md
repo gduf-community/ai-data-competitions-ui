@@ -240,7 +240,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 
 | 方法/路径 | 输入 | 响应/使用说明 |
 | --- | --- | --- |
-| GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`；显式 `projection=options|schedule`；POST为比赛编辑器请求 | GET摘要 `{competitions,total,page,pageSize}`；options为完整授权id/title，schedule为id/title/timeline；POST `{competition}` |
+| GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`，选择器传 `projection=options`。POST 为比赛编辑器请求 | GET 摘要 `{competitions,total,page,pageSize}`，options 仅返回授权比赛的 id/title。POST `{competition}` |
 | GET / PATCH / DELETE `/api/admin/competitions/[id]` | PATCH 编辑请求、DELETE 无业务体 | GET/PATCH `{competition}`；删除成功后重载列表 |
 | GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `{users,total,page,pageSize,competitions,permissions,roles}`；用户权限、可分配角色按响应显示 |
 | PATCH / DELETE `/api/admin/users/[id]` | PATCH `{status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`；删除走独立管理权限 |
