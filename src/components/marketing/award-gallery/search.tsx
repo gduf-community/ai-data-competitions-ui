@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { z } from "zod";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ListPagination } from "@/components/shared/list-pagination";
 import { Button } from "@/components/ui/button";
@@ -8,20 +7,10 @@ import { SearchQueryForm } from "@/components/shared/search-query-form";
 import { galleryHref, parseAwardLevelFilters } from "@/lib/award-gallery";
 import { isHallOfFameHierarchyEnabled } from "@/lib/hall-of-fame";
 import { parseSearchQuery, serializeSearchQuery, SearchQueryError } from "@/lib/search";
-import { readAPI, WebApiError } from "@/lib/web-api";
+import { searchHonors } from "@/lib/data/honors";
+import { WebApiError } from "@/lib/web-api";
 
 export type HonorParams = Record<string, string | string[] | undefined>;
-
-const award = z.object({
-  id: z.uuid(), year: z.number().int().min(1000).max(9999), competitionId: z.uuid(),
-  currentTitle: z.string(), competitionTitle: z.string(), level: z.string(), awardLabel: z.string(),
-  names: z.array(z.string()),
-});
-const person = z.object({ id: z.uuid(), userId: z.uuid(), name: z.string(), tag: z.string(),
-  college: z.string().nullable(), bio: z.string() });
-const result = z.object({
-  total: z.number().int().nonnegative(), items: z.array(z.object({ item: z.union([award, person]) })).max(50),
-});
 
 export async function honorSearch(raw: HonorParams, scope: { year?: number; competition?: string; hall?: boolean } = {}) {
   const path = scope.hall ? "/hall-of-fame" : galleryHref(scope);
@@ -60,17 +49,9 @@ export async function honorSearch(raw: HonorParams, scope: { year?: number; comp
     </div>
   </div>;
   if (!query.q && (scope.competition || !filters.size)) return { active: false, panel: form };
-  const request = serializeSearchQuery(query, filters);
-  request.set("search", "1");
-  if (scope.year) request.set("year", String(scope.year));
-  if (scope.competition) request.set("competitionId", scope.competition);
   let data;
   try {
-    const endpoint = scope.hall ? "/api/hall-of-fame" : "/api/awards";
-    data = result.parse(await readAPI(endpoint + "?" + request));
-    if (data.items.length > query.pageSize || data.items.some(({ item }) => scope.hall
-      ? !("name" in item) : !("names" in item) || (scope.year && scope.year !== item.year)
-        || (scope.competition && scope.competition !== item.competitionId))) throw new Error("Invalid search scope");
+    data = await searchHonors(query, filters, scope);
   } catch (error) {
     if (!(error instanceof WebApiError)) throw error;
     return { active: true, panel: <>{form}<p role="alert">{error.publicMessage} 请缩小范围或稍后重试。</p>

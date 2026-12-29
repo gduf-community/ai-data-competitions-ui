@@ -3,7 +3,7 @@ import { GalleryFrame } from "@/components/marketing/award-gallery/frame";
 import { notFound } from "next/navigation";
 import { AwardYear } from "@/components/marketing/award-gallery/year";
 import { parseAwardYear } from "@/lib/contracts/award-gallery";
-import { listAwardCompetitionsByYear } from "@/lib/web-data";
+import { listAwardCompetitionsByYear } from "@/lib/data/honors";
 
 export default async function AwardYearPage({ params, searchParams }: { searchParams: Promise<HonorParams>; params: Promise<{ year: string }> }) {
   const year = parseAwardYear((await params).year);

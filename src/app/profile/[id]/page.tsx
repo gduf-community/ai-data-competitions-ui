@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getSiteTeam } from "@/lib/data/site-team";
 import { getPublicProfile } from "@/lib/data/profiles";
-import { listAwardsForUser } from "@/lib/web-data";
+import { listAwardsForUser } from "@/lib/data/honors";
 
 interface ProfilePageProps {
   params: Promise<{ id: string }>;

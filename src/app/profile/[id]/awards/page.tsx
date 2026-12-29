@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { UserAwardGallery } from "@/components/marketing/award-gallery/user";
 import { parseAwardLevelFilters, parseAwardPageNumber } from "@/lib/award-gallery";
-import { listAwardsForUser } from "@/lib/web-data";
+import { listAwardsForUser } from "@/lib/data/honors";
 
 export default async function ProfileAwardsPage({
   params,

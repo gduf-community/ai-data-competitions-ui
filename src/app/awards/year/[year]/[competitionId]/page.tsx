@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { AwardCompetition } from "@/components/marketing/award-gallery/competition";
 import { awardCursorPattern, parseAwardLevelFilters, parseAwardPageNumber } from "@/lib/award-gallery";
 import { parseAwardYear, parseAwardCompetitionId } from "@/lib/contracts/award-gallery";
-import { listAwardsByCompetition } from "@/lib/web-data";
+import { listAwardsByCompetition } from "@/lib/data/honors";
 import { WebApiError } from "@/lib/web-api";
 
 export default async function AwardCompetitionPage({ params, searchParams }: {
