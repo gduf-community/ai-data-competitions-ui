@@ -80,13 +80,13 @@ test("public attachment BFF capability is exactly scoped to competition GET/HEAD
   }
 });
 
-test("official awards add exactly two trusted GET capabilities and validate the file protocol", () => {
+test("official awards restrict roster methods and validate the file protocol", () => {
   const competitionId = "00000000-0000-4000-8000-000000000135";
   const base = `/api/admin/official-awards/competitions/${competitionId}`;
   for (const path of [base, base + '/export?format=xlsx&view=member']) for (const business of [true, false]) for (const method of ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE']) {
     assert.equal(permittedBrowserRequest(new Request(config.web.origin + path, { method, headers: { host: config.web.host, origin: config.web.origin } }), { ...config, business }), business && method === 'GET');
   }
-  for (const path of ['/api/admin/official-awards/imports', base + '/unknown', '/api/admin/official-awards/summary']) assert.equal(permittedBrowserRequest(new Request(config.web.origin + path, { headers: { host: config.web.host } }), config), false);
+  for (const path of ['/api/admin/official-awards/imports', base + '/unknown', '/api/admin/official-awards/summary/all']) assert.equal(permittedBrowserRequest(new Request(config.web.origin + path, { headers: { host: config.web.host } }), config), false);
   const url = new URL(config.web.origin + base + '/export?format=xlsx&view=member');
   const filename = `official-awards-${competitionId}-member.xlsx`;
   const headers = new Headers({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${filename}` });
@@ -121,6 +121,52 @@ test("the BFF streams valid official files and rejects invalid successful file h
     for (const [name, value] of Object.entries(previous)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
   }
 });
+test("award relay bounds streamed file and envelope bytes, preserves multipart, and rejects stale or malformed downloads", async () => {
+  const values = { API_ORIGIN: config.api.origin, WEB_TRUSTED_ORIGIN: config.web.origin, WEB_RELEASE_MODE: "trusted", API_SERVICE_TOKEN: config.serviceToken, WEB_CLIENT_IP_HEADER: "x-real-ip" };
+  const previous = Object.fromEntries(Object.keys(values).map(name => [name, process.env[name]]));
+  const original = globalThis.fetch;
+  Object.assign(process.env, values);
+  try {
+    const { GET, POST } = await import("../src/app/api/[...path]/route");
+    const url = config.web.origin + "/api/admin/official-awards/imports";
+    const headers = { host: config.web.host, origin: config.web.origin, "x-real-ip": "127.0.0.1", "x-csrf-token": "synthetic", "idempotency-key": "synthetic" };
+    let calls = 0;
+    globalThis.fetch = async (target, init) => {
+      calls++;
+      const sent = new Request(target, init);
+      assert.equal(sent.headers.get("x-csrf-token"), "synthetic");
+      assert.equal(sent.headers.get("idempotency-key"), "synthetic");
+      assert.equal((await sent.formData().then(data => data.get("file") as File)).size, 5 * 1024 * 1024);
+      return Response.json({}, { headers: { "cache-control": "public" } });
+    };
+    for (const excess of [1, 0]) {
+      const data = new FormData();
+      data.set("metadata", "{}");
+      data.set("file", new File([new Uint8Array(5 * 1024 * 1024 + excess)], "list.csv"));
+      const response = await POST(new Request(url, { method: "POST", headers, body: data }));
+      assert.equal(response.status, excess ? 413 : 200); assert.match(response.headers.get("cache-control")!, /private, no-store/);
+    }
+    const body = new ReadableStream({ start(c) { for (let i = 0; i < 6; i++) c.enqueue(new Uint8Array(1024 * 1024)); c.close(); } });
+    const over = await POST(new Request(url + "/preview", { method: "POST", headers: { ...headers, "content-length": "1" }, body, duplex: "half" } as RequestInit));
+    assert.equal(over.status, 413); assert.equal(calls, 1);
+    const version = "a".repeat(32);
+    for (const mode of ["me", "summary"]) for (const fault of ["version", "filename", "signature", "none"]) {
+      globalThis.fetch = async () => new Response(fault === "signature" ? "oops" : "\ufeff合成", { headers: {
+        "content-disposition": "attachment; filename=official-awards-" + (fault === "filename" ? "unexpected" : mode) + ".csv",
+        "content-type": "text/csv; charset=utf-8", "cache-control": "public", "x-award-dataset-version": fault === "version" ? "b".repeat(32) : version,
+      } });
+      const path = mode === "me" ? "/api/me/official-awards" : "/api/admin/official-awards/summary";
+      const response = await GET(new Request(config.web.origin + path + "/export?format=csv&expectedVersion=" + version, { headers }));
+      assert.equal(response.status, fault === "none" ? 200 : 502);
+      assert.match(response.headers.get("cache-control")!, /private, no-store/);
+      if (fault === "none") assert.equal(response.headers.get("x-award-dataset-version"), version);
+    }
+  } finally {
+    globalThis.fetch = original;
+    for (const [name, value] of Object.entries(previous)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
+  }
+});
+
 test("foreign authority cannot be promoted by browser forwarding headers",()=>{
   const request=new Request("https://business.example.invalid/api/applications",{method:"POST",headers:{host:config.web.host,origin:"https://attacker.example.invalid","x-forwarded-host":"business.example.invalid","x-forwarded-proto":"https"}});
   assert.equal(permittedBrowserRequest(request,config),false);

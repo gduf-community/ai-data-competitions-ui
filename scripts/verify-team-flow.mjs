@@ -79,7 +79,7 @@ try {
       await page.waitForURL(url => url.pathname === entry);
       if (width === 360) await page.getByRole("dialog", { name: "侧边栏" }).waitFor({ state: "hidden" });
       await page.getByRole("heading", { name: "官方获奖名单", exact: true }).waitFor();
-      const links = page.getByRole("list", { name: "赛事列表" }).getByRole("link");
+      const links = page.getByRole("list", { name: "赛事列表" }).getByRole("link", { name: "查看名单" });
       assert.equal(await links.count(), 1);
       assert.equal(await links.first().getAttribute("href"), detail);
       await noOverflow(page);

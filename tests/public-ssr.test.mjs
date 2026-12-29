@@ -58,6 +58,7 @@ test("official awards entry restricts competition options before search, paging 
   const first = { id: "10000000-0000-4000-8000-000000000001", title: "数学竞赛" };
   const second = { id: "10000000-0000-4000-8000-000000000002", title: "数据竞赛" };
   let capabilities, competitions = [first, second], reads = 0;
+  const progress = [];
   const Page = evaluate("src/app/(dashboard)/admin/official-awards/page.tsx", {
     "next/link": ({ href, children }) => React.createElement("a", { href }, children),
     "next/navigation": { redirect: path => { throw Error(path); } },
@@ -68,6 +69,14 @@ test("official awards entry restricts competition options before search, paging 
     "@/components/shared/empty-state": { EmptyState: ({ title }) => title },
     "@/components/shared/page-header": { PageHeader: empty },
     ...withData("competitions", { WebApiError: class extends Error {}, readAPI: async url => {
+      if (url.startsWith("/api/admin/official-awards/competitions?")) {
+        const params = new URL(url, "https://test.invalid").searchParams;
+        progress.push(Object.fromEntries(params));
+        return {
+          items: params.get("ids").split(",").map(id => ({ id, competitionYear: 2026, pending: 2, confirmed: 1, lastImport: null })),
+          drafts: params.has("draftsFor") ? [{ sourceLabel: "合成草稿", batchId: second.id, createdAt: "2026-01-02T00:00:00Z" }] : [], hasMore: false,
+        };
+      }
       assert.equal(url, "/api/admin/competitions?projection=options");
       reads++;
       return { competitions };
@@ -84,6 +93,14 @@ test("official awards entry restricts competition options before search, paging 
   assert.ok(scoped.includes(`href="/admin/official-awards/competitions/${second.id}"`));
   assert.match(scoped, /共 1 场赛事/);
   assert.ok(!scoped.includes(first.id) && !scoped.includes(first.title));
+  assert.doesNotMatch(scoped, /导入名单|继续草稿/);
+  assert.match(scoped, /已确认 1 项 · 待处理 2 行/);
+  assert.deepEqual(progress, [{ ids: second.id }]);
+  capabilities.canManageOfficialAwards = true;
+  assert.doesNotMatch(await render({ draftsFor: first.id }), /合成草稿/);
+  const managed = await render({ draftsFor: second.id, draftPage: "2" });
+  assert.match(managed, /导入名单/); assert.match(managed, /合成草稿/);
+  assert.deepEqual(progress.at(-1), { ids: second.id, draftsFor: second.id, page: "2" });
   assert.match(await render({ q: first.title }), /没有匹配的赛事/);
   capabilities.officialAwardsCompetitionIds = null;
   assert.match(await render(), /共 2 场赛事/);
