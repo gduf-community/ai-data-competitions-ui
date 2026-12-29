@@ -8,8 +8,7 @@ import { canRegisterTeam, teamDetailSchema } from "@/lib/contracts/teams";
 import { ApplicationForm } from "@/components/competitions/application-form";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
-import { Section } from "@/components/marketing/section";
-import { PageHeader } from "@/components/shared/page-header";
+import { PageHeader, PageMain } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getWebSession as auth } from "@/lib/web-session";
@@ -57,8 +56,8 @@ export default async function CompetitionApplyPage({
   return (
     <div className="min-h-screen bg-background">
       <PortalNavbar currentUser={currentUser} />
-      <Section>
-        <div className="mx-auto max-w-7xl space-y-8">
+      <PageMain className="editorial editorial-grid">
+        <div className="col-span-full space-y-6 lg:col-span-10 lg:col-start-2">
           <Button variant="ghost" size="sm" asChild className="min-h-11 w-fit">
             <Link href={`/competitions/${competition.id}`}>
               <ArrowLeft className="mr-1 size-4" />
@@ -66,9 +65,9 @@ export default async function CompetitionApplyPage({
             </Link>
           </Button>
           <PageHeader
-            eyebrow="比赛报名"
-            title={`报名：${competition.title}`}
-            description="填写并提交校内报名信息。"
+            eyebrow={competition.registrationMode === "team" ? "团队报名" : "个人报名"}
+            title={competition.title}
+            description={canApply ? "填写校内报名信息，带 * 的项目为必填项。" : undefined}
           />
 
           {!canApply ? (
@@ -80,7 +79,7 @@ export default async function CompetitionApplyPage({
                 <div className="flex flex-wrap gap-3">
                   <Button
                     disabled
-                    className="cursor-not-allowed bg-slate-300 text-slate-600 hover:bg-slate-300"
+                    className="cursor-not-allowed"
                   >
                     报名未开放
                   </Button>
@@ -99,7 +98,7 @@ export default async function CompetitionApplyPage({
               : <ApplicationForm key={session.user.id + ":" + competition.id} userId={session.user.id} competition={competition} />
           )}
         </div>
-      </Section>
+      </PageMain>
       <PortalFooter />
     </div>
   );

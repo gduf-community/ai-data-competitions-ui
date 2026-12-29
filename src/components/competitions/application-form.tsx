@@ -526,8 +526,8 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
                     </FormItem>
                   )}
                 />
-                <div className="space-y-4 rounded-xl border border-border/70 p-4">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-4 border-t pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold">队员信息</p>
                       <p className="text-xs text-muted-foreground">
@@ -559,7 +559,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
                       key={member.id}
                       className="space-y-3 rounded-lg border border-border/60 p-3"
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="text-sm font-medium">队员 {index + 1}</p>
                         <Button
                           ref={(node) => {
@@ -681,8 +681,8 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
             ) : null}
 
             {/* 指导老师 */}
-            <div className="space-y-4 rounded-xl border border-border/70 p-4">
-              <div className="flex items-center justify-between">
+            <div className="space-y-4 border-t pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold">
                     {advisorsRequired ? "指导老师（必填）" : "指导老师（选填）"}
@@ -723,7 +723,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
 
               {advisorsFieldArray.fields.map((advisorItem, advisorIndex) => (
                 <div key={advisorItem.id} className="space-y-3 rounded-lg border border-border/50 p-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm font-medium">{`指导老师 ${advisorIndex + 1}`}</p>
                     <Button
                       ref={(node) => {

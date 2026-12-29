@@ -59,9 +59,9 @@ export function CompetitionDetailHeader({
     competition.status === "previous_recording";
 
   return (
-    <div className="relative overflow-hidden rounded-[2rem] border border-border/70 bg-[linear-gradient(135deg,rgba(17,24,39,0.04),rgba(183,140,64,0.08))] p-6 sm:p-8">
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="space-y-5">
+    <div className="border-b pb-8">
+      <div className="editorial-grid">
+        <div className="col-span-full space-y-5 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-3">
             <CompetitionStatusBadge status={competition.status} />
             <CompetitionRecognitionBadge recognition={competition.recognition} />
@@ -73,7 +73,7 @@ export function CompetitionDetailHeader({
             </span>
           </div>
           <div className="space-y-3">
-            <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+            <h1>
               {competition.title}
             </h1>
             <RichTextContent
@@ -85,7 +85,7 @@ export function CompetitionDetailHeader({
             {!isRegistrationOpen ? (
               <Button
                 disabled
-                className="cursor-not-allowed bg-slate-300 text-slate-600 hover:bg-slate-300"
+                className="cursor-not-allowed"
               >
                 报名未开放
               </Button>
@@ -139,7 +139,7 @@ export function CompetitionDetailHeader({
             </a>
           </div>
         </div>
-        <Card className="border-border/70 bg-background/85">
+        <Card className="col-span-full self-start border-border lg:col-span-4">
           <CardContent className="grid gap-4 p-6 text-sm">
             <div className="flex items-start gap-3">
               <CalendarRange className="mt-0.5 size-4 text-primary" />

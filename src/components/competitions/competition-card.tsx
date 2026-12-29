@@ -43,10 +43,10 @@ export function CompetitionCard({
     competition.status === "previous_recording";
 
   return (
-    <Card className="group flex h-full flex-col overflow-hidden border-border/60 bg-card transition-colors duration-150 hover:border-border">
+    <Card className="group flex h-full flex-col border-border bg-card transition-colors duration-150 hover:border-border">
       <CardHeader className="space-y-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 basis-60 space-y-3">
             <div className="text-xs font-semibold tracking-[0.22em] text-muted-foreground uppercase">
               {competition.category}
             </div>
@@ -54,7 +54,7 @@ export function CompetitionCard({
               {competition.title}
             </CardTitle>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-2">
+          <div className="flex max-w-full flex-wrap gap-2">
             <CompetitionStatusBadge status={competition.status} />
             <CompetitionRecognitionBadge recognition={competition.recognition} />
           </div>
@@ -82,7 +82,7 @@ export function CompetitionCard({
       </CardContent>
 
       <CardFooter className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border/60">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
             {competition.competitionYear} 年
           </span>
@@ -98,7 +98,7 @@ export function CompetitionCard({
             </a>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {!isRegistrationOpen ? (
             <Button
               size="sm"
@@ -108,7 +108,7 @@ export function CompetitionCard({
               报名未开放
             </Button>
           ) : isExternalCta ? (
-            <Button asChild size="sm" className="bg-primary text-white hover:bg-primary-hover">
+            <Button asChild size="sm">
               <a
                 href={`/api/competitions/${competition.id}/official-link`}
                 target="_blank"
@@ -119,7 +119,7 @@ export function CompetitionCard({
               </a>
             </Button>
           ) : (
-            <Button asChild size="sm" className="bg-primary text-white hover:bg-primary-hover">
+            <Button asChild size="sm">
               <Link href={`/competitions/${competition.id}/apply`}>{ctaLabel}</Link>
             </Button>
           )}

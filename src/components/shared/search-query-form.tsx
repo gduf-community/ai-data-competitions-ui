@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useId, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,6 +17,7 @@ export function SearchQueryForm({ path, query, parameters = "", placeholder, sta
   allowRegex?: boolean;
 }) {
   const router = useRouter();
+  const feedbackId = useId();
   const [draft, setDraft] = useState(query.q);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
@@ -45,9 +46,9 @@ export function SearchQueryForm({ path, query, parameters = "", placeholder, sta
   }, [path, parameters, query.mode, query.pageSize, router, status, allowRegex]);
   const submission = useMemo(() => createSearchSubmission(navigate), [navigate]);
   useEffect(() => () => submission.cancel(), [submission]);
-  return <Card asChild className="flex-row flex-wrap gap-3 p-4">
+  return <Card asChild className="search-query-form flex-row flex-wrap gap-3 p-4">
     <form aria-busy={pending} onSubmit={event => { event.preventDefault(); submission.change(draft); submission.submit(); }}>
-      <div className="min-w-48 flex-1"><Input ref={input} data-search-path={path} aria-label={placeholder} value={draft} maxLength={query.mode === "regex" ? 128 : 256} placeholder={placeholder}
+      <div className="min-w-0 basis-full md:min-w-48 md:flex-1"><Input ref={input} data-search-path={path} aria-label={placeholder} aria-invalid={Boolean(error)} aria-describedby={feedbackId} value={draft} maxLength={query.mode === "regex" ? 128 : 256} placeholder={placeholder}
         onChange={event => { setDraft(event.target.value); submission.change(event.target.value); }}
         onCompositionStart={() => submission.compositionStart()}
         onCompositionEnd={event => submission.compositionEnd(event.currentTarget.value)}
@@ -62,7 +63,7 @@ export function SearchQueryForm({ path, query, parameters = "", placeholder, sta
         : null}
       <Button type="submit" loading={pending}>搜索</Button>
       <Button type="button" variant="outline" onClick={() => { if (query.q || query.page > 1) pendingSearchFocus = { path, q: "", expires: Date.now() + 5000 }; setDraft(""); submission.clear(); input.current?.focus(); }}>清空搜索</Button>
-      <span role="status" className="basis-full text-sm">{error ?? (pending ? "正在更新搜索结果…" : "")}</span>
+      <span id={feedbackId} role={error ? "alert" : "status"} className="basis-full text-sm empty:hidden">{error ?? (pending ? "正在更新搜索结果…" : "")}</span>
       {query.mode === "regex" ? <p className="basis-full text-sm">区分大小写，保留原始空格。支持字面文本、^/$、点、字符集合及0至16次有界重复；不支持分组、范围、无界重复或自定义flags。</p> : null}
     </form>
   </Card>;
