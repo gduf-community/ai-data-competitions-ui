@@ -7,7 +7,8 @@ import { canAccessDashboard } from "@/lib/auth/authorization";
 import { CompetitionDetailHeader } from "@/components/competitions/competition-detail-header";
 import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
-import { Section } from "@/components/marketing/section";
+import { PageMain } from "@/components/shared/page-header";
+import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Accordion,
@@ -40,11 +41,11 @@ export default async function CompetitionDetailPage({
   return (
     <div className="min-h-screen bg-background">
       <PortalNavbar />
-      <Section className="pb-10">
+      <PageMain className="editorial">
         <div className="mx-auto max-w-7xl space-y-8">
           <CompetitionDetailHeader competition={competition} />
-          <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-            <div className="space-y-6">
+          <div className="editorial-grid">
+            <div className="col-span-full space-y-6 lg:col-span-8">
               <Card className="border-border/70">
                 <CardHeader>
                   <CardTitle>时间安排</CardTitle>
@@ -61,7 +62,7 @@ export default async function CompetitionDetailPage({
                   ))}
                 </CardContent>
               </Card>
-              <Suspense fallback={<p role="status">正在加载相关问答…</p>}>
+              <Suspense fallback={<LoadingStatus>正在加载相关问答…</LoadingStatus>}>
                 <QuestionSummaryCard competitionId={id} />
               </Suspense>
 
@@ -87,17 +88,17 @@ export default async function CompetitionDetailPage({
               </Card>
             </div>
 
-            <div className="space-y-6">
-              <Suspense fallback={<p role="status">正在加载比赛名人堂…</p>}>
+            <div className="col-span-full space-y-6 lg:col-span-4">
+              <Suspense fallback={<LoadingStatus>正在加载比赛名人堂…</LoadingStatus>}>
                 <CompetitionHallOfFameSection competitionId={id} />
               </Suspense>
-              <Suspense fallback={<p role="status">正在加载经验文章…</p>}>
+              <Suspense fallback={<LoadingStatus>正在加载经验文章…</LoadingStatus>}>
                 <CompetitionExperienceSection competitionId={id} />
               </Suspense>
             </div>
           </div>
         </div>
-      </Section>
+      </PageMain>
       <PortalFooter />
     </div>
   );

@@ -18,8 +18,8 @@ export default async function CompetitionsPage({ searchParams }: {
   const results = await competitionResults(await searchParams);
   return (
     <PortalLayout>
-      <PageMain className="space-y-8">
-        <PageHeader eyebrow="Competitions" title="比赛列表" description="按年份、报名状态和关键词浏览比赛，支持模糊与完整匹配，按年份和状态筛选。" />
+      <PageMain className="editorial space-y-6">
+        <PageHeader eyebrow="Competitions" title="比赛列表" />
         {results}
       </PageMain>
     </PortalLayout>
@@ -87,19 +87,19 @@ async function competitionResults(params: Record<string, string | string[] | und
   return <>
     <nav aria-label="比赛年份" className="flex flex-wrap gap-3">
       {yearOptions.map(item => (
-        <Button asChild key={item.year} variant={year === item.year ? "default" : "outline"} className="rounded-full">
+        <Button asChild key={item.year} variant={year === item.year ? "default" : "outline"} className="tabular-nums">
           <Link href={href(1, item.year)} aria-current={year === item.year ? "page" : undefined}>
-            {item.year} 年<span className="text-xs opacity-80">{item.total}</span>
+            {item.year} 年<span className="text-xs">{item.total}</span>
           </Link>
         </Button>
       ))}
     </nav>
     <CompetitionFilterBar key={JSON.stringify(search) + status + year} query={search} status={status} year={year} parameters={urlParams.toString()} allowRegex={allowRegex} />
     {competitions.length ? (
-      <div className="grid gap-4 xl:grid-cols-2">
-        {competitions.map(competition => <CompetitionCard key={competition.id} competition={competition} />)}
+      <div className="editorial-grid">
+        {competitions.map(competition => <div key={competition.id} className="col-span-full xl:col-span-6"><CompetitionCard competition={competition} /></div>)}
       </div>
-    ) : <EmptyState title="没有匹配的比赛" description="可以尝试切换年份或状态、更换关键词，或返回上一页。" />}
+    ) : <EmptyState title="没有匹配的比赛" description="试试其他年份、状态或关键词。" action={reset} />}
     <ListPagination label="比赛分页" totalLabel={`共 ${total} 场`} page={page} pages={pages} href={href} />
   </>;
 }

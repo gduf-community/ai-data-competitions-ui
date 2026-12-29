@@ -408,6 +408,7 @@ test("competition list keeps its shell and recovery links for invalid filters an
   for (const year of ["bad", ["2026", "2025"], "2026"]) {
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ year }) }));
     assert.match(html, /data-portal="true"/);
+    assert.match(html, /<main[^>]*\beditorial\b/);
     assert.match(html, /<h1\b[^>]*>比赛列表<\/h1>/);
     assert.match(html, /role="alert"/);
     assert.match(html, /href="\/competitions"[^>]*>重置搜索/);
@@ -450,7 +451,9 @@ test("public competition body does not wait for identity, while drafts still req
   }).default;
   const outcome = await Promise.race([Page({ params: Promise.resolve({ id: "c" }) }).then(tree => ({ tree })), turn().then(() => null)]);
   assert.ok(outcome); assert.equal(authReads, 0);
-  assert.match(renderToStaticMarkup(outcome.tree), /时间安排/);
+  const markup = renderToStaticMarkup(outcome.tree);
+  assert.match(markup, /时间安排/);
+  assert.match(markup, /<main[^>]*\beditorial\b/);
   status = "draft";
   assert.equal(await Promise.race([Page({ params: Promise.resolve({ id: "c" }) }).then(() => "rendered"), turn().then(() => "waiting")]), "waiting");
   assert.equal(authReads, 1);
