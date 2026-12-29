@@ -16,7 +16,7 @@ export function createNoticeLastOperatorColumn<
       const label = formatNoticeLastOperator(row.original.lastOperator);
       return (
         <span
-          className="block max-w-[10rem] truncate text-sm text-foreground"
+          className="block text-sm text-foreground xl:max-w-[10rem] xl:truncate"
           title={label}
         >
           {label}

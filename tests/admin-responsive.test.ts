@@ -7,6 +7,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import { ApplicationReviewDialog } from "@/components/admin/application-review-dialog";
 import AdminApplicationsPage from "../src/app/(dashboard)/admin/applications/page";
+import AdminAwardReviewsPage from "../src/app/(dashboard)/admin/award-reviews/page";
+import AdminExperienceReviewsPage from "../src/app/(dashboard)/admin/experience-reviews/page";
 import {
   applicationBulkErrorMessage,
   applicationCompetitionScopeLabel,
@@ -22,7 +24,7 @@ import {
   bulkReviewResult,
   isApplicationDetail,
   isApplicationPageSelected,
-  shouldRefreshAfterBulkError,
+  shouldRefreshAfterReviewError,
 } from "@/lib/admin-applications";
 import type { ApplicationRecord } from "@/lib/types";
 
@@ -82,14 +84,23 @@ test("compact rows follow the external server page instead of the raw data array
   assert.doesNotMatch(html, /暂无记录/);
 });
 
-test("applications page first paint exposes the selection scope and compact hint", () => {
+test("award and experience reviews start with all statuses selected", () => {
+  for (const Page of [AdminAwardReviewsPage, AdminExperienceReviewsPage]) {
+    const html = renderToStaticMarkup(createElement(Page));
+    assert.match(html, /aria-pressed="true"[^>]*>全部<\/button>/);
+    assert.match(html, /aria-pressed="false"[^>]*>待审核<\/button>/);
+  }
+});
+
+test("applications page first paint exposes the selection and export scope", () => {
   const html = renderToStaticMarkup(createElement(AdminApplicationsPage));
 
   assert.match(html, /报名审核/);
   assert.match(html, /已选 0 条/);
   assert.match(html, /全选当前页/);
   assert.match(html, /批量通过/);
-  assert.match(html, /以下为记录摘要/);
+  assert.match(html, /所选比赛去重后待审核和已通过的报名/);
+  assert.doesNotMatch(html, /导出包含所选比赛的全部报名/);
   assert.match(html, /正在加载/);
   assert.match(html, /aria-label="按比赛、申请人、学院筛选"/);
   assert.match(html, /aria-label="状态筛选"/);
@@ -257,9 +268,11 @@ test("partial bulk results stay explicit instead of reporting full success", () 
 test("commit-uncertain reports confirmedUpdated and 409 refreshes without replay", () => {
   assert.match(bulkCommitUncertainMessage(2), /已确认更新 2 条/);
   assert.match(bulkCommitUncertainMessage(), /提交结果未确认/);
-  assert.equal(shouldRefreshAfterBulkError(409), true);
-  assert.equal(shouldRefreshAfterBulkError(401), false);
-  assert.equal(shouldRefreshAfterBulkError(403), false);
+  assert.equal(shouldRefreshAfterReviewError(409, ""), true);
+  assert.equal(shouldRefreshAfterReviewError(400, "非法状态流转: approved -> approved"), true);
+  assert.equal(shouldRefreshAfterReviewError(400, "请先按比赛筛选，再执行批量审核"), false);
+  assert.equal(shouldRefreshAfterReviewError(401, ""), false);
+  assert.equal(shouldRefreshAfterReviewError(403, ""), false);
 });
 
 test("401/403 bulk errors keep filters and avoid a retry loop", () => {
@@ -306,8 +319,8 @@ test("review dialog keeps a focusable busy trigger and names the visible action"
 
 test("review dialog separates header, scrolling body and stable footer", () => {
   const dialog = source("src/components/admin/application-review-dialog.tsx");
-  assert.match(dialog, /shrink-0 border-b/);
-  assert.match(dialog, /min-h-0 flex-1 .*overflow-y-auto/);
+  assert.match(dialog, /shrink-0 .*border-b/);
+  assert.match(dialog, /min-h-20 flex-1 .*overflow-y-auto/);
   assert.match(dialog, /shrink-0 flex-col .*border-t/);
   assert.match(dialog, /safe-area-inset-bottom/);
   assert.match(dialog, /报名详情未加载/);

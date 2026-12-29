@@ -7,7 +7,7 @@ import { RefreshCw, SlidersHorizontal } from "lucide-react";
 
 import { AdminDataTable } from "@/components/admin/admin-data-table";
 import { ApplicationStatusBadge } from "@/components/competitions/application-status-timeline";
-import { ApplicationReviewDialog } from "@/components/admin/application-review-dialog";
+import { ApplicationReviewDialog, focusReviewTrigger } from "@/components/admin/application-review-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import {
   APPLICATION_STATUS_LABEL,
@@ -20,7 +20,7 @@ import {
   bulkReviewPrompt,
   bulkReviewResult,
   isApplicationPageSelected,
-  shouldRefreshAfterBulkError,
+  shouldRefreshAfterReviewError,
   type ApplicationReviewAction,
 } from "@/lib/admin-applications";
 import { confirmI18n, promptI18n, useI18nText } from "@/lib/i18n/client";
@@ -106,7 +106,7 @@ export default function AdminApplicationsPage() {
   const selectedIds = useMemo(() => loadError ? [] : checkedIds.filter(id =>
     data?.applications.some(row => row.id === id)), [checkedIds, data, loadError]);
   const reviewAnnouncement = !reviewedId || reading ? ""
-    : loadError ? "审核已提交，但刷新列表失败，请重试。"
+    : loadError ? "刷新报名列表失败，请重试。"
     : applications.some(row => row.id === reviewedId) ? "" : "记录已更新，并从当前筛选结果中移除。";
 
   useEffect(() => {
@@ -114,10 +114,13 @@ export default function AdminApplicationsPage() {
   }, [loadError]);
 
   useEffect(() => {
-    if (!reviewAnnouncement) return;
-    const frame = window.requestAnimationFrame(() => headingRef.current?.focus());
+    if (!reviewedId || reading) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (reviewAnnouncement) headingRef.current?.focus();
+      else focusReviewTrigger(reviewedId);
+    });
     return () => window.cancelAnimationFrame(frame);
-  }, [reviewAnnouncement]);
+  }, [reviewedId, reading, reviewAnnouncement]);
 
   useEffect(() => () => {
     searchInput.cancel();
@@ -142,6 +145,11 @@ export default function AdminApplicationsPage() {
   }, [actionsDisabled, applications]);
 
   const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize));
+  if (data && !reading && !loadError && pagination.pageIndex >= pageCount) {
+    // 当前筛选的最后一页可能因审核而消失。
+    setSelectedIds([]);
+    setPagination({ ...pagination, pageIndex: pageCount - 1 });
+  }
   const selectedCompetitionTitle = competitionId === "all"
     ? undefined
     : competitionOptions.find((item) => item.id === competitionId)?.title;
@@ -171,7 +179,7 @@ export default function AdminApplicationsPage() {
       return;
     }
 
-    if (!confirmI18n(`将导出「${plan.title}」的全部报名数据，并写入审计日志；是否继续？`)) {
+    if (!confirmI18n(`将导出「${plan.title}」去重后待审核和已通过的报名。导出不受当前搜索、状态筛选或勾选限制，并会写入审计日志。是否继续？`)) {
       return;
     }
 
@@ -235,7 +243,7 @@ export default function AdminApplicationsPage() {
         : applicationBulkErrorMessage(status, error instanceof Error ? error.message : "批量处理失败");
       setBulkResult({ message, tone: uncertain ? "warning" : "error" });
       toast.error(message);
-      if (!uncertain && !shouldRefreshAfterBulkError(status)) return;
+      if (!uncertain && !shouldRefreshAfterReviewError(status, message)) return;
     } finally {
       bulkRequest.current = null;
       if (!controller.signal.aborted) setBulkSubmitting(false);
@@ -246,7 +254,7 @@ export default function AdminApplicationsPage() {
 
   const refreshAfterUpdate = useCallback((applicationId?: string) => {
     setReviewedId(applicationId);
-    setSelectedIds(selectedIds);
+    setSelectedIds(selectedIds.filter(id => id !== applicationId));
     reload();
   }, [reload, selectedIds]);
   const getApplicationRowId = useCallback((row: ApplicationRecord) => row.id, []);
@@ -304,10 +312,6 @@ export default function AdminApplicationsPage() {
       {
         id: "actions",
         header: "操作",
-        meta: {
-          headerClassName: "sticky right-0 z-10 bg-card shadow-[-10px_0_12px_-14px_rgba(0,0,0,0.45)]",
-          cellClassName: "sticky right-0 z-10 bg-card shadow-[-10px_0_12px_-14px_rgba(0,0,0,0.45)]",
-        },
         cell: ({ row }) => (
           <ApplicationReviewDialog
             application={row.original}
@@ -332,12 +336,10 @@ export default function AdminApplicationsPage() {
     const selected = selectedIds.includes(item.id);
     return (
       <div className="space-y-3 rounded-sm border bg-card p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-36 space-y-1">
-            <p className="break-words text-sm font-semibold">{item.competitionTitle}</p>
-            <p className="break-words text-xs text-muted-foreground">
-              {item.applicantName} · {item.college}
-            </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-sm font-semibold">{item.applicantName}</p>
+            <p className="text-xs text-muted-foreground">{item.college}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2">
             <ApplicationStatusBadge status={item.status} />
@@ -349,6 +351,7 @@ export default function AdminApplicationsPage() {
             />
           </div>
         </div>
+        <p className="text-sm">{item.competitionTitle}</p>
         <div className="flex min-h-11 items-center border-t border-border/60 pt-2">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
             <Checkbox
@@ -384,7 +387,7 @@ export default function AdminApplicationsPage() {
           title="报名审核"
           titleRef={headingRef}
           titleTabIndex={-1}
-          description="批量审核只处理当前页选中的记录。导出包含所选比赛的全部报名。"
+          description="批量审核只处理当前页选中的记录。导出仅包含所选比赛去重后待审核和已通过的报名。"
           descriptionClassName="hidden sm:block"
           actions={
             <div className="flex flex-wrap gap-2">
@@ -526,7 +529,6 @@ export default function AdminApplicationsPage() {
                 刷新数据
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground sm:hidden">{filterSummary}</p>
           </div>
           <div className="mt-3 space-y-2">
             <div className="flex flex-wrap items-center gap-2">

@@ -82,6 +82,28 @@ test("moderation, club management and public lists restore the same dates withou
   assert.equal(row.publishedAt, iso);
 });
 
+test("club moderation groups published rows by club without repeating management filters", async () => {
+  const row = (clubSlug, title) => ({
+    clubSlug, clubName: clubSlug + "社团", id: title, title, status: "published",
+    contentType: "activity", updatedAt: new Date(), allowedActions: ["edit", "offline"],
+  });
+  const data = [row("甲", "甲一"), row("乙", "乙一"), row("甲", "甲二")];
+  const Page = evaluate("src/app/(dashboard)/admin/clubs/governance/page.tsx", {
+    "@/lib/web-session": { getWebSession: async () => ({ user: { capabilities: { canModerateClubContent: true } } }) },
+    "@/lib/data/club-content": { listPublishedClubContentsForModeration: async () => data },
+    "@/components/clubs-admin/club-content-manage-list": evaluate("src/components/clubs-admin/club-content-manage-list.tsx", {
+      "next/navigation": { useRouter: () => ({}) },
+    }),
+  }).default;
+  const html = renderToStaticMarkup(await Page());
+  const groups = html.match(/<details\b[^>]*open[^>]*>.*?<\/details>/gs) ?? [];
+  assert.equal(groups.length, 2);
+  assert.match(groups[0], /甲社团.*2 条.*甲一.*甲二/s);
+  assert.match(groups[1], /乙社团.*1 条.*乙一/s);
+  assert.equal(html.match(/下线<\/button>/g)?.length, 3);
+  assert.doesNotMatch(html, /草稿|已归档|编辑<\/a>/);
+});
+
 test("personal pages read the complete response once and preserve read-only applications", async () => {
   const paths = [];
   const record = { application: { readOnly: true }, logs: [{ action: "submit" }], editData: null };

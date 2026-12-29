@@ -33,6 +33,41 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+/** 从列表末尾打开上方的编辑表单时，只在标题挂载时定位。 */
+export function focusEditorTitle(title: HTMLDivElement | null) {
+  if (!title) return;
+  title.focus({ preventScroll: true });
+  title.scrollIntoView({ block: "start", behavior: "instant" });
+}
+
+/** 竞赛、通知和用户列表以首列标识记录，其余字段和操作沿用桌面单元格。 */
+export function renderCompactRecord<TData extends RowData>(row: Row<TData>) {
+  const [primary, ...fields] = row.getVisibleCells();
+  const status = fields.find(cell => cell.column.id === "status");
+  const actions = fields.find(cell => cell.column.id === "actions");
+  const renderCell = (cell: typeof primary) => flexRender(cell.column.columnDef.cell, cell.getContext());
+
+  return (
+    <div className="space-y-3 rounded-sm border bg-card p-4 text-sm [overflow-wrap:anywhere]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">{renderCell(primary)}</div>
+        {status && renderCell(status)}
+      </div>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
+        {fields.filter(cell => cell !== status && cell !== actions).map(cell => (
+          <Fragment key={cell.id}>
+            <dt className="text-muted-foreground">
+              {typeof cell.column.columnDef.header === "string" ? cell.column.columnDef.header : cell.column.id}
+            </dt>
+            <dd className="[&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal">{renderCell(cell)}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {actions && <div className="border-t pt-3 [&_button]:min-h-11">{renderCell(actions)}</div>}
+    </div>
+  );
+}
+
 type AdminDataTableProps<TData extends RowData> = {
   data: TData[];
   columns: ColumnDef<TData>[];
@@ -145,6 +180,9 @@ export function AdminDataTable<TData extends RowData>({
   const pageItems = buildPageWindow(currentPage, pageCount, { edgePadding: true });
   const hasCompactRows = typeof renderCompactRow === "function";
   const hideToolbarOnCompact = hasCompactRows && hideSearch && !toolbar;
+  const actionColumn = (id: string) => hasCompactRows && id === "actions"
+    ? "sticky right-0 z-10 bg-card shadow-[-10px_0_12px_-14px_rgba(0,0,0,0.45)]"
+    : undefined;
 
   return (
     <div className="space-y-4" aria-busy={loading}>
@@ -169,7 +207,7 @@ export function AdminDataTable<TData extends RowData>({
               setInternalGlobalFilter(nextValue);
             }}
             placeholder={searchPlaceholder}
-            className="md:max-w-sm"
+            className="min-h-11 md:min-h-9 md:max-w-sm"
           />
         )}
         {toolbar}
@@ -177,10 +215,11 @@ export function AdminDataTable<TData extends RowData>({
       </div>
       {hasCompactRows && tableLabel ? (
         <>
-          <p role="status" className="hidden text-xs text-muted-foreground sm:block xl:hidden">
-            以下为记录摘要，与桌面表格使用同一排序、筛选和分页结果
-            {loading || error ? "。" : `；共 ${totalRows} 条结果。`}
-          </p>
+          {hideToolbarOnCompact && !loading && !error && (
+            <p role="status" className="hidden text-xs text-muted-foreground sm:block xl:hidden">
+              以下为记录摘要，共 {totalRows} 条结果。
+            </p>
+          )}
           <p className="hidden text-xs text-muted-foreground xl:block">
             表格可在本区域内横向滚动；聚焦表格区域后可用方向键查看右侧列。
           </p>
@@ -204,7 +243,7 @@ export function AdminDataTable<TData extends RowData>({
                 {headerGroup.headers.map((header) => {
                   const meta = header.column.columnDef.meta as { headerClassName?: string } | undefined;
                   return (
-                    <TableHead key={header.id} className={meta?.headerClassName}>
+                    <TableHead key={header.id} scope="col" className={meta?.headerClassName ?? actionColumn(header.column.id)}>
                       {header.isPlaceholder
                         ? null
                         : flexRender(
@@ -236,7 +275,7 @@ export function AdminDataTable<TData extends RowData>({
                       {row.getVisibleCells().map((cell) => {
                         const meta = cell.column.columnDef.meta as { cellClassName?: string } | undefined;
                         return (
-                          <TableCell key={cell.id} className={meta?.cellClassName}>
+                          <TableCell key={cell.id} className={meta?.cellClassName ?? actionColumn(cell.column.id)}>
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </TableCell>
                         );
@@ -347,6 +386,8 @@ export function AdminDataTable<TData extends RowData>({
                 key={item}
                 variant={item === currentPage ? "default" : "outline"}
                 size="sm"
+                aria-label={`第 ${item} 页`}
+                aria-current={item === currentPage ? "page" : undefined}
                 onClick={() => table.setPageIndex(item - 1)}
                 disabled={loading || Boolean(error)}
               >
