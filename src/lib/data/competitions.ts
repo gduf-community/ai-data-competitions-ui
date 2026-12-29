@@ -45,13 +45,6 @@ export async function getRegistrationCompetition(competitionId: string) {
   ))?.competition ?? null;
 }
 
-export async function listScheduleCompetitions() {
-  const { competitions } = await readAPI<{ competitions: Pick<Competition, "id" | "title" | "timeline">[] }>(
-    "/api/admin/competitions?projection=schedule",
-  );
-  return competitions;
-}
-
 export const getCompetitionShowcase = cache((competitionId: string) =>
   readAPI<{ posts: PublishedExperiencePostByCompetitionRow[]; entries: PublicHallOfFameEntry[] }>(
     "/api/competitions/" + encodeURIComponent(competitionId) + "/showcase",
