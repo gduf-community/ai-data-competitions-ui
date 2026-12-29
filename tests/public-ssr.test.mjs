@@ -168,7 +168,7 @@ test("reduced motion preserves the SSR child structure during hydration", () => 
 
 test("homepage shows one link per featured competition and distinguishes dates from missing values", () => {
   const { NewFeatured } = evaluate("src/components/marketing/new-featured.tsx", {
-    "@/components/notifications/notice-popup": { HomepageNotices: empty },
+    "@/components/notifications/homepage-notices": { HomepageNotices: empty },
   });
   const item = { id: "one", title: "合成赛事", category: "数学", registrationMode: "team", status: "registration_open" };
   const render = competitions => renderToStaticMarkup(React.createElement(NewFeatured, { competitions }));
@@ -182,8 +182,11 @@ test("homepage shows one link per featured competition and distinguishes dates f
 
 test("homepage announcement states and links use the portal list without marking items read", () => {
   let value = "loading";
-  const { HomepageNotices } = evaluate("src/components/notifications/notice-popup.tsx", {
+  const notices = evaluate("src/contexts/notices.tsx", {
     react: { ...React, useContext: () => value },
+  });
+  const { HomepageNotices } = evaluate("src/components/notifications/homepage-notices.tsx", {
+    "@/contexts/notices": notices,
     "@/components/shared/euler-bridge-loader": { LoadingStatus: block },
   });
   const render = () => renderToStaticMarkup(React.createElement(HomepageNotices));
@@ -277,7 +280,7 @@ function notifications(session, list = async () => [notice]) {
     "@/components/marketing/portal-navbar": { PortalNavbar: empty },
     "@/components/marketing/portal-footer": { PortalFooter: empty },
     "@/components/marketing/section": { Section: block },
-    "@/components/notifications/notifications-read-sync": { NotificationsReadSync: empty,
+    "@/components/notifications/notice-actions": { NoticeReadState: empty,
       NoticeCompetitionLink: ({ noticeId }) => React.createElement("a", { href: `/api/notices/${noticeId}/open` }, "查看关联比赛") },
     "@/components/shared/rich-text-content": { RichTextContent: ({ html }) => React.createElement("div", { dangerouslySetInnerHTML: { __html: html } }) },
     "@/components/ui/card": { Card: block, CardContent: block },
@@ -306,64 +309,57 @@ test("required public notice failures still reach the page error boundary", asyn
   await assert.rejects(Page(), /notices unavailable/);
 });
 
-function readSync(session, props, mark) {
-  const writes = [];
-  let effect, sessionReads = 0;
-  const { NotificationsReadSync } = evaluate("src/components/notifications/notifications-read-sync.tsx", {
-    react: { useEffect: callback => { effect = callback; } },
-    "@/lib/auth/client-session": { fetchClientSessionUser: () => { sessionReads++; return session(); } },
-    "@/lib/notice-read-state": { markNoticesRead: mark ?? ((...args) => writes.push(args)) },
-    "@/lib/http-client": { requestJSON: () => assert.fail("read sync must use its existing read-state helper") },
+test("notification rows share the current account's read set without marking anything on mount", () => {
+  let userId = null;
+  const readIds = new Set(["notice-1"]), writes = [];
+  const { NoticeReadState } = evaluate("src/components/notifications/notice-actions.tsx", {
+    "@/contexts/notices": { useNoticeReads: () => ({ userId, readIds }) },
+    "@/lib/notice-read-state": { markNoticeRead: (...args) => writes.push(args) },
   });
-  NotificationsReadSync(props);
-  const cleanup = effect();
-  return { writes, cleanup, sessionReads: () => sessionReads };
-}
-
-test("notification enhancement resolves identity on the client and skips anonymous or unavailable sessions", async () => {
-  for (const [session, expected] of [
-    [async () => ({ id: "user-1" }), [[ ["notice-1"], "user-1" ]]],
-    [async () => null, []],
-    [async () => { throw Error("session unavailable"); }, []],
-  ]) {
-    const sync = readSync(session, { noticeIds: ["notice-1"] });
-    await turn();
-    assert.equal(sync.sessionReads(), 1);
-    assert.equal(JSON.stringify(sync.writes), JSON.stringify(expected));
-    sync.cleanup?.();
-  }
-  for (const userId of [null, "explicit-user"]) {
-    const sync = readSync(() => assert.fail("explicit identity must not be fetched again"), { noticeIds: ["notice-1"], userId });
-    await turn();
-    assert.equal(sync.sessionReads(), 0);
-    assert.equal(JSON.stringify(sync.writes), JSON.stringify(userId ? [[ ["notice-1"], userId ]] : []));
-    sync.cleanup?.();
-  }
+  assert.equal(NoticeReadState({ noticeId: "notice-1" }), null);
+  userId = "user-a";
+  const rows = Array.from({ length: 100 }, (_, i) => NoticeReadState({ noticeId: "notice-" + i }));
+  assert.equal(rows[1].type, "span");
+  assert.equal(rows[2].type, "button");
+  assert.deepEqual(writes, []);
+  rows[2].props.onClick();
+  assert.deepEqual(writes, [["notice-2", "user-a"]]);
+  userId = null;
+  assert.equal(NoticeReadState({ noticeId: "notice-2" }), null);
 });
 
-test("an unmounted notification enhancement cannot mark notices for a late session", async () => {
+test("unmounting discards pending portal identity and never issues a late read request", async () => {
   let resolve;
   const pending = new Promise(done => { resolve = done; });
-  const sync = readSync(() => pending, { noticeIds: ["notice-1"] });
-  sync.cleanup?.();
+  const harness = providerHarness(() => pending);
+  await harness.settle();
+  harness.unmount();
   resolve({ id: "old-user" });
   await turn();
-  assert.deepEqual(sync.writes, []);
+  assert.equal(harness.tree().props.value.user, null);
+  assert.equal(harness.requests.includes("/api/me/notices/read"), false);
 });
 
-test("client notification enhancement preserves user-scoped storage and the read POST", async () => {
+test("client notification enhancement preserves user-scoped storage and the read POST", () => {
   const storage = new Map(), requests = [];
-  const { markNoticesRead } = evaluate("src/lib/notice-read-state.ts", {
+  const state = evaluate("src/lib/notice-read-state.ts", {
     "@/lib/http-client": { requestJSON: async (...args) => { requests.push(args); } },
     "@/lib/safe-storage": { getSafeStorageItem: key => storage.get(key) ?? null,
       setSafeStorageItem: (key, value) => { storage.set(key, value); return true; } },
-  }, { window: { dispatchEvent() {} }, Event });
-  const sync = readSync(async () => ({ id: "user-1" }), { noticeIds: ["notice-1"] }, markNoticesRead);
-  await turn();
-  assert.equal(storage.get("read_notice_ids:user-1"), '["notice-1"]');
+  }, { window: new EventTarget(), Event });
+  let updates = 0;
+  const dispose = state.subscribeToNoticeReads(() => updates++);
+  for (const user of [null, " ", undefined]) state.markNoticeRead("notice-1", user);
+  assert.equal(requests.length, 0);
+  state.markNoticeRead("notice-1", "user-1");
+  assert.equal(updates, 1);
+  assert.equal(state.getReadNoticeSnapshot("user-1"), '["notice-1"]');
+  assert.equal(state.getReadNoticeSnapshot("user-2"), null);
   assert.equal(storage.has("read_notice_ids"), false);
   assert.equal(JSON.stringify(requests), JSON.stringify([["/api/me/notices/read", { method: "POST", json: { noticeIds: ["notice-1"], expectedUserId: "user-1" }, keepalive: true }]]));
-  sync.cleanup?.();
+  dispose();
+  state.mergeReadNoticeIdsFromServer(["new"], "user-1");
+  assert.equal(updates, 1);
 });
 
 test("late server read snapshots cannot undo local reads or cross user boundaries", () => {
@@ -373,7 +369,7 @@ test("late server read snapshots cannot undo local reads or cross user boundarie
     "@/lib/safe-storage": { getSafeStorageItem: key => storage.get(key) ?? null,
       setSafeStorageItem: (key, value) => { storage.set(key, value); return true; } },
   }, { window: { dispatchEvent() {} }, Event });
-  state.markNoticesRead(["local-read"], "user-a");
+  state.markNoticeRead("local-read", "user-a");
   state.mergeReadNoticeIdsFromServer([], "user-a");
   assert.equal(storage.get("read_notice_ids:user-a"), '["local-read"]');
   state.mergeReadNoticeIdsFromServer(["server-read", "server-read"], "user-a");
@@ -396,12 +392,13 @@ test("closing a critical popup affects only that account or the anonymous tab", 
   }, { window: { dispatchEvent() {} }, Event });
   let userId, selected;
   const { NoticePopup } = evaluate("src/components/notifications/notice-popup.tsx", {
-    react: { ...React, useState: () => [selected, value => { selected = value; }], useEffect: effect => effect(),
-      createContext: initial => initial, useContext: context => context === "loading"
-        ? [{ ...notice, priority: "critical", allowPopup: true }] : { userId, ready: true } },
+    react: { ...React, useState: () => [selected, value => { selected = value; }], useEffect: effect => effect() },
+    "@/contexts/notices": {
+      usePublishedNotices: () => ({ notices: [{ ...notice, priority: "critical", allowPopup: true }] }),
+      useNoticeReads: () => ({ userId, ready: true }),
+    },
     "next/navigation": {}, "lucide-react": {}, "@/components/ui/button": { Button: empty },
     "@/lib/auth/client-session": {}, "@/lib/notice-read-state": state, "@/lib/safe-storage": safe,
-    "@/lib/notice-format": { formatNoticeDate: () => "date" },
   }, { window: { setTimeout: fn => fn() } });
   const open = id => { userId = id; NoticePopup(); return NoticePopup(); };
   for (const id of ["user-a", "user-b", null]) {
@@ -416,12 +413,12 @@ test("closing a critical popup affects only that account or the anonymous tab", 
 
 function providerHarness(session, read = async userId => ({ noticeIds: ["server-read"], userId })) {
   const slots = [], pendingEffects = [], events = new EventTarget();
-  let cursor = 0, tree, pathname = "/", currentUserId, sessions = 0;
+  let cursor = 0, tree, noticeTree, pathname = "/", currentUserId, sessions = 0;
   const requests = [], merged = [];
   const render = () => {
     cursor = 0;
     tree = PortalSessionProvider({ children: null });
-    NoticeProvider({ children: null });
+    noticeTree = NoticeProvider({ children: null });
   };
   const hooks = {
     ...React,
@@ -448,18 +445,22 @@ function providerHarness(session, read = async userId => ({ noticeIds: ["server-
     "next/navigation": { usePathname: () => pathname },
     "@/lib/auth/client-session": client,
   }, { window: events, document: Object.assign(new EventTarget(), { visibilityState: "visible" }) });
-  const { NoticeProvider } = evaluate("src/components/notifications/notice-popup.tsx", {
-    react: hooks,
+  const { NoticeProvider } = evaluate("src/contexts/notices.tsx", {
+    react: { ...hooks, useSyncExternalStore: (_, read) => read(), useMemo: compute => compute() },
     "@/contexts/portal-session": { usePortalSession },
     "@/lib/auth/client-session": client,
-    "@/lib/notice-read-state": { mergeReadNoticeIdsFromServer: (...args) => merged.push(args) },
+    "@/lib/notice-read-state": {
+      mergeReadNoticeIdsFromServer: (...args) => merged.push(args),
+      getReadNoticeSnapshot: id => id ? JSON.stringify([id + "-local"]) : null,
+      parseReadNoticeIds: raw => raw ? JSON.parse(raw) : [],
+    },
   }, { AbortController, AbortSignal, setTimeout, clearTimeout, console,
     fetch: async url => { requests.push(url); return { ok: true, json: async () => url.startsWith("/api/notices/published") ? { notices: [notice] } : read(currentUserId) }; } });
   render();
   const settle = async () => {
     for (let index = 0; index < 5; index++) { while (pendingEffects.length) pendingEffects.shift()(); await turn(); render(); }
   };
-  return { settle, requests, merged, sessions: () => sessions, tree: () => tree,
+  return { settle, requests, merged, sessions: () => sessions, tree: () => tree, reads: () => noticeTree.props.value,
     navigate: next => { pathname = next; render(); }, invalidate: () => events.dispatchEvent(new Event("session-change")),
     focus: () => events.dispatchEvent(new Event("focus")),
     unmount: () => slots.forEach(slot => slot.cleanup?.()) };
@@ -491,6 +492,7 @@ test("navigation and focus keep the navbar stable until revalidation, but an exp
   await harness.settle();
   assert.equal(state().navbarUser.name, "A");
   assert.equal(state().user, null, "private consumers still wait for confirmation");
+  assert.equal(harness.reads().readIds.size, 0);
   harness.invalidate();
   await harness.settle();
   assert.equal(state().navbarUser, null, "an explicit reset overrides the server-rendered identity");
@@ -517,6 +519,7 @@ test("a late read snapshot is discarded after an identity change", async () => {
   resolveRead({ userId: "user-a", noticeIds: ["a-only"] });
   await harness.settle();
   assert.deepEqual(JSON.parse(JSON.stringify(harness.merged)), [[["b-only"], "user-b"]]);
+  assert.deepEqual([...harness.reads().readIds], ["user-b-local"]);
   assert.equal(harness.sessions(), 2);
   harness.unmount();
 });

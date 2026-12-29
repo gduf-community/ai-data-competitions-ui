@@ -17,3 +17,12 @@ export function getNoticeHref(notice: { id: string; competitionId: string | null
     ? `/api/notices/${notice.id}/open`
     : "/notifications";
 }
+
+export function noticePlainText(content: string) {
+  return content
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
