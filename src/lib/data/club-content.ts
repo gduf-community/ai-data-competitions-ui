@@ -48,7 +48,7 @@ export async function listManagedClubContents(slug: string) {
 }
 
 export async function listPublishedClubContentsForModeration() {
-  const { data } = await readAPI<{ data: Wire<ManagedClubContentSummary>[] }>(
+  const { data } = await readAPI<{ data: Wire<ManagedClubContentSummary & { clubName: string }>[] }>(
     "/api/admin/clubs/contents?status=published",
   );
   return data.map(clubDates);
