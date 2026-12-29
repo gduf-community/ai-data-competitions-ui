@@ -100,7 +100,7 @@ function experienceRoute(getPost) {
   return evaluate(
     "src/app/read/profiles/[userId]/experiences/[postId]/route.ts",
     withRealModules({
-      "@/lib/web-data": { getPublishedExperiencePost: getPost },
+      "@/lib/data/profiles": { getPublishedExperiencePost: getPost },
     }),
   ).GET;
 }
@@ -109,7 +109,7 @@ function experienceListRoute(getProfile) {
   return evaluate(
     "src/app/read/profiles/[userId]/experiences/route.ts",
     withRealModules({
-      "@/lib/web-data": { getPublicProfile: getProfile },
+      "@/lib/data/profiles": { getPublicProfile: getProfile },
     }),
   ).GET;
 }

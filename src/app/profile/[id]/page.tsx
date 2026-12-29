@@ -8,7 +8,8 @@ import { ProfileAwardsSection, PublicProfileContent } from "@/components/profile
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getSiteTeam } from "@/lib/data/site-team";
-import { getPublicProfile, listAwardsForUser } from "@/lib/web-data";
+import { getPublicProfile } from "@/lib/data/profiles";
+import { listAwardsForUser } from "@/lib/web-data";
 
 interface ProfilePageProps {
   params: Promise<{ id: string }>;

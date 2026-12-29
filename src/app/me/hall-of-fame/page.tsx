@@ -1,13 +1,14 @@
 import { HallOfFameStatusCard } from "@/components/profile/hall-of-fame-status-card";
 import { PageHeader } from "@/components/shared/page-header";
-import { getForUser, getMeProfile } from "@/lib/web-data";
+import { getMeProfile } from "@/lib/data/profiles";
+import { getForUser } from "@/lib/web-data";
 import { getSessionUser } from "@/lib/web-session";
 
 export default async function MyHallOfFamePage() {
   const sessionUser = await getSessionUser();
   const userId = sessionUser.id!;
 
-  const [profile, entry] = await Promise.all([getMeProfile(), getForUser()]);
+  const [{ data: profile }, entry] = await Promise.all([getMeProfile(), getForUser()]);
 
   const displaySettings = {
     publicShowAvatar: profile?.profile?.publicShowAvatar ?? true,

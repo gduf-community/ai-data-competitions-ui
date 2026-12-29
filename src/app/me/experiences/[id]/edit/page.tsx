@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { ExperiencePostEditor } from "@/components/profile/experience-post-editor";
-import { getMyExperiencePost } from "@/lib/web-data";
+import { getMyExperiencePost } from "@/lib/data/profiles";
 
 interface EditPageProps {
   params: Promise<{ id: string }>;

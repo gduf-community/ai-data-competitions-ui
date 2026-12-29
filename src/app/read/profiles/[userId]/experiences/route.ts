@@ -5,7 +5,7 @@ import {
   readUnavailableResponse,
 } from "@/lib/read-route-response";
 import { toReadableExperienceSummary } from "@/lib/public-readable";
-import { getPublicProfile } from "@/lib/web-data";
+import { getPublicProfile } from "@/lib/data/profiles";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

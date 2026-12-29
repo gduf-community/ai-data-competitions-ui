@@ -60,6 +60,27 @@ test("moderation, club management and public lists restore the same dates withou
   assert.equal(row.publishedAt, iso);
 });
 
+test("personal pages read the complete response once and preserve read-only applications", async () => {
+  const paths = [];
+  const record = { application: { readOnly: true }, logs: [{ action: "submit" }], editData: null };
+  const profile = { data: { user: { name: "合成用户" } }, titles: [{ title: "成员" }] };
+  const api = {
+    readOptionalAPI: async path => { paths.push(path); return record; },
+    readAPI: async path => { paths.push(path); return profile; },
+  };
+  const deps = { "server-only": {}, "@/lib/web-api": api };
+  const { getMyApplication } = evaluate("src/lib/data/applications.ts", deps);
+  assert.equal(await getMyApplication("a/b"), record);
+  const Page = evaluate("src/app/me/profile/page.tsx", {
+    "@/lib/data/profiles": evaluate("src/lib/data/profiles.ts", deps),
+    "@/components/profile/profile-view": { ProfileView: empty },
+  }).default;
+  const { props } = await Page();
+  assert.equal(props.initialData, profile.data);
+  assert.equal(props.titles, profile.titles);
+  assert.deepEqual(paths, ["/api/me/applications/a%2Fb", "/api/me/profile"]);
+});
+
 test("SSR read diagnostics finish after JSON and preserve empty, failure and optional-404 semantics", async () => {
   const logs = [], apiId = "00000000-0000-4000-8000-000000000148";
   const transport = evaluate("src/lib/web-transport.ts", {}, { URL, Headers, performance,
