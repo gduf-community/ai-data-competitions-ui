@@ -567,7 +567,7 @@
     },
     {
       "entry": "src/app/read/competitions/[id]/route.ts",
-      "sha256": "0d88c0aafa0d02333f10b48aa5a5031ad348a05e8b23069a36e4fc1011df5e91",
+      "sha256": "d0e1279dbfc45e03a549c94e4092da964ac419bc2afd3616986f04d4a43c95af",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/[id]/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.\nThe trusted registration read adds a teamRegistration type in web-data. This public reader keeps its own projection, transport allowlist and output fields.\n2026-12-21 min_team_size: shared Competition type gains an optional minTeamSize; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\n2026-12-21 hall-of-fame member number: shared profiles contract replaced honorTitle with memberNumber; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\nHall admin fix: the shared profiles schema adds memberStatus for initial grading. This read-only handler does not consume the milestone input. GET projection, filtering, response bounds and cache policy are unchanged. Local review only; independent review pending.\n复核简洁阅读依赖。月历仅新增浏览器读取能力，现有服务端公开读取范围、正文转义、身份隔离和失败处理不变。日期格式和社团文案不改变访问范围。",
       "handlers": {
         "GET": {
@@ -593,11 +593,11 @@
           "name": "readable competition route returns real 200, 404 and 503"
         }
       ],
-      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged.\n2026-12-25 local review. Only the transitive manual registration schema changed. This read route keeps the same visibility checks, response projection and upstream allowlist."
+      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged.\n2026-12-25 local review. Only the transitive manual registration schema changed. This read route keeps the same visibility checks, response projection and upstream allowlist.\n官方获奖入口复核。公开赛事投影保持不变，后台赛事选项单独按获奖授权过滤，未将教师资料或赛事进度纳入公开读取。"
     },
     {
       "entry": "src/app/read/competitions/route.ts",
-      "sha256": "a8fa57abc49b98437fb92f3f547046fed1baa0c025abc855b461d4ac5fc21e02",
+      "sha256": "650f734344fb3ad2f297ec2dd2072bad4b7a7cb5c7acdaefc960a509b0870d0e",
       "scope": "2026-12-08 #19 public read/attachment integration review: src/app/read/competitions/route.ts. Existing reviewed controls and negative tests retained; changed dependency closure and public-only boundaries rechecked for this candidate.\n2026-12-10 consolidation binding: merged source-specific controls and executable negative evidence are retained for the combined source graph. Notice pagination and data/assets timing coexist; award failure propagation, UUID denial and qualified image candidates coexist. This digest binding is not independent approval or production acceptance; integration verification is recorded separately.\nTeam flow 2026-12-12. Reviewed transport additions for public team summaries and allowed trusted methods. Same-origin checks, release-mode isolation and no-store responses remain active. The business idempotency key does not select the acting user.\nMessaging v1. Reviewed the shared transport dependency. No messaging endpoint was added to permittedPublicServerRead. This public projection neither requests conversations nor forwards the account precondition.\nThe trusted registration read adds a teamRegistration type in web-data. This public reader keeps its own projection, transport allowlist and output fields.\n2026-12-21 min_team_size: shared Competition type gains an optional minTeamSize; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\n2026-12-21 hall-of-fame member number: shared profiles contract replaced honorTitle with memberNumber; these public read routes keep their own projections/transport allowlists and control mechanisms, only the dependency-closure digest changed. No handler, control or negative-test change.\nHall admin fix: the shared profiles schema adds memberStatus for initial grading. This read-only handler does not consume the milestone input. GET projection, filtering, response bounds and cache policy are unchanged. Local review only; independent review pending.\n复核简洁阅读依赖。月历仅新增浏览器读取能力，现有服务端公开读取范围、正文转义、身份隔离和失败处理不变。日期格式和社团文案不改变访问范围。",
       "handlers": {
         "GET": {
@@ -627,7 +627,7 @@
           "name": "readable list route returns real 404 for invalid and out-of-range pages"
         }
       ],
-      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged.\n2026-12-25 local review. Only the transitive manual registration schema changed. This read route keeps the same visibility checks, response projection and upstream allowlist."
+      "reviewNotes": "Web #23/#50 (2026-12-12). Shared profile schema adds nullable competition year and internal link to MyAwardRow. These read routes do not display personal awards. Existing read projections and access rules remain unchanged.\n2026-12-25 local review. Only the transitive manual registration schema changed. This read route keeps the same visibility checks, response projection and upstream allowlist.\n官方获奖入口复核。公开赛事投影保持不变，后台赛事选项单独按获奖授权过滤，未将教师资料或赛事进度纳入公开读取。"
     },
     {
       "entry": "src/app/read/notifications/route.ts",
@@ -847,10 +847,15 @@
           "file": "tests/team-flow.test.ts",
           "name": "team detail and queues drop legacy review history and prevent duplicate applications",
           "sha256": "0ab442d6be89ec34d812e781e1cc91a44931d7d6138ad0aad72b26ee19991a0d"
+        },
+        {
+          "file": "tests/public-ssr.test.mjs",
+          "name": "official awards entry restricts competition options before search, paging and rendering"
         }
       ],
-      "sha256": "2ed9984e8d07cd6850a305475ef9c0fb20dc9b44ee27d5a8a2ce5dd42dab20e3",
-      "scope": "Team flow 2026-12-12. Local 360px regression using a disposable fixture and browser contexts, without production endpoints.\nThe loopback browser fixture checks captain-only membership, private draft prefill, closing and reopening recruitment, and formal registration review with synthetic accounts.\nThe captain approves in the personal queue, returns to the team list and verifies the new count. The synthetic account and loopback checks still precede launch. Covers omission of review history and contact with the registered applicant during review at mobile width."
+      "sha256": "6c32b562cb36620fdae9c0604dc2198c44784607afbcd0cb55ee020b1e73cf6c",
+      "scope": "Team flow 2026-12-12. Local 360px regression using a disposable fixture and browser contexts, without production endpoints.\nThe loopback browser fixture checks captain-only membership, private draft prefill, closing and reopening recruitment, and formal registration review with synthetic accounts.\nThe captain approves in the personal queue, returns to the team list and verifies the new count. The synthetic account and loopback checks still precede launch. Covers omission of review history and contact with the registered applicant during review at mobile width.",
+      "reviewNotes": "复用回环环境的合成审核员验证名单入口，只允许授权赛事，直达其他赛事展示拒绝提示。"
     },
     {
       "entry": "scripts/check-web-boundaries.mjs",
