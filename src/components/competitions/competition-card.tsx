@@ -6,6 +6,7 @@ import { formatRegistrationWindow } from "@/lib/competition-date";
 import { isCompetitionRegistrationAvailable } from "@/lib/competition-status";
 import { competitionRecognitionLabelMap } from "@/lib/competition-recognition";
 import { Button } from "@/components/ui/button";
+import { HideForTeacher } from "@/contexts/portal-session";
 import { CompetitionStatusBadge } from "./competition-status-badge";
 
 interface CompetitionCardProps {
@@ -37,9 +38,11 @@ export function RegistrationActions({ competition }: { competition: Competition 
           <a href={official} target="_blank" rel="noopener noreferrer">{label} <ExternalLink className="size-4" /></a>
         </Button>
       ) : (
-        <Button className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere" asChild>
-          <Link href={`/competitions/${competition.id}/apply`}>{label}</Link>
-        </Button>
+        <HideForTeacher>
+          <Button className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere" asChild>
+            <Link href={`/competitions/${competition.id}/apply`}>{label}</Link>
+          </Button>
+        </HideForTeacher>
       )}
       {competition.ctaType === "official_plus_profile" && competition.officialUrl && (
         <Button variant="outline" asChild>

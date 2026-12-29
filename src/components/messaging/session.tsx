@@ -64,7 +64,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   // Focus revalidates the portal session. Mask the conversation until confirmed,
   // but preserve draft input in memory if the same person returns.
-  const id = session.user?.id;
+  const id = session.user?.role === "teacher_user" ? undefined : session.user?.id;
   const userId = (session.status === "loading" ? state?.id : id) ?? "";
   const snapshot = state?.id === userId ? state : undefined;
   useEffect(() => {

@@ -26,6 +26,7 @@ export default async function CompetitionApplyPage({
   const teamId = typeof query.teamId === "string" ? query.teamId : undefined;
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in?callbackUrl=" + encodeURIComponent(`/competitions/${id}/apply` + (teamId ? "?teamId=" + encodeURIComponent(teamId) : "")));
+  if (session.user.role === "teacher_user") redirect(`/competitions/${encodeURIComponent(id)}`);
   const competition = await getRegistrationCompetition(id);
 
   if (!competition) {

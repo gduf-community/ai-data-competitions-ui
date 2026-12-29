@@ -8,14 +8,15 @@ import { canAccessDashboard } from "@/lib/auth/authorization";
 
 export function NewCta() {
   const { user, status } = usePortalSession();
+  const showApplications = user && user.role !== "teacher_user";
   return (
     <div className="mt-8 flex animate-appear flex-wrap gap-2 delay-300 lg:gap-3">
       <Button size="lg" className="max-lg:has-[>svg]:px-2.5" asChild>
         <Link href="/competitions">查看全部比赛 <ArrowRight className="size-4" /></Link>
       </Button>
       <Button size="lg" variant="outline" className="max-lg:px-2.5" asChild>
-        <Link href={user ? "/me/applications" : "/notifications"}>
-          {user ? "查看我的报名" : "查看通知公告"}
+        <Link href={showApplications ? "/me/applications" : "/notifications"}>
+          {showApplications ? "查看我的报名" : "查看通知公告"}
         </Link>
       </Button>
       {user && canAccessDashboard(user) && (

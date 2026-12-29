@@ -802,6 +802,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
                           <FormControl>
                             <Input placeholder="teacher@example.edu" inputMode="email" autoComplete="off" {...field} />
                           </FormControl>
+                          <p className="text-xs text-muted-foreground">填写老师的注册邮箱，提交时会自动关联教师账号。未注册的老师可直接填写常用邮箱。</p>
                           <FormMessage />
                         </FormItem>
                       )}
