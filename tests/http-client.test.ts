@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
+import { JSDOM } from "jsdom";
 import { HttpRequestError, isAbortError, requestJSON } from "@/lib/http-client";
 import { fetchClientSessionUser } from "@/lib/auth/client-session";
 import { NoticeCompetitionLink } from "@/components/notifications/notice-actions";
@@ -50,7 +52,10 @@ test("JSON and raw request bodies cannot be combined", async t => {
 });
 
 test("notice links report only explicit clicks with CSRF and keepalive without blocking navigation", async t => {
-  for (const [name, value] of Object.entries({ window: { location: { href: "https://campus.test/notifications" } }, document: { cookie: "competition_csrf_token=local-token" } })) {
+  const dom = new JSDOM("<body></body>", { url: "https://campus.test/notifications" });
+  dom.window.document.cookie = "competition_csrf_token=local-token";
+  t.after(() => dom.window.close());
+  for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document })) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { configurable: true, value });
     t.after(() => { if (previous) Object.defineProperty(globalThis, name, previous); else Reflect.deleteProperty(globalThis, name); });
@@ -63,17 +68,25 @@ test("notice links report only explicit clicks with CSRF and keepalive without b
     assert.equal(new Headers(init?.headers).get("x-csrf-token"), "local-token");
     return Response.json({ success: true });
   });
-  const link = NoticeCompetitionLink({ noticeId: "notice-test" });
-  assert.equal(link.type, "a");
-  assert.equal(link.props.href, "/api/notices/notice-test/open");
+  const { render, fireEvent } = await import("@testing-library/react");
+  const view = render(createElement(NoticeCompetitionLink, { noticeId: "notice-test" }));
+  const link = view.getByRole("link");
+  assert.equal(link.getAttribute("href"), "/api/notices/notice-test/open");
+  let navigations = 0;
+  dom.window.addEventListener("click", event => {
+    if (!event.defaultPrevented) navigations++;
+    event.preventDefault(); // JSDOM cannot navigate.
+  });
   assert.equal(fetchMock.mock.callCount(), 0);
-  assert.equal(link.props.onClick(), undefined);
+  fireEvent.click(link);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(fetchMock.mock.callCount(), 1);
   fetchMock.mock.mockImplementation(async () => { throw new TypeError("synthetic network failure"); });
-  assert.equal(link.props.onClick(), undefined);
+  fireEvent.click(link);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(link.props.href, "/api/notices/notice-test/open");
+  assert.equal(link.getAttribute("href"), "/api/notices/notice-test/open");
+  assert.equal(navigations, 2);
+  view.unmount();
 });
 
 test("HTTP errors preserve status, message and payload in both response modes", async t => {

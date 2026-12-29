@@ -61,7 +61,7 @@ export function CommentForm({
     });
   }
 
-  if (requireSession && !session.user) return null;
+  if (session.user?.role === "teacher_user" || (requireSession && !session.user)) return null;
 
   return (
     <form onSubmit={handleSubmit} className="flex gap-2">

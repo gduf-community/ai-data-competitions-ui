@@ -26,6 +26,7 @@ export default async function TeamPage({ params, searchParams }: {
   const detail = await getTeamDetail(id);
   if (!detail) notFound();
   const session = process.env.WEB_RELEASE_MODE === "trusted" ? await getWebSession() : null;
+  const readOnly = session?.user.role === "teacher_user";
   return <div className="mx-auto max-w-4xl space-y-6">
     <PageHeader
       eyebrow="Teams"
@@ -33,7 +34,7 @@ export default async function TeamPage({ params, searchParams }: {
       description="队长通过申请后即确认入队。队长提交正式报名后，系统会锁定成员名单。"
       actions={<>
         <Button asChild variant="outline"><Link href={"/teams" + suffix}>返回广场</Link></Button>
-        <Button asChild variant="outline"><Link href="/me/teams">我的队伍</Link></Button>
+        {!readOnly && <Button asChild variant="outline"><Link href="/me/teams">我的队伍</Link></Button>}
       </>}
     />
     <TeamCard team={detail.team} filters={filters.toString()} contact={!detail.isCaptain && (detail.isMember || detail.applications.length > 0 || canApplyToTeam(detail))} />
@@ -43,6 +44,6 @@ export default async function TeamPage({ params, searchParams }: {
         {detail.isCaptain && member.role === "member" && <ContactButton source={{ kind: "membership", id: member.id }} />}
       </li>)}</ul>
     </section></Card> : null}
-    {session?.user?.id ? <TeamDetailActions detail={detail} /> : <Button asChild><Link href={"/sign-in?callbackUrl=" + encodeURIComponent("/teams/" + encodeURIComponent(id) + suffix)}>登录后创建队伍或申请加入</Link></Button>}
+    {readOnly ? null : session?.user?.id ? <TeamDetailActions detail={detail} /> : <Button asChild><Link href={"/sign-in?callbackUrl=" + encodeURIComponent("/teams/" + encodeURIComponent(id) + suffix)}>登录后创建队伍或申请加入</Link></Button>}
   </div>;
 }
