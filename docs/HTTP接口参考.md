@@ -232,7 +232,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 
 ## 官方获奖
 
-单赛查询、字段、权限、文件流和版本冲突见[官方获奖名单](./官方获奖名单.md)。
+[官方获奖名单](./官方获奖名单.md)列出导入、逐行核对、确认、正式名单、更正撤销、汇总、人物、本人和文件下载的逐方法白名单。进度由服务端按当页赛事 UUID 调用 `GET /api/admin/official-awards/competitions?ids=…`，展开草稿时附加 `draftsFor` 和 `page`。浏览器仅在 trusted 模式使用名单接口，公开模式不转发。预览和保存均提交同一比赛 ID，创建批次和确认需分别携带 `Idempotency-Key`。汇总及本人导出发送筛选和 `expectedVersion`，不发送分页或身份选择参数。
 
 ## 管理台其他合同
 

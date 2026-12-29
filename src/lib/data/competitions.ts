@@ -33,6 +33,20 @@ export async function listOfficialAwardCompetitions(competitionIds: string[] | n
   return competitions.filter(item => allowed.has(item.id));
 }
 
+export async function getAwardProgress(ids: string[], draftsFor: string | undefined, page: number) {
+  const params = new URLSearchParams({ ids: ids.join(",") });
+  if (draftsFor) { params.set("draftsFor", draftsFor); params.set("page", String(page)); }
+  const payload = await readAPI<unknown>("/api/admin/official-awards/competitions?" + params);
+  return z.object({
+    items: z.array(z.object({
+      id: z.uuid(), competitionYear: z.number().int(), confirmed: z.number().int().nonnegative(),
+      pending: z.number().int().nonnegative(), lastImport: z.iso.datetime().nullable(),
+    })).max(50),
+    drafts: z.array(z.object({ batchId: z.uuid(), sourceLabel: z.string(), createdAt: z.iso.datetime() })).max(10),
+    hasMore: z.boolean(),
+  }).parse(payload);
+}
+
 export async function getPublicCompetition(
   competitionId: string,
   options: { trackView?: boolean } = {},

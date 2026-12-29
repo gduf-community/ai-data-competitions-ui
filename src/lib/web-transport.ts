@@ -107,6 +107,14 @@ const browserApiPolicy: Array<{ path: RegExp; methods: string[]; public?: boolea
   { path: new RegExp(`^/api/admin/hall-of-fame/photo-requests/${HOF_UUID}/review$`), methods: ["POST"] },
   { path: /^\/api\/admin\/applications\/(?:export|[A-Za-z0-9_-]+)$/, methods: ["GET", "HEAD"] },
   { path: new RegExp(`^/api/admin/official-awards/competitions/${AWARD_UUID}$`), methods: ["GET"] },
+  { path: /^\/api\/admin\/official-awards\/imports(?:\/preview)?$/, methods: ["POST"] },
+  { path: new RegExp(`^/api/admin/official-awards/imports/${AWARD_UUID}$`), methods: ["GET"] },
+  { path: new RegExp(`^/api/admin/official-awards/imports/${AWARD_UUID}/rows/${AWARD_UUID}/candidates$`), methods: ["GET"] },
+  { path: new RegExp(`^/api/admin/official-awards/imports/${AWARD_UUID}/rows/${AWARD_UUID}$`), methods: ["PATCH"] },
+  { path: new RegExp(`^/api/admin/official-awards/imports/${AWARD_UUID}/commit$`), methods: ["POST"] },
+  { path: /^\/api\/admin\/official-awards\/summary(?:\/export)?$/, methods: ["GET"] },
+  { path: new RegExp(`^/api/admin/official-awards/persons/${AWARD_UUID}$`), methods: ["GET"] },
+  { path: /^\/api\/me\/official-awards(?:\/export)?$/, methods: ["GET"] },
   { path: new RegExp(`^/api/admin/official-awards/competitions/${AWARD_UUID}/export$`), methods: ["GET"] },
   { path: new RegExp(`^/api/admin/official-awards/${AWARD_UUID}$`), methods: ["PATCH"] },
   { path: new RegExp(`^/api/admin/official-awards/${AWARD_UUID}/void$`), methods: ["POST"] },
@@ -170,11 +178,18 @@ export function permittedBrowserRequest(request: Request, config: TransportConfi
 /** Official-award downloads have a fixed file protocol, checked before relaying any bytes. */
 export function validOfficialAwardDownload(url: URL, headers: Pick<Headers, "get">) {
   const match = url.pathname.match(/^\/api\/admin\/official-awards\/competitions\/([a-fA-F0-9-]{36})\/export$/);
-  if (!match) return true;
+  const report = url.pathname === "/api/admin/official-awards/summary/export" ? "summary" : url.pathname === "/api/me/official-awards/export" ? "me" : null;
+  if (!match && !report) return true;
   const format = url.searchParams.get("format"), view = url.searchParams.get("view");
-  if (!["csv", "xlsx"].includes(format ?? "") || !["award", "member"].includes(view ?? "")) return false;
+  if (!["csv", "xlsx"].includes(format ?? "") || (match && !["award", "member"].includes(view ?? ""))) return false;
   const contentType = headers.get("content-type") ?? "";
   if (format === "xlsx" ? contentType.toLowerCase() !== "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : !/^text\/csv;\s*charset=utf-8$/i.test(contentType)) return false;
+  if (!match) {
+    const version = headers.get("x-award-dataset-version");
+    return !!version && /^[a-f0-9]{32}$/.test(version) &&
+      (!url.searchParams.has("expectedVersion") || url.searchParams.get("expectedVersion") === version) &&
+      headers.get("content-disposition") === `attachment; filename=official-awards-${report}.${format}`;
+  }
   const filename = `official-awards-${match[1]}-${view}.${format}`;
   return headers.get("content-disposition") === `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
