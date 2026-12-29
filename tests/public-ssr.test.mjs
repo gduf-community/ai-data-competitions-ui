@@ -173,6 +173,25 @@ test("calendar uses Shanghai time, groups same-day events and keeps detail links
   assert.match(render(), /1 月 1 日暂无赛程/);
 });
 
+test("competition sign-in prompt waits for anonymous session and preserves filters", () => {
+  const session = { user: null, status: "loading" };
+  const { CompetitionLoginPrompt } = evaluate("src/components/competitions/competition-filter-bar.tsx", {
+    "next/link": "a", "@/components/ui/button": { Button: block },
+    "@/components/ui/dialog": { Dialog: ({ open, children }) => open ? React.createElement("div", { role: "dialog" }, children) : null,
+      DialogContent: block, DialogHeader: block, DialogTitle: block, DialogDescription: block, DialogFooter: block },
+    "@/components/notifications/notice-popup": { usePortalSession: () => session },
+    "@/components/shared/search-query-form": {}, "@/lib/competition-status": {},
+  });
+  const parameters = "year=2027&status=upcoming";
+  const render = () => renderToStaticMarkup(React.createElement(CompetitionLoginPrompt, { parameters }));
+  assert.equal(render(), "");
+  session.status = "ready";
+  assert.match(render(), /role="dialog".*继续浏览.*立即登录/);
+  assert.ok(render().includes("/sign-in?callbackUrl=" + encodeURIComponent("/competitions?" + parameters)));
+  session.user = { id: "signed-in" };
+  assert.equal(render(), "");
+});
+
 function notifications(session, list = async () => [notice]) {
   return evaluate("src/app/notifications/page.tsx", {
     "lucide-react": { Bell: empty, Megaphone: empty },
@@ -435,7 +454,7 @@ test("competition list uses a single paged request for latest and explicit years
     const Page = evaluate("src/app/competitions/page.tsx", {
       "@/lib/search": search,
       "@/components/competitions/competition-card": { CompetitionCard: empty },
-      "@/components/competitions/competition-filter-bar": { CompetitionFilterBar: empty },
+      "@/components/competitions/competition-filter-bar": { CompetitionFilterBar: empty, CompetitionLoginPrompt: empty },
       "@/components/marketing/portal-layout": block,
       "@/components/shared/empty-state": { EmptyState: empty },
       "@/components/shared/page-header": { PageHeader: empty, PageMain: block },
@@ -491,8 +510,31 @@ test("club detail requests only the selected tab page and a single overview", as
   assert.deepEqual(JSON.parse(JSON.stringify(requests)), [["club-a", "activity", 20, 20]]);
 });
 
+test("list and detail share the registration destination, override and closed state", async () => {
+  const { RegistrationActions } = await import("../src/components/competitions/competition-card.tsx");
+  const render = (ctaType, status, extra = {}) => renderToStaticMarkup(React.createElement(RegistrationActions, {
+    competition: { id: "c", officialUrl: "https://example.invalid/", ctaType, status, ...extra },
+  }));
+  const official = render("official_only", "registration_open");
+  assert.match(official, /href="\/api\/competitions\/c\/official-link"/);
+  assert.match(official, /target="_blank" rel="noopener noreferrer"/);
+  assert.doesNotMatch(official, /\/apply/);
+  const both = render("official_plus_profile", "registration_open");
+  assert.match(both, /\/competitions\/c\/apply/);
+  assert.match(both, /查看官网/);
+  const internal = render("internal_only", "previous_recording", { ctaLabelOverride: "补交资料" });
+  assert.match(internal, /补交资料/);
+  assert.doesNotMatch(internal, /official-link/);
+  for (const state of ["draft", "upcoming", "in_progress", "finished", "archived"]) {
+    const closed = render("internal_only", state);
+    assert.match(closed, /disabled/);
+    assert.doesNotMatch(closed, /\/apply/);
+  }
+});
+
 test("public competition body does not wait for identity, while drafts still require it", async () => {
   let authReads = 0, status = "upcoming";
+  const materials = {};
   const Page = evaluate("src/app/competitions/[id]/page.tsx", {
     "next/navigation": { notFound: () => { throw Error("not found"); } },
     "lucide-react": { HelpCircle: empty }, "@/lib/web-session": { getOptionalWebSession: () => { authReads++; return new Promise(() => {}); } },
@@ -504,13 +546,25 @@ test("public competition body does not wait for identity, while drafts still req
     "@/components/questions/question-summary-card": { QuestionSummaryCard: empty },
     "@/components/competitions/competition-experience-section": { CompetitionExperienceSection: empty },
     "@/components/competitions/competition-hall-of-fame-section": { CompetitionHallOfFameSection: empty },
-    "@/lib/web-data": { getPublicCompetition: async () => ({ id: "c", status, timeline: [], faqs: [] }) },
+    "@/lib/web-data": { getPublicCompetition: async () => ({ id: "c", status, timeline: [], faqs: [], ...materials }) },
   }).default;
   const outcome = await Promise.race([Page({ params: Promise.resolve({ id: "c" }) }).then(tree => ({ tree })), turn().then(() => null)]);
   assert.ok(outcome); assert.equal(authReads, 0);
   const markup = renderToStaticMarkup(outcome.tree);
   assert.match(markup, /时间安排/);
+  assert.match(markup, /暂无公开材料/);
+  assert.match(markup, /暂无常见问题/);
   assert.match(markup, /<main[^>]*\beditorial\b/);
+  materials.attachments = ["公开.pdf", "其他赛事.pdf", "名称不符.pdf", "旧文件.pdf"];
+  materials.attachmentLinks = [
+    { id: "a", name: "公开.pdf", href: "/api/portal/competitions/c/attachments/a" },
+    { id: "b", name: "其他赛事.pdf", href: "/api/portal/competitions/other/attachments/b" },
+    { id: "c", name: "错位.pdf", href: "/api/portal/competitions/c/attachments/c" },
+  ];
+  const files = renderToStaticMarkup(await Page({ params: Promise.resolve({ id: "c" }) }));
+  assert.match(files, /href="\/api\/portal\/competitions\/c\/attachments\/a"/);
+  assert.equal(files.match(/未提供下载链接/g)?.length, 3);
+  assert.doesNotMatch(files, /attachments\/[bc]"/);
   status = "draft";
   assert.equal(await Promise.race([Page({ params: Promise.resolve({ id: "c" }) }).then(() => "rendered"), turn().then(() => "waiting")]), "waiting");
   assert.equal(authReads, 1);

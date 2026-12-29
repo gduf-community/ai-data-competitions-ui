@@ -1,176 +1,66 @@
 import Link from "next/link";
-import {
-  CalendarRange,
-  ExternalLink,
-  MapPin,
-  MessageSquare,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 
 import type { PublicCompetitionDetail as Competition } from "@/lib/contracts/public-portal";
-import { formatRegistrationWindow } from "@/lib/competition-date";
+import { formatCompetitionWindow, formatRegistrationWindow } from "@/lib/competition-date";
+import { competitionRecognitionLabelMap } from "@/lib/competition-recognition";
+import { RegistrationActions } from "./competition-card";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { RichTextContent } from "@/components/shared/rich-text-content";
-import { CompetitionRecognitionBadge } from "./competition-recognition-badge";
 import { CompetitionStatusBadge } from "./competition-status-badge";
 
-interface CompetitionDetailHeaderProps {
-  competition: Competition;
-}
-
-function getCtaLabel(competition: Competition): string {
-  if (competition.ctaLabelOverride) return competition.ctaLabelOverride;
-  switch (competition.ctaType) {
-    case "official_only":
-      return "官网报名";
-    case "official_plus_profile":
-      return "官网报名并填写资料";
-    case "internal_only":
-      return "收集校内报名信息";
-  }
-}
-
-function getCtaHref(competition: Competition): string {
-  switch (competition.ctaType) {
-    case "official_only":
-      return competition.officialUrl
-        ? `/api/competitions/${competition.id}/official-link`
-        : `/competitions/${competition.id}/apply`;
-    case "official_plus_profile":
-      return `/competitions/${competition.id}/apply`;
-    case "internal_only":
-      return `/competitions/${competition.id}/apply`;
-  }
-}
-
-function isExternalCta(competition: Competition): boolean {
-  return competition.ctaType === "official_only" && !!competition.officialUrl;
-}
-
-export function CompetitionDetailHeader({
-  competition,
-}: CompetitionDetailHeaderProps) {
-  const ctaLabel = getCtaLabel(competition);
-  const ctaHref = getCtaHref(competition);
-  const external = isExternalCta(competition);
-  const isRegistrationOpen =
-    competition.status === "registration_open" ||
-    competition.status === "previous_recording";
+export function CompetitionDetailHeader({ competition }: { competition: Competition }) {
+  const mode = competition.registrationMode === "team"
+    ? "团队报名" + (competition.maxTeamSize ? `，每队最多 ${competition.maxTeamSize} 人` : "")
+    : "个人报名";
+  const facts = [
+    ["报名时间", formatRegistrationWindow(competition)],
+    ["比赛时间", formatCompetitionWindow(competition.eventStartAt, competition.eventEndAt)],
+    ["参赛方式", mode],
+    ["指导老师", competition.maxAdvisors == null ? "未提供" : `最多 ${competition.maxAdvisors} 人`],
+    ["归属单位", competition.department],
+    ["比赛地点", competition.location],
+  ];
 
   return (
-    <div className="border-b pb-8">
+    <header className="space-y-5 border-b pb-8">
+      <Link href="/competitions" className="inline-flex min-h-8 items-center gap-2 text-sm hover:underline">
+        <ArrowLeft className="size-4" /> 返回比赛列表
+      </Link>
       <div className="editorial-grid">
-        <div className="col-span-full space-y-5 lg:col-span-8">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="col-span-full space-y-5 lg:col-span-7">
+          <div className="editorial-meta flex flex-wrap items-center gap-3">
             <CompetitionStatusBadge status={competition.status} />
-            <CompetitionRecognitionBadge recognition={competition.recognition} />
-            <span className="rounded-full border border-border/70 bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground">
-              {competition.competitionYear} 年
-            </span>
-            <span className="text-xs font-semibold tracking-[0.22em] text-muted-foreground uppercase">
-              {competition.category}
-            </span>
+            <span>{competition.competitionYear} 年 · {competition.category}</span>
+            <span>{competitionRecognitionLabelMap[competition.recognition]}</span>
           </div>
-          <div className="space-y-3">
-            <h1>
-              {competition.title}
-            </h1>
-            <RichTextContent
-              html={competition.description}
-              className="max-w-3xl text-sm sm:text-base [&_p]:text-current"
-            />
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {!isRegistrationOpen ? (
-              <Button
-                disabled
-                className="cursor-not-allowed"
-              >
-                报名未开放
-              </Button>
-            ) : external ? (
-              <Button asChild>
-                <a href={ctaHref} target="_blank" rel="noopener noreferrer">
-                  {ctaLabel}
-                  <ExternalLink className="ml-1.5 size-4" />
-                </a>
-              </Button>
-            ) : (
-              <Button asChild>
-                <Link href={ctaHref}>{ctaLabel}</Link>
-              </Button>
-            )}
-            {competition.ctaType === "official_plus_profile" &&
-              competition.officialUrl && (
-                <Button variant="outline" asChild>
-                  <a
-                    href={`/api/competitions/${competition.id}/official-link`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink className="mr-1.5 size-4" />
-                    查看官网
-                  </a>
-                </Button>
-              )}
-            {competition.wechatArticleUrl && (
-              <Button variant="outline" asChild>
-                <a
-                  href={competition.wechatArticleUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  查看微信推文
-                </a>
-              </Button>
-            )}
+          <h1>{competition.title}</h1>
+          {competition.summary && <p className="max-w-2xl leading-7">{competition.summary}</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            <RegistrationActions competition={competition} />
             <Button variant="outline" asChild>
-              <Link href={`/competitions/${competition.id}/questions`}>
-                <MessageSquare className="mr-1.5 size-4" />
-                问答讨论
-              </Link>
+              <Link href={`/competitions/${competition.id}/questions`}>问答讨论</Link>
             </Button>
-            <a
-              href={`/read/competitions/${encodeURIComponent(competition.id)}`}
-              className="self-center text-sm text-muted-foreground underline underline-offset-4"
-            >
-              简洁阅读
-            </a>
+            {competition.wechatArticleUrl && (
+              <Button variant="ghost" asChild>
+                <a href={competition.wechatArticleUrl} target="_blank" rel="noopener noreferrer">
+                  查看微信推文 <ExternalLink />
+                </a>
+              </Button>
+            )}
+            <Button variant="ghost" asChild>
+              <a href={`/read/competitions/${encodeURIComponent(competition.id)}`}>简洁阅读</a>
+            </Button>
           </div>
         </div>
-        <Card className="col-span-full self-start border-border lg:col-span-4">
-          <CardContent className="grid gap-4 p-6 text-sm">
-            <div className="flex items-start gap-3">
-              <CalendarRange className="mt-0.5 size-4 text-primary" />
-              <div>
-                <p className="font-medium text-foreground">报名时间</p>
-                <p className="text-muted-foreground">
-                  {formatRegistrationWindow(competition)}
-                </p>
-              </div>
+        <dl className="col-span-full divide-y border-t-2 border-foreground text-sm leading-6 lg:col-span-5">
+          {facts.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3 py-2">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="tabular-nums">{value || "未提供"}</dd>
             </div>
-            <div className="flex items-start gap-3">
-              <Users className="mt-0.5 size-4 text-primary" />
-              <div>
-                <p className="font-medium text-foreground">参赛方式</p>
-                <p className="text-muted-foreground">
-                  {competition.registrationMode === "team" ? "团队报名" : "个人报名"}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <MapPin className="mt-0.5 size-4 text-primary" />
-              <div>
-                <p className="font-medium text-foreground">地点与归属</p>
-                <p className="text-muted-foreground">
-                  {competition.department} · {competition.location}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          ))}
+        </dl>
       </div>
-    </div>
+    </header>
   );
 }

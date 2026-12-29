@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { HelpCircle } from "lucide-react";
+import { RichTextContent } from "@/components/shared/rich-text-content";
 
 import { getOptionalWebSession as auth } from "@/lib/web-session";
 import { canAccessDashboard } from "@/lib/auth/authorization";
@@ -9,7 +9,6 @@ import { PortalFooter } from "@/components/marketing/portal-footer";
 import { PortalNavbar } from "@/components/marketing/portal-navbar";
 import { PageMain } from "@/components/shared/page-header";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Accordion,
   AccordionContent,
@@ -37,66 +36,82 @@ export default async function CompetitionDetailPage({
     if (!session?.user?.role || !canAccessDashboard(session.user.role)) notFound();
   }
 
-
   return (
     <div className="min-h-screen bg-background">
       <PortalNavbar />
       <PageMain className="editorial">
-        <div className="mx-auto max-w-7xl space-y-8">
-          <CompetitionDetailHeader competition={competition} />
-          <div className="editorial-grid">
-            <div className="col-span-full space-y-6 lg:col-span-8">
-              <Card className="border-border/70">
-                <CardHeader>
-                  <CardTitle>时间安排</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {competition.timeline.map((item) => (
-                    <div key={item.label} className="grid gap-2 rounded-2xl border border-dashed border-border/70 p-4 sm:grid-cols-[120px_1fr]">
-                      <div className="text-sm font-semibold text-primary">{item.date}</div>
+        <CompetitionDetailHeader competition={competition} />
+        <div className="editorial-grid mt-8">
+          <div className="col-span-full space-y-8 lg:col-span-8">
+            <section className="space-y-4">
+              <h2 className="editorial-heading">比赛简介</h2>
+              {competition.description?.trim() ? (
+                <RichTextContent html={competition.description} className="text-base text-foreground" />
+              ) : <p className="editorial-meta">暂无详细介绍。</p>}
+            </section>
+
+            <section className="space-y-4 border-t pt-6">
+              <h2 className="editorial-heading">时间安排</h2>
+              {competition.timeline.length ? (
+                <ol className="divide-y">
+                  {competition.timeline.map((item, index) => (
+                    <li key={index} className="grid gap-2 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                      <span className="text-sm font-medium text-primary tabular-nums">{item.date || "待定"}</span>
                       <div className="space-y-1">
                         <p className="font-medium">{item.label}</p>
-                        <p className="text-sm leading-6 text-muted-foreground">{item.description}</p>
+                        <p className="editorial-meta">{item.description}</p>
                       </div>
-                    </div>
+                    </li>
                   ))}
-                </CardContent>
-              </Card>
-              <Suspense fallback={<LoadingStatus>正在加载相关问答…</LoadingStatus>}>
-                <QuestionSummaryCard competitionId={id} />
-              </Suspense>
+                </ol>
+              ) : <p className="editorial-meta">暂无分阶段安排。</p>}
+            </section>
 
-              <Card className="border-border/70">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <HelpCircle className="size-5 text-primary" />
-                    常见问题
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Accordion type="single" collapsible>
-                    {competition.faqs.map((faq, index) => (
-                      <AccordionItem key={faq.question} value={`faq-${index}`}>
-                        <AccordionTrigger>{faq.question}</AccordionTrigger>
-                        <AccordionContent className="text-sm leading-7 text-muted-foreground">
-                          {faq.answer}
-                        </AccordionContent>
-                      </AccordionItem>
-                    ))}
-                  </Accordion>
-                </CardContent>
-              </Card>
-            </div>
+            <section className="space-y-4 border-t pt-6">
+              <h2 className="editorial-heading">比赛材料</h2>
+              {competition.attachments?.length ? (
+                <ul className="space-y-2">
+                  {competition.attachments.map((name, index) => {
+                    const file = competition.attachmentLinks?.[index];
+                    const canDownload = file && file.name === name && typeof file.id === "string" && /^[\w-]+$/.test(file.id) &&
+                      file.href === `/api/portal/competitions/${encodeURIComponent(id)}/attachments/${file.id}`;
+                    return (
+                      <li key={index}>
+                        {canDownload ? (
+                          <a href={file.href} className="inline-block min-h-8 text-primary underline underline-offset-4">{name}</a>
+                        ) : <span>{name}（未提供下载链接）</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="editorial-meta">暂无公开材料。</p>}
+            </section>
 
-            <div className="col-span-full space-y-6 lg:col-span-4">
-              <Suspense fallback={<LoadingStatus>正在加载比赛名人堂…</LoadingStatus>}>
-                <CompetitionHallOfFameSection competitionId={id} />
-              </Suspense>
-              <Suspense fallback={<LoadingStatus>正在加载经验文章…</LoadingStatus>}>
-                <CompetitionExperienceSection competitionId={id} />
-              </Suspense>
-            </div>
+            <section className="space-y-4 border-t pt-6">
+              <h2 className="editorial-heading">常见问题</h2>
+              {competition.faqs.length ? (
+                <Accordion type="single" collapsible>
+                  {competition.faqs.map((faq, index) => (
+                    <AccordionItem key={index} value={`faq-${index}`}>
+                      <AccordionTrigger>{faq.question}</AccordionTrigger>
+                      <AccordionContent className="text-base leading-7">{faq.answer}</AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+              ) : <p className="editorial-meta">暂无常见问题，可前往问答讨论区提问。</p>}
+            </section>
           </div>
+          <aside className="col-span-full space-y-6 lg:col-span-4">
+            <Suspense fallback={<LoadingStatus>正在加载相关问答…</LoadingStatus>}>
+              <QuestionSummaryCard competitionId={id} />
+            </Suspense>
+            <Suspense fallback={<LoadingStatus>正在加载比赛名人堂…</LoadingStatus>}>
+              <CompetitionHallOfFameSection competitionId={id} />
+            </Suspense>
+            <Suspense fallback={<LoadingStatus>正在加载经验文章…</LoadingStatus>}>
+              <CompetitionExperienceSection competitionId={id} />
+            </Suspense>
+          </aside>
         </div>
       </PageMain>
       <PortalFooter />

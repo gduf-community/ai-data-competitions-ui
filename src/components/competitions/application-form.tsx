@@ -391,9 +391,9 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
                 name="applicantName"
                 render={({ field }) => (
                   <FormItem>
-                    <RequiredFormLabel>队长姓名</RequiredFormLabel>
+                    <RequiredFormLabel>{isTeamMode ? "队长姓名" : "姓名"}</RequiredFormLabel>
                     <FormControl>
-                      <Input placeholder={tt("请输入队长姓名")} autoComplete="name" {...field} />
+                      <Input placeholder={tt(isTeamMode ? "请输入队长姓名" : "请输入姓名")} autoComplete="name" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -404,7 +404,7 @@ export function ApplicationForm({ userId, competition, registrationId, initialDa
                 name="studentId"
                 render={({ field }) => (
                   <FormItem>
-                    <RequiredFormLabel>队长学号</RequiredFormLabel>
+                    <RequiredFormLabel>{isTeamMode ? "队长学号" : "学号"}</RequiredFormLabel>
                     <FormControl>
                       <Input placeholder="202312345" {...field} />
                     </FormControl>
