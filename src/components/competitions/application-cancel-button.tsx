@@ -9,17 +9,20 @@ import { Button } from "@/components/ui/button";
 
 interface ApplicationCancelButtonProps {
   applicationId: string;
+  competitionTitle: string;
   label?: string;
 }
 
 export function ApplicationCancelButton({
   applicationId,
+  competitionTitle,
   label = "取消报名",
 }: ApplicationCancelButtonProps) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
 
   async function handleCancel() {
+    if (!window.confirm(`确定删除「${competitionTitle}」的报名记录吗？删除后无法恢复。`)) return;
     setSubmitting(true);
     try {
       const res = await fetchWithCsrf(`/api/me/applications/${applicationId}`, {

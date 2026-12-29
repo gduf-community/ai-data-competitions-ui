@@ -5,6 +5,7 @@ import { ArrowLeft, User, Users } from "lucide-react";
 import { ApplicationCancelButton } from "@/components/competitions/application-cancel-button";
 import { ApplicationWithdrawButton } from "@/components/competitions/application-withdraw-button";
 import { PageHeader } from "@/components/shared/page-header";
+import { ApplicationStatusBadge } from "@/components/competitions/application-status-timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,33 +18,6 @@ import {
 interface PageProps {
   params: Promise<{ id: string }>;
 }
-
-const statusMeta: Record<string, { label: string; colorClass: string }> = {
-  draft: {
-    label: "草稿",
-    colorClass: "border-slate-200 bg-slate-50 text-slate-600",
-  },
-  submitted: {
-    label: "待审核",
-    colorClass: "border-sky-200 bg-sky-50 text-sky-700",
-  },
-  approved: {
-    label: "审核通过",
-    colorClass: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  },
-  rejected: {
-    label: "审核驳回",
-    colorClass: "border-rose-200 bg-rose-50 text-rose-700",
-  },
-  withdrawn: {
-    label: "已撤回",
-    colorClass: "border-amber-200 bg-amber-50 text-amber-700",
-  },
-  cancelled: {
-    label: "已取消",
-    colorClass: "border-slate-200 bg-slate-100 text-slate-500",
-  },
-};
 
 const actionLabel: Record<string, string> = {
   save_draft: "保存草稿",
@@ -66,11 +40,6 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   if (!application) {
     notFound();
   }
-
-  const meta = statusMeta[application.status] ?? {
-    label: application.status,
-    colorClass: "border-border/70",
-  };
 
   const logs = await listRegistrationAuditLogsByApplicationIds([id]);
   const modeLabel = application.mode === "team" ? "团队报名" : "个人报名";
@@ -100,9 +69,9 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
             </Button>
           </>
         ) : null}
-        {canWithdraw ? <ApplicationWithdrawButton applicationId={id} /> : null}
+        {canWithdraw ? <ApplicationWithdrawButton applicationId={id} competitionTitle={application.competitionTitle} /> : null}
         {canCancel ? (
-          <ApplicationCancelButton applicationId={id} label={cancelLabel} />
+          <ApplicationCancelButton applicationId={id} competitionTitle={application.competitionTitle} label={cancelLabel} />
         ) : null}
       </div>
       <PageHeader
@@ -124,11 +93,9 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
       ) : null}
 
       <Card className="border-border/70">
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
           <CardTitle>基本信息</CardTitle>
-          <Badge variant="outline" className={meta.colorClass}>
-            {meta.label}
-          </Badge>
+          <ApplicationStatusBadge status={application.status} />
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

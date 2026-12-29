@@ -166,8 +166,8 @@ export function ProfileView({ initialData, titles }: ProfileViewProps) {
     return (
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-4">
               <AvatarUpload
                 currentImage={data?.user.image ?? null}
                 name={data?.user.name ?? ""}
@@ -361,8 +361,8 @@ export function ProfileView({ initialData, titles }: ProfileViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-4">
           <AvatarUpload
             currentImage={data?.user.image ?? null}
             name={data?.user.name ?? ""}

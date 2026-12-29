@@ -151,8 +151,8 @@ export default function AdminCompetitionsPage() {
   ];
 
   return (
-    <div className="px-4 lg:px-6"><div className="space-y-8">
-      <PageHeader eyebrow="比赛管理" title="竞赛管理" description="创建与编辑比赛：标题、时间、赛程、FAQ、附件等全字段管理。"
+    <div className="editorial editorial-workspace px-4 lg:px-6"><div className="space-y-5">
+      <PageHeader title="竞赛管理" description="创建与编辑比赛：标题、时间、赛程、FAQ、附件等全字段管理。"
         actions={<Button onClick={startCreate} disabled={saving}>新建比赛</Button>} />
       {saving ? <LoadingStatus>正在更新比赛…</LoadingStatus> : null}
       {detailLoading ? <div role="status"><LoadingStatus>正在加载比赛详情…</LoadingStatus> <Button variant="ghost" onClick={cancelDetail}>取消</Button></div> : null}

@@ -6,6 +6,7 @@ import { type LegacyColumnDef as ColumnDef, type LegacyRow as Row } from "@tanst
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
 
 import { AdminDataTable } from "@/components/admin/admin-data-table";
+import { ApplicationStatusBadge } from "@/components/competitions/application-status-timeline";
 import { ApplicationReviewDialog } from "@/components/admin/application-review-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import {
@@ -41,15 +42,6 @@ import {
 import type { ApplicationRecord } from "@/lib/types";
 
 const statusText = APPLICATION_STATUS_LABEL;
-
-const statusColorClass: Record<ApplicationRecord["status"], string> = {
-  draft: "border-slate-200 bg-slate-50 text-slate-600",
-  submitted: "border-sky-200 bg-sky-50 text-sky-700",
-  approved: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  rejected: "border-rose-200 bg-rose-50 text-rose-700",
-  withdrawn: "border-amber-200 bg-amber-50 text-amber-700",
-  cancelled: "border-slate-200 bg-slate-100 text-slate-500",
-};
 
 function parseApplicationPage(payload: unknown) {
   const page = payload as { applications: ApplicationRecord[]; total: number; competitionOptions: Array<{ id: string; title: string }> };
@@ -298,9 +290,7 @@ export default function AdminApplicationsPage() {
         accessorKey: "status",
         header: "审核状态",
         cell: ({ row }) => (
-          <Badge variant="outline" className={statusColorClass[row.original.status]}>
-            {statusText[row.original.status]}
-          </Badge>
+          <ApplicationStatusBadge status={row.original.status} />
         ),
       },
       {
@@ -341,18 +331,16 @@ export default function AdminApplicationsPage() {
     const item = row.original;
     const selected = selectedIds.includes(item.id);
     return (
-      <div className="space-y-2 rounded-xl border border-border/60 bg-card p-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
+      <div className="space-y-3 rounded-sm border bg-card p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-36 space-y-1">
             <p className="break-words text-sm font-semibold">{item.competitionTitle}</p>
             <p className="break-words text-xs text-muted-foreground">
               {item.applicantName} · {item.college}
             </p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2">
-            <Badge variant="outline" className={statusColorClass[item.status]}>
-              {statusText[item.status]}
-            </Badge>
+            <ApplicationStatusBadge status={item.status} />
             <ApplicationReviewDialog
               application={item}
               triggerLabel="详情 / 审核"
@@ -389,15 +377,14 @@ export default function AdminApplicationsPage() {
   }, [actionsDisabled, refreshAfterUpdate, selectedIds, toggleSelected]);
 
   return (
-    <div className="px-4 lg:px-6">
+    <div className="editorial editorial-workspace px-4 lg:px-6">
       <div className="space-y-4">
         <PageHeader
           className="pb-4 sm:pb-6"
-          eyebrow="报名审核"
           title="报名审核"
           titleRef={headingRef}
           titleTabIndex={-1}
-          description="该页面已接入真实数据层，支持筛选、批量审核、CSV/XLSX 导出与单条审核。"
+          description="批量审核只处理当前页选中的记录。导出包含所选比赛的全部报名。"
           descriptionClassName="hidden sm:block"
           actions={
             <div className="flex flex-wrap gap-2">
@@ -445,9 +432,9 @@ export default function AdminApplicationsPage() {
             </div>
           </div>
         ) : null}
-        <div className="rounded-xl border border-border/60 bg-card p-3 sm:p-4">
+        <div className="border-y bg-card py-3 sm:py-4">
           <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr_1fr_auto]">
-            <div className="flex min-w-0 gap-2 sm:contents">
+            <div className="flex min-w-0 flex-wrap gap-2 sm:contents">
               <Input
                 disabled={bulkSubmitting}
                 value={keyword}
@@ -460,7 +447,7 @@ export default function AdminApplicationsPage() {
                 onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) searchInput.submit(); }}
                 placeholder={tt("按比赛、申请人、学院筛选")}
                 aria-label={tt("按比赛、申请人、学院筛选")}
-                className="min-h-11 min-w-0 flex-1 sm:min-h-9 md:max-w-sm lg:max-w-none"
+                className="min-h-11 min-w-0 flex-1 basis-32 sm:min-h-9 md:max-w-sm lg:max-w-none"
               />
               <Button
                 type="button"

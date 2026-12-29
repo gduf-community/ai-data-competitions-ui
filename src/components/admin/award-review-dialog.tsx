@@ -63,7 +63,7 @@ export function AwardReviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-lg">
+      <DialogContent className="editorial editorial-workspace flex max-h-[85vh] flex-col overflow-y-auto sm:max-w-lg">
         <DialogHeader className="shrink-0">
           <DialogTitle>审核奖状</DialogTitle>
         </DialogHeader>
@@ -81,17 +81,17 @@ export function AwardReviewDialog({
 
         <div className="shrink-0 space-y-4 border-t border-border pt-4">
           <div className="space-y-1">
-            <p className="text-sm font-medium text-slate-900">{awardTitle}</p>
-            <div className="grid grid-cols-3 gap-2 text-xs text-slate-500">
+            <p className="text-sm font-medium text-foreground">{awardTitle}</p>
+            <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
               <span>范围：{awardScope || "—"}</span>
               <span>等级：{awardLevel || "—"}</span>
               <span>年份：{awardYear != null ? awardYear : "—"}</span>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-xs text-slate-500">
+            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
               <span>提交人：{applicantName}</span>
               <span>获奖等级：{displayLevel || "—"}</span>
             </div>
-            <p className="text-xs text-slate-500 line-clamp-2 break-words">
+            <p className="text-xs text-muted-foreground line-clamp-2 break-words">
               参赛成员：
               {memberNames.length > 0 ? memberNames.join("、") : applicantName}
             </p>

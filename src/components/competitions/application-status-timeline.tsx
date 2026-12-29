@@ -1,36 +1,19 @@
 import Link from "next/link";
-import { Ban, CheckCircle2, Clock3, FileWarning, RotateCcw } from "lucide-react";
+import { APPLICATION_STATUS_LABEL } from "@/lib/admin-applications";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApplicationRecord } from "@/lib/types";
 
-const statusMeta = {
-  submitted: {
-    label: "待审核",
-    icon: Clock3,
-  },
-  draft: {
-    label: "草稿",
-    icon: Clock3,
-  },
-  approved: {
-    label: "审核通过",
-    icon: CheckCircle2,
-  },
-  rejected: {
-    label: "审核驳回",
-    icon: FileWarning,
-  },
-  withdrawn: {
-    label: "已撤回",
-    icon: RotateCcw,
-  },
-  cancelled: {
-    label: "已取消",
-    icon: Ban,
-  },
-};
+const statusTone = {
+  submitted: "info", draft: "draft", approved: "success",
+  rejected: "danger", withdrawn: "warning", cancelled: "muted",
+} as const;
+
+export function ApplicationStatusBadge({ status }: { status: ApplicationRecord["status"] }) {
+  if (!Object.prototype.hasOwnProperty.call(statusTone, status)) return <StatusBadge tone="muted">未知状态</StatusBadge>;
+  return <StatusBadge tone={statusTone[status]}>{APPLICATION_STATUS_LABEL[status]}</StatusBadge>;
+}
 
 interface ApplicationStatusTimelineProps {
   application: ApplicationRecord;
@@ -39,16 +22,14 @@ interface ApplicationStatusTimelineProps {
 export function ApplicationStatusTimeline({
   application,
 }: ApplicationStatusTimelineProps) {
-  const meta = statusMeta[application.status];
-  const StatusIcon = meta.icon;
   const modeLabel = application.mode === "team" ? "团队报名" : "个人报名";
 
   return (
-    <Link href={`/me/applications/${application.id}`} className="block transition-colors hover:opacity-80">
-      <Card className="border-border/70">
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div className="space-y-2">
-            <CardTitle className="text-xl">{application.competitionTitle}</CardTitle>
+    <Link href={`/me/applications/${application.id}`} className="block transition-colors hover:[&_[data-slot=card]]:border-primary">
+      <Card className="gap-4 border-border py-4">
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 px-4">
+          <div className="min-w-0 space-y-2">
+            <CardTitle className="text-lg leading-7">{application.competitionTitle}</CardTitle>
             {application.readOnly ? (
               <Badge variant="secondary" className="w-fit text-xs">
                 组员只读
@@ -58,12 +39,9 @@ export function ApplicationStatusTimeline({
               提交时间：{application.submittedAt} · {modeLabel}
             </p>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-border/70 bg-muted px-3 py-1 text-sm font-medium">
-            <StatusIcon className="size-4 text-primary" />
-            {meta.label}
-          </div>
+          <ApplicationStatusBadge status={application.status} />
         </CardHeader>
-        <CardContent className="space-y-4 text-sm">
+        <CardContent className="space-y-4 px-4 text-sm">
           <div className="grid gap-3 md:grid-cols-3">
             <div>
               <p className="text-muted-foreground">申请人</p>
@@ -77,11 +55,11 @@ export function ApplicationStatusTimeline({
             </div>
             <div>
               <p className="text-muted-foreground">审核人</p>
-              <p className="font-medium">{application.reviewer}</p>
+              <p className="font-medium">{application.reviewer || "—"}</p>
             </div>
           </div>
           {application.note ? (
-            <div className="rounded-2xl border border-dashed border-border/70 bg-card/50 p-4">
+            <div className="border-t pt-3">
               <p className="text-muted-foreground">处理备注</p>
               <p className="mt-2 leading-7">{application.note}</p>
             </div>

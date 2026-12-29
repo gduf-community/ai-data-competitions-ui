@@ -9,15 +9,18 @@ import { Button } from "@/components/ui/button";
 
 interface ApplicationWithdrawButtonProps {
   applicationId: string;
+  competitionTitle: string;
 }
 
 export function ApplicationWithdrawButton({
   applicationId,
+  competitionTitle,
 }: ApplicationWithdrawButtonProps) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
 
   async function handleWithdraw() {
+    if (!window.confirm(`确定撤回「${competitionTitle}」的报名吗？撤回后需要重新提交报名。`)) return;
     setSubmitting(true);
     try {
       const res = await fetchWithCsrf(
