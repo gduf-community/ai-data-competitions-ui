@@ -40,7 +40,7 @@ export function QuestionCard({
   return (
     <Link
       href={`/competitions/${competitionId}/questions/${id}`}
-      className="group block rounded-xl border border-border/70 px-5 py-4 transition-colors hover:bg-muted/40"
+      className="group block border-b py-5 transition-colors hover:bg-muted/40"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -51,11 +51,11 @@ export function QuestionCard({
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {isPinned && <Pin className="size-3.5 shrink-0 text-primary" />}
-              <h3 className="truncate font-medium group-hover:text-primary">
+              <h2 className="text-lg font-medium group-hover:text-primary">
                 {title}
-              </h3>
+              </h2>
               {status === "closed" && (
                 <Badge variant="secondary" className="shrink-0 text-xs">
                   已关闭
@@ -69,7 +69,7 @@ export function QuestionCard({
         </div>
         <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
           <MessageSquare className="size-3.5" />
-          <span>{answerCount}</span>
+          <span>{answerCount}<span className="sr-only"> 个回答</span></span>
         </div>
       </div>
     </Link>

@@ -127,3 +127,94 @@
     min-height: 2rem;
   }
 }
+
+/* Server-filtered HTML and Markdown keep separate renderers. */
+.editorial .reading-content {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--foreground);
+  font-size: 1rem;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+.reading-content > * + * {
+  margin-top: 1em;
+}
+
+.editorial .reading-content :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.5em 0.5em;
+  font-size: 1.125em;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.editorial .reading-content :is(h1, h2) {
+  font-size: 1.25em;
+}
+
+.reading-content :is(ul, ol) {
+  padding-inline-start: 1.6em;
+  list-style: revert;
+}
+
+.reading-content li + li {
+  margin-top: 0.35em;
+}
+
+.reading-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  word-break: normal;
+}
+
+.reading-content blockquote {
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid var(--primary);
+  color: var(--muted-foreground);
+}
+
+.reading-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.reading-content :is(figcaption, caption) {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.reading-content :is(code, pre) {
+  background: var(--muted);
+  font-family: var(--font-mono-custom), monospace;
+  font-size: 0.9em;
+}
+
+.reading-content pre code {
+  font-size: inherit;
+}
+
+.reading-content pre {
+  padding: 1em;
+}
+
+.reading-content :is(pre, table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+.reading-content :is(th, td) {
+  padding: 0.5em 0.85em;
+  border: 1px solid var(--border);
+  text-align: start;
+}
+
+.reading-content th {
+  background: var(--muted);
+}

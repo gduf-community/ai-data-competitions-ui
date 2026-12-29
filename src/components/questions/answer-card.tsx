@@ -33,14 +33,8 @@ export function AnswerCard({
   });
 
   return (
-    <div
-      className={`rounded-xl border px-5 py-4 ${
-        isAccepted
-          ? "border-green-500/40 bg-green-50/50 dark:bg-green-950/20"
-          : "border-border/70"
-      }`}
-    >
-      <div className="mb-3 flex items-center justify-between gap-3">
+    <article className={isAccepted ? "border-t-2 border-emerald-600 pt-5" : "border-t pt-5"}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Avatar className="size-7 border border-border/70">
             <AvatarImage src={authorImage ?? undefined} alt={`${authorName} 头像`} />
@@ -54,7 +48,7 @@ export function AnswerCard({
         </div>
         <div className="flex items-center gap-2">
           {isAccepted && (
-            <Badge variant="outline" className="border-green-500/40 text-green-600">
+            <Badge variant="outline" className="border-green-500/40 text-emerald-800 dark:text-emerald-300">
               <Check className="mr-1 size-3" />
               已采纳
             </Badge>
@@ -63,6 +57,6 @@ export function AnswerCard({
         </div>
       </div>
       <MarkdownContent content={body} />
-    </div>
+    </article>
   );
 }

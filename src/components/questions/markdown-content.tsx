@@ -7,9 +7,19 @@ interface MarkdownContentProps {
 }
 
 export function MarkdownContent({ content, className }: MarkdownContentProps) {
+  if (!content.trim()) return <p className="editorial-meta">暂无正文。</p>;
   return (
-    <div className={`prose prose-sm max-w-none dark:prose-invert ${className ?? ""}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+    <div className={`reading-content ${className ?? ""}`}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h1: ({ children }) => <h2>{children}</h2>,
+          table: ({ children }) => <table tabIndex={0}>{children}</table>,
+          pre: ({ children }) => <pre tabIndex={0}>{children}</pre>,
+        }}
+      >
+        {content}
+      </ReactMarkdown>
     </div>
   );
 }
