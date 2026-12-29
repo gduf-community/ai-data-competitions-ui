@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type PaginationState } from "@tanstack/react-table";
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 
-import { AdminDataTable } from "@/components/admin/admin-data-table";
+import { AdminDataTable, focusEditorTitle, renderCompactRecord } from "@/components/admin/admin-data-table";
 import { ContactButton } from "@/components/messaging/contact-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadingStatus } from "@/components/shared/euler-bridge-loader";
@@ -484,7 +484,9 @@ export default function AdminUsersPage() {
         {editingUserId && permissions.canManageRoles ? (
           <Card className="border-border/70">
             <CardHeader>
-              <CardTitle>编辑用户权限</CardTitle>
+              <CardTitle key={editingUserId} ref={focusEditorTitle} tabIndex={-1} className="scroll-mt-24" role="heading" aria-level={2}>
+                编辑用户权限
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-2">
@@ -519,9 +521,9 @@ export default function AdminUsersPage() {
                   </Select>
                 </div>
 
-                <div className="space-y-2 md:col-span-2">
+                <div className="min-w-0 space-y-2 md:col-span-2">
                   <Label>比赛作用域（可多选）</Label>
-                  <div className="grid max-h-60 gap-2 overflow-y-auto rounded-xl border border-border/60 p-3 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto rounded-xl border border-border/60 p-3 md:grid-cols-2 xl:grid-cols-3">
                     {competitions.length === 0 ? (
                       <p className="col-span-full text-sm text-muted-foreground">暂无比赛数据</p>
                     ) : (
@@ -546,7 +548,7 @@ export default function AdminUsersPage() {
                                 }));
                               }}
                             />
-                            <span className="leading-tight">{item.title}</span>
+                            <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">{item.title}</span>
                           </label>
                         );
                       })
@@ -600,6 +602,9 @@ export default function AdminUsersPage() {
 
         <AdminDataTable loading={loading}
           data={users}
+          getRowId={item => item.id}
+          tableLabel={tt("用户与权限组")}
+          renderCompactRow={renderCompactRecord}
           columns={columns}
           pagination={pagination}
           rowCount={total}

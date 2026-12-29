@@ -3,7 +3,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { type PaginationState } from "@tanstack/react-table";
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
-import { AdminDataTable } from "@/components/admin/admin-data-table";
+import { AdminDataTable, renderCompactRecord } from "@/components/admin/admin-data-table";
 import type { CompetitionFormRequest } from "@/components/admin/competition-editor";
 import { CompetitionStatusBadge } from "@/components/competitions/competition-status-badge";
 import { PageHeader } from "@/components/shared/page-header";
@@ -158,6 +158,7 @@ export default function AdminCompetitionsPage() {
       {detailLoading ? <div role="status"><LoadingStatus>正在加载比赛详情…</LoadingStatus> <Button variant="ghost" onClick={cancelDetail}>取消</Button></div> : null}
       {showForm ? <CompetitionEditor key={editorKey} competition={editing} submitting={saving} onSave={saveCompetition} onCancel={cancelForm} /> : null}
       <AdminDataTable data={resource.data?.competitions ?? []} columns={columns} getRowId={item => item.id}
+        tableLabel={tt("竞赛管理")} renderCompactRow={renderCompactRecord}
         pagination={pagination} rowCount={resource.data?.total ?? 0} onPaginationChange={setPagination}
         searchValue={keyword} onSearchChange={value => { setKeyword(value); setPagination(page => ({ ...page, pageIndex: 0 })); }}
         searchPlaceholder={tt("按比赛标题、分类或院系搜索")} emptyLabel={tt("暂无比赛记录")}

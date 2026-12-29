@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { Paperclip, Plus, Trash2, X } from "lucide-react";
+import { focusEditorTitle } from "@/components/admin/admin-data-table";
 import { RichTextField } from "@/components/forms/rich-text-field";
 import { useI18nText } from "@/lib/i18n/client";
 import { toast } from "@/lib/i18n/toast";
@@ -184,7 +185,9 @@ export function CompetitionEditor({ competition, submitting, onSave, onCancel }:
   return (
           <Card className="border-border/70">
             <CardHeader>
-              <CardTitle>{competition?.id ? "编辑比赛" : "新建比赛"}</CardTitle>
+              <CardTitle ref={competition?.id ? focusEditorTitle : undefined} tabIndex={-1} className="scroll-mt-24" role="heading" aria-level={2}>
+                {competition?.id ? "编辑比赛" : "新建比赛"}
+              </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
               <fieldset disabled={submitting} className="contents">

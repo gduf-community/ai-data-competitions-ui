@@ -114,7 +114,7 @@ export function ClubCoverUploadField({
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+            className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 sm:size-6"
             aria-label="移除封面图"
           >
             <X className="size-3.5" />
@@ -128,6 +128,7 @@ export function ClubCoverUploadField({
         size="sm"
         disabled={uploading}
         id="club-cover-upload"
+        className="min-h-11 sm:min-h-8"
         aria-invalid={Boolean(error)}
         aria-describedby={error ? "club-cover-error" : undefined}
         onClick={() => inputRef.current?.click()}

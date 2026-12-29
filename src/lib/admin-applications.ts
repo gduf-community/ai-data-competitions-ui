@@ -163,9 +163,10 @@ export function bulkCommitUncertainMessage(confirmedUpdated?: number): string {
     : "提交结果未确认，已刷新列表并清空选择；请重新核对后再操作。";
 }
 
-/** 批量状态/版本冲突后重新读取核对，不自动重放命令。 */
-export function shouldRefreshAfterBulkError(status: number): boolean {
-  return status === 409;
+/** 现有审核接口也会用 400 返回状态流转冲突，不自动重放写请求。 */
+export function shouldRefreshAfterReviewError(status: number, message: string): boolean {
+  return status === 409 || status === 404 ||
+    (status === 400 && /^(非法状态流转|当前状态不允许|报名记录不存在|比赛已归档)/.test(message));
 }
 
 export function applicationBulkErrorMessage(status: number, serverMessage: string): string {
