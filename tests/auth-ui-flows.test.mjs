@@ -189,13 +189,15 @@ test("admin logout uses an accessible disabled menu action rather than a sign-in
 test("admin logout calls Auth.js once during repeated activation and unlocks afterward", async () => {
   let finish;
   const calls = [], pending = [], navigation = [], signingOut = { current: false };
+  let invalidated = false;
   const signOut = options => {
     calls.push(JSON.parse(JSON.stringify(options)));
     return new Promise(resolve => { finish = resolve; });
   };
   const logout = handler(nav, "handleSignOut", {
     signingOut, signOut, setIsSigningOut: value => pending.push(value),
-    fetchClientSessionUser: async () => null,
+    invalidateClientSession: () => { invalidated = true; },
+    fetchClientSessionUser: async () => { assert.ok(invalidated); return null; },
     window: { location: { assign: path => navigation.push(path) } },
     toast: { error: () => assert.fail("unexpected logout failure") },
   });
@@ -248,6 +250,7 @@ test("resolved Auth.js responses cannot redirect while a session remains or cann
       });
       const logout = handler(nav, "handleSignOut", {
         signingOut: { current: false }, signOut,
+        invalidateClientSession: () => {},
         setIsSigningOut: value => pending.push(value),
         fetchClientSessionUser: async () => {
           if (session === "unavailable") throw new Error("session API unavailable");

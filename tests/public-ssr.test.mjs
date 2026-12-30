@@ -33,25 +33,38 @@ const empty = () => null;
 const notice = { id: "notice-1", title: "公开通知", content: "<p>公开正文</p>", priority: "normal", deliveryScope: "global", competitionId: "competition-1" };
 
 test("dashboard sidebar immediately drops the previous profile and menu capabilities on revalidation", () => {
-  let user = { name: "Old Admin", email: "old@example.org", capabilities: { canManageSecurityCenter: true } };
+  let user = { id: "first", name: "Old Admin", studentNo: "Ab123xy09", email: "old@example.org", role: "super_admin", capabilities: { canManageSecurityCenter: true } };
+  const nav = evaluate("src/components/nav-user.tsx", {
+    "next-auth/react": {}, "@/lib/auth/client-session": {}, "@/lib/i18n/toast": {},
+    "@/components/logo": { Logo: empty },
+    "@/components/ui/sidebar": { SidebarMenu: block, SidebarMenuItem: block, SidebarMenuButton: block, useSidebar: () => ({}) },
+    "@/components/ui/dropdown-menu": new Proxy({}, { get: () => block }),
+    "@/components/shared/euler-bridge-loader": {},
+  });
   const { AppSidebar } = evaluate("src/components/app-sidebar.tsx", {
     "@/contexts/portal-session": { usePortalSession: () => ({ user }) },
     "@/components/nav-main": { NavMain: ({ items }) => items.map(item => React.createElement("a", { key: item.url, href: item.url }, item.title)) },
-    "@/components/nav-user": { NavUser: ({ user }) => user.name + user.email },
+    "@/components/nav-user": nav,
     "@/components/logo": { Logo: () => null },
     "@/components/ui/sidebar": new Proxy({}, { get: () => "div" }),
     "next/link": "a",
   });
   const render = () => renderToStaticMarkup(React.createElement(AppSidebar));
-  assert.match(render(), /Old Admin/);
-  assert.match(render(), /告警中心/);
+  const first = render();
+  assert.equal(first.match(/Old Admin/g)?.length, 2);
+  assert.equal(first.match(/Ab123xy09/g)?.length, 2);
+  assert.match(first, /告警中心/);
+  assert.match(first, /退出登录/);
+  assert.doesNotMatch(first, /old@example.org|账号与权限|我的报名|>管理台</);
   user = null;
-  assert.doesNotMatch(render(), /Old Admin|old@example.org|告警中心/);
-  user = { name: "New User", capabilities: { canReadOfficialAwards: true, canReadUserManagement: true } };
+  assert.doesNotMatch(render(), /Old Admin|old@example.org|Ab123xy09|告警中心|退出登录|unknown@local/);
+  user = { id: "second", name: "New User", email: "new@example.org", studentNo: null, capabilities: { canReadOfficialAwards: true, canReadUserManagement: true } };
   const html = render();
   assert.match(html, /New User/);
   assert.match(html, /href="\/admin\/official-awards">官方获奖名单/);
-  assert.doesNotMatch(html, /用户管理|告警中心|old@example.org/);
+  assert.doesNotMatch(html, /用户管理|告警中心|@example.org|Ab123xy09|<span[^>]*><\/span>/);
+  delete user.studentNo;
+  assert.equal(render(), html);
 });
 
 test("official awards entry restricts competition options before search, paging and rendering", async () => {
@@ -591,6 +604,24 @@ test("navigation and focus keep the navbar stable until revalidation, but an exp
   harness.unmount();
 });
 
+test("a slow session cannot restore a prior student number after a switch or logout", async () => {
+  let finish;
+  let session = new Promise(resolve => { finish = resolve; });
+  const harness = providerHarness(() => session);
+  await harness.settle();
+  session = { id: "second", name: "B", studentNo: null };
+  harness.invalidate();
+  await harness.settle();
+  finish({ id: "first", name: "A", studentNo: "Old000001" });
+  await harness.settle();
+  assert.equal(harness.tree().props.value.user, session);
+  session = null;
+  harness.invalidate();
+  await harness.settle();
+  assert.equal(harness.tree().props.value.user, null);
+  harness.unmount();
+});
+
 test("a late read snapshot is discarded after an identity change", async () => {
   let user = { id: "user-a", name: "A", role: "student_user" }, resolveRead;
   const read = new Promise(resolve => { resolveRead = resolve; });
@@ -620,6 +651,15 @@ test("concurrent imperative session readers share one request and fresh calls do
   assert.equal(calls, 2);
   resolve({ user: { id: "second" } });
   assert.equal((await fresh).id, "second");
+  const slow = state.fetchClientSessionUser();
+  const finishSlow = resolve;
+  const switched = state.fetchClientSessionUser({ fresh: true });
+  assert.equal(calls, 4);
+  finishSlow({ user: { id: "old", studentNo: "Old000001" } });
+  await slow;
+  assert.equal(state.fetchClientSessionUser(), switched);
+  resolve({ user: { id: "switched", studentNo: null } });
+  assert.equal((await switched).studentNo, null);
 });
 
 test("competition list uses a single paged request for latest and explicit years", async () => {
