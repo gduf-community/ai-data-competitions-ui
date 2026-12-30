@@ -132,12 +132,12 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | POST `/api/auth/signout` | 由 Auth.js signOut 发送 | 退出后使用当前页面的刷新/跳转逻辑 |
 | POST `/api/auth/register/send-code` | `{email}` | `{message}`；邮箱重复 409、发送限流 429；响应成功不等于真实邮箱投递已核验 |
 | POST `/api/auth/register` | `{name,studentId,college,className,grade,email,password,verificationCode}` | 201 `{user:{id,name,email}}`；学号恰好 9 位 ASCII 字母或数字，验证码 6 位数字，密码至少 8 位且含字母/数字 |
-| POST `/api/auth/register/teacher` | `{email,password}` | 201 `{user:{id,name,email}}`；沿用教师注册业务规则，不能从路径推断获得管理权限 |
+| POST `/api/auth/register/teacher` | `{email,password}` | 201 `{user:{id,name,email}}`。教师注册授予只读的 `teacher_user`，学生正式报名时按指导老师邮箱自动关联有效教师账号 |
 | POST `/api/auth/forgot-password` | `{email}` | `{message}`；统一成功文案不暴露账号存在性 |
 | POST `/api/auth/reset-password` | `{email,password,confirmPassword,verificationCode? ,token?}` | `{message}`；要求有效 token 或 6 位验证码，密码两次一致 |
 | GET `/api/me/session` | 当前会话 Cookie | `{user: ClientSessionUser}` 含本人 `studentNo: string \| null`，401 表示未登录 |
 
-`ClientSessionUser` 包含 `id/name/email/image/role/roles/scopedCompetitionIds/scopedClubSlugs/capabilities`。导航使用 API capability，敏感动作仍须 API 复核；不要仅用一个 role 推断所有权限。登录 callback 只保留经过 Web proxy 覆写/校验的内部路径，不能信任浏览器自带 `x-web-current-path`。
+`ClientSessionUser` 包含 `id/name/email/studentNo/image/role/roles/scopedCompetitionIds/scopedClubSlugs/capabilities`。导航使用 API capability，敏感动作仍须 API 复核；不要仅用一个 role 推断所有权限。登录 callback 只保留经过 Web proxy 覆写/校验的内部路径，不能信任浏览器自带 `x-web-current-path`。
 
 ## 报名与审核
 
@@ -232,7 +232,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 
 ## 官方获奖
 
-单赛查询、字段、权限、文件流和版本冲突见[官方获奖名单](./官方获奖名单.md)。
+[官方获奖名单](./官方获奖名单.md)列出导入、逐行核对、确认、正式名单、更正撤销、汇总、人物、本人和文件下载的逐方法白名单。进度由服务端按当页赛事 UUID 调用 `GET /api/admin/official-awards/competitions?ids=…`，展开草稿时附加 `draftsFor` 和 `page`。浏览器仅在 trusted 模式使用名单接口，公开模式不转发。预览和保存均提交同一比赛 ID，创建批次和确认需分别携带 `Idempotency-Key`。汇总及本人导出发送筛选和 `expectedVersion`，不发送分页或身份选择参数。
 
 ## 管理台其他合同
 
@@ -243,8 +243,9 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`，选择器传 `projection=options`。POST 为比赛编辑器请求 | GET 摘要 `{competitions,total,page,pageSize}`，options 仅返回授权比赛的 id/title。POST `{competition}` |
 | GET / PATCH / DELETE `/api/admin/competitions/[id]` | PATCH 编辑请求、DELETE 无业务体 | GET/PATCH `{competition}`；删除成功后重载列表 |
 | GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `users[]` 含 `studentNo: string \| null`，保留脱敏邮箱。完整邮箱搜索依赖 `permissions.canSearchExactEmail`，分页、比赛和角色信息随响应返回 |
-| PATCH / DELETE `/api/admin/users/[id]` | PATCH `{status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`；删除走独立管理权限 |
 | GET / POST `/api/admin/notices` | GET可用 `id=UUID` 取单条正文；POST `{competitionId: string|null,title,content,status}` | 列表 `{notices,competitions,canManageGlobal}` 的摘要含 `excerpt` 与对应更新时间的 `lastOperator`，仅 `kind=system` 显示系统，缺失显示未知。单条GET `{notice}`，POST 201 `{notice}` |
+| GET `/api/admin/users/[id]` | 仅可编辑用户的管理员按人读取 | `{profile}` 包含姓名、昵称、性别、生日、学号、学院、专业、年级、班级和手机号。列表仍脱敏 |
+| PATCH / DELETE `/api/admin/users/[id]` | PATCH `{profile?,status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`。仅传变更字段，资料编辑不重发赋权，邮箱保持只读。教师角色由注册入口授予 |
 | PATCH / DELETE `/api/admin/notices/[id]` | PATCH 上述可选字段 | PATCH `{notice}`；DELETE `{success:true}` |
 | GET `/api/admin/award-certificates` | `status=pending/approved/rejected` 可选 | `{data,permissions}` |
 | POST `/api/admin/award-certificates/[id]/review` | `{action:approve/reject,comment?}` | `{success:true}`；只有待审核记录可审核 |

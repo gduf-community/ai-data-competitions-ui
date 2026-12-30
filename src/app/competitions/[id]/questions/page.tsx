@@ -1,5 +1,6 @@
 import { WebApiError } from "@/lib/web-api";
 import Link from "next/link";
+import { HideForTeacher } from "@/contexts/portal-session";
 import { ChevronRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import { parseSearchQuery, searchParameter, serializeSearchQuery, SearchQueryError } from "@/lib/search";
@@ -72,10 +73,12 @@ export default async function QuestionsPage({
           {hasMore ? <Link href={href(page + 1)}>下一页</Link> : <span />}
         </nav>
 
-        <div className="border-t pt-6">
-          <h2 className="mb-4 font-medium">我要提问</h2>
-          <AskQuestionForm competitionId={id} requireSession />
-        </div>
+        <HideForTeacher>
+          <div className="border-t pt-6">
+            <h2 className="mb-4 font-medium">我要提问</h2>
+            <AskQuestionForm competitionId={id} requireSession />
+          </div>
+        </HideForTeacher>
       </PageMain>
       <PortalFooter />
     </div>

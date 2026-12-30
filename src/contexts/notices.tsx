@@ -26,7 +26,7 @@ export function useNoticeReads() { return useContext(NoticeReadsContext); }
 export function NoticeProvider({ children }: { children: React.ReactNode }) {
   const [notices, setNotices] = useState<NoticeList>("loading");
   const session = usePortalSession();
-  const userId = session.user?.id ?? null;
+  const userId = session.user?.role === "teacher_user" ? null : session.user?.id ?? null;
   // Subscribe once for the entire list. The raw string is stable between storage changes.
   const snapshot = useSyncExternalStore(subscribeToNoticeReads, () => getReadNoticeSnapshot(userId), () => null);
   const readIds = useMemo(() => new Set(parseReadNoticeIds(snapshot)), [snapshot]);

@@ -43,7 +43,7 @@ test("dashboard sidebar immediately drops the previous profile and menu capabili
   });
   const { AppSidebar } = evaluate("src/components/app-sidebar.tsx", {
     "@/contexts/portal-session": { usePortalSession: () => ({ user }) },
-    "@/components/nav-main": { NavMain: ({ items }) => items.map(item => item.title).join(",") },
+    "@/components/nav-main": { NavMain: ({ items }) => items.map(item => React.createElement("a", { key: item.url, href: item.url }, item.title)) },
     "@/components/nav-user": nav,
     "@/components/logo": { Logo: () => null },
     "@/components/ui/sidebar": new Proxy({}, { get: () => "div" }),
@@ -61,10 +61,71 @@ test("dashboard sidebar immediately drops the previous profile and menu capabili
   user = { id: "second", name: "New User", email: "new@example.org", studentNo: null, capabilities: { canReadOfficialAwards: true, canReadUserManagement: true } };
   const html = render();
   assert.match(html, /New User/);
-  assert.match(html, /官方获奖名单/);
+  assert.match(html, /href="\/admin\/official-awards">官方获奖名单/);
   assert.doesNotMatch(html, /用户管理|告警中心|@example.org|Ab123xy09|<span[^>]*><\/span>/);
   delete user.studentNo;
   assert.equal(render(), html);
+});
+
+test("official awards entry restricts competition options before search, paging and rendering", async () => {
+  const first = { id: "10000000-0000-4000-8000-000000000001", title: "数学竞赛" };
+  const second = { id: "10000000-0000-4000-8000-000000000002", title: "数据竞赛" };
+  let capabilities, competitions = [first, second], reads = 0;
+  const progress = [];
+  const Page = evaluate("src/app/(dashboard)/admin/official-awards/page.tsx", {
+    "next/link": ({ href, children }) => React.createElement("a", { href }, children),
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "@/lib/web-session": { getWebSession: async () => ({ user: { capabilities, scopedCompetitionIds: [first.id, second.id] } }) },
+    "@/lib/search": await import("../src/lib/search.ts"),
+    "@/components/shared/search-query-form": { SearchQueryForm: empty },
+    "@/components/shared/list-pagination": { ListPagination: ({ totalLabel }) => totalLabel },
+    "@/components/shared/empty-state": { EmptyState: ({ title }) => title },
+    "@/components/shared/page-header": { PageHeader: empty },
+    ...withData("competitions", { WebApiError: class extends Error {}, readAPI: async url => {
+      if (url.startsWith("/api/admin/official-awards/competitions?")) {
+        const params = new URL(url, "https://test.invalid").searchParams;
+        progress.push(Object.fromEntries(params));
+        return {
+          items: params.get("ids").split(",").map(id => ({ id, competitionYear: 2026, pending: 2, confirmed: 1, lastImport: null })),
+          drafts: params.has("draftsFor") ? [{ sourceLabel: "合成草稿", batchId: second.id, createdAt: "2026-01-02T00:00:00Z" }] : [], hasMore: false,
+        };
+      }
+      assert.equal(url, "/api/admin/competitions?projection=options");
+      reads++;
+      return { competitions };
+    } }),
+  }, { URLSearchParams }).default;
+  const render = async (params = {}) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve(params) }));
+  for (capabilities of [{}, { canReadOfficialAwards: false, officialAwardsCompetitionIds: null },
+    { canReadOfficialAwards: true }, { canReadOfficialAwards: true, officialAwardsCompetitionIds: [] }]) {
+    await assert.rejects(render(), /errors\/forbidden/);
+  }
+  assert.equal(reads, 0);
+  capabilities = { canReadOfficialAwards: true, officialAwardsCompetitionIds: [second.id] };
+  const scoped = await render({ pageSize: "1" });
+  assert.ok(scoped.includes(`href="/admin/official-awards/competitions/${second.id}"`));
+  assert.match(scoped, /共 1 场赛事/);
+  assert.ok(!scoped.includes(first.id) && !scoped.includes(first.title));
+  assert.doesNotMatch(scoped, /导入名单|继续草稿/);
+  assert.match(scoped, /已确认 1 项 · 待处理 2 行/);
+  assert.deepEqual(progress, [{ ids: second.id }]);
+  capabilities.canManageOfficialAwards = true;
+  assert.doesNotMatch(await render({ draftsFor: first.id }), /合成草稿/);
+  const managed = await render({ draftsFor: second.id, draftPage: "2" });
+  assert.match(managed, /导入名单/); assert.match(managed, /合成草稿/);
+  assert.deepEqual(progress.at(-1), { ids: second.id, draftsFor: second.id, page: "2" });
+  assert.match(await render({ q: first.title }), /没有匹配的赛事/);
+  capabilities.officialAwardsCompetitionIds = null;
+  assert.match(await render(), /共 2 场赛事/);
+  assert.match(await render({ pageSize: "1", page: "2" }), /数据竞赛/);
+  competitions = [first, { ...second, title: first.title }];
+  assert.ok((await render({ pageSize: "1" })).includes("赛事 ID · " + first.id));
+  capabilities.officialAwardsCompetitionIds = [first.id];
+  assert.doesNotMatch(await render(), /赛事 ID/);
+  competitions = [];
+  assert.match(await render(), /暂无可查看的赛事/);
+  competitions = [{ id: "invalid", title: "错误数据" }];
+  assert.match(await render(), /赛事列表加载失败/);
 });
 
 test("moderation, club management and public lists restore the same dates without changing the wire data", async () => {

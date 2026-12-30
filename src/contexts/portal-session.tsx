@@ -14,6 +14,11 @@ const PortalSessionContext = createContext<PortalSession>(initialSession);
 
 export function usePortalSession() { return useContext(PortalSessionContext); }
 
+export function HideForTeacher({ children }: { children: React.ReactNode }) {
+  const { navbarUser } = usePortalSession();
+  return navbarUser?.role === "teacher_user" ? null : children;
+}
+
 export function PortalSessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<PortalSession>(initialSession);
   const pathname = usePathname();

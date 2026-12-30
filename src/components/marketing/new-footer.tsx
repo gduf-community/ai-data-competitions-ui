@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Logo } from "@/components/logo";
+import { HideForTeacher } from "@/contexts/portal-session";
 import { DashedLine } from "@/components/ui/dashed-line";
 
 export function NewFooter({ separated = true }: { separated?: boolean }) {
@@ -42,9 +43,11 @@ export function NewFooter({ separated = true }: { separated?: boolean }) {
               <Link href="/team" className="transition hover:text-foreground">
                 网站团队
               </Link>
-              <Link href="/me" className="transition hover:text-foreground">
-                个人中心
-              </Link>
+              <HideForTeacher>
+                <Link href="/me" className="transition hover:text-foreground">
+                  个人中心
+                </Link>
+              </HideForTeacher>
             </div>
           </div>
 

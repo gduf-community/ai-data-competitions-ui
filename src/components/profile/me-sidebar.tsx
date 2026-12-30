@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { User, FileSpreadsheet, Trophy, Award, BookOpen, Users, MessageCircle } from "lucide-react";
+import { User, FileSpreadsheet, Trophy, Award, BookOpen, Users, MessageCircle, Medal } from "lucide-react";
 import { useMessaging } from "@/components/messaging/session";
 
 import { cn } from "@/lib/utils";
@@ -14,6 +14,7 @@ const items = [
   { href: "/me/teams", label: "我的队伍", icon: Users },
   { href: "/me/applications", label: "我的报名", icon: FileSpreadsheet },
   { href: "/me/achievements", label: "我的证书", icon: Award },
+  { href: "/me/official-awards", label: "官方获奖", icon: Medal },
   { href: "/me/experiences", label: "经验文章", icon: BookOpen },
   { href: "/me/hall-of-fame", label: "名人堂展示", icon: Trophy },
 ];

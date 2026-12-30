@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
 import { TeamCard } from "@/components/teams/team-card";
+import { HideForTeacher } from "@/contexts/portal-session";
 import { WebApiError } from "@/lib/web-api";
 import { getTeamDirectory } from "@/lib/data/teams";
 
@@ -42,7 +43,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
       eyebrow="Teams"
       title="队伍广场"
       description="这里只展示正在招募且有空位的队伍。队长通过申请后，你就成为正式成员。"
-      actions={<Button asChild className="min-h-11"><Link href="/me/teams">我的队伍 / 创建队伍</Link></Button>}
+      actions={<HideForTeacher><Button asChild className="min-h-11"><Link href="/me/teams">我的队伍 / 创建队伍</Link></Button></HideForTeacher>}
     />
     {!result.enabled && <Card role="status" className="p-4">组队暂未开放，已加入的队伍可在「我的队伍」中查看。</Card>}
     <Card asChild className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]">

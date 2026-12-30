@@ -98,6 +98,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
   const awaitingSession = status === "loading" && resolvedUser === undefined;
   const isCompact = pathname !== "/" || hasScrolled;
   const showAdminEntry = resolvedUser ? canAccessAdmin(resolvedUser.role) : false;
+  const showPersonalEntry = resolvedUser && resolvedUser.role !== "teacher_user";
 
   useEffect(() => {
     if (pathname !== "/") return;
@@ -201,14 +202,14 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                 </span>
               </div>
 
-              <Button
+              {showPersonalEntry && <Button
                 variant="ghost"
                 size="sm"
                 asChild
                 className={cn("rounded-full", isCompact ? "text-[11px]" : "text-xs")}
               >
                 <Link href="/me">个人中心</Link>
-              </Button>
+              </Button>}
 
               {showAdminEntry && (
                 <Button
@@ -284,7 +285,7 @@ export function NewNavbar({ currentUser }: NewNavbarProps) {
                   onClick={() => setMobileMenuOpen(false)}
                 />
               ))}
-              {resolvedUser && <Link
+              {showPersonalEntry && <Link
                 href="/me"
                 className="text-base font-medium text-foreground"
                 aria-current={

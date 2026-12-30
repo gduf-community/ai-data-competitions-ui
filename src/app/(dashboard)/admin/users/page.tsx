@@ -14,8 +14,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  NativeSelect,
   Select,
   SelectContent,
   SelectItem,
@@ -24,7 +26,6 @@ import {
 } from "@/components/ui/select";
 import {
   assignableUserRoles,
-  describeRolePermissions,
   getRoleColorClass,
   getRoleLabel,
   type AssignableUserRole,
@@ -40,13 +41,6 @@ type UserStatus = "active" | "pending_verification" | "disabled";
 interface CompetitionOption {
   id: string;
   title: string;
-}
-
-interface RoleCatalogItem {
-  role: AssignableUserRole;
-  label: string;
-  colorClass: string;
-  description: string;
 }
 
 interface AdminRoleAssignmentRecord {
@@ -75,7 +69,16 @@ interface PagePermissions {
   canSearchExactEmail: boolean;
 }
 
+const profileFields = [
+  ["name", "姓名", 100], ["nickname", "昵称", 100], ["studentNo", "学号", 9],
+  ["college", "学院", 120], ["major", "专业", 120], ["grade", "年级", 64],
+  ["className", "班级", 120], ["phone", "手机号", 64], ["birthday", "生日", 10],
+] as const;
+
+type BasicProfile = Record<typeof profileFields[number][0], string> & { gender: "male" | "female" | "other" | null };
+
 interface EditFormState {
+  profile: BasicProfile;
   status: UserStatus;
   roles: AssignableUserRole[];
   competitionIds: string[];
@@ -88,16 +91,16 @@ const statusLabel: Record<UserStatus, string> = {
 };
 
 const defaultEditFormState: EditFormState = {
+  profile: { name: "", nickname: "", studentNo: "", college: "", major: "", grade: "", className: "", phone: "", birthday: "", gender: null },
   status: "active",
   roles: ["student_user"],
   competitionIds: [],
 };
 
-const roleCatalog: RoleCatalogItem[] = assignableUserRoles.map((role) => ({
+const roleCatalog = assignableUserRoles.map((role) => ({
   role,
   label: getRoleLabel(role),
   colorClass: getRoleColorClass(role),
-  description: describeRolePermissions(role),
 }));
 
 function formatExpiryLabel(value: string | null) {
@@ -113,14 +116,15 @@ function formatExpiryLabel(value: string | null) {
 
 export default function AdminUsersPage() {
   const { user, status } = usePortalSession();
-  const [ownerId, setOwnerId] = useState(user?.id);
-  // Keep an edit through a focus refresh, but never carry it into another account.
-  if (user && ownerId !== user.id) setOwnerId(user.id);
+  const identity = user && JSON.stringify([user.id, user.capabilities?.canManageUserRoles, user.roles]);
+  const [owner, setOwner] = useState(identity);
+  // Preserve edits across a focus refresh only if the account and its permissions stay the same.
+  if (identity && owner !== identity) setOwner(identity);
   if (status === "error") return <p role="alert">暂时无法确认登录账号，请刷新后重试。</p>;
   if (status === "ready" && !user?.capabilities?.canReadUserManagement) {
     return <p role="alert">{user ? "无权访问用户管理。" : "请重新登录。"}</p>;
   }
-  return <UserManagement key={ownerId} active={status === "ready"} />;
+  return <UserManagement key={owner} active={status === "ready"} />;
 }
 
 function UserManagement({ active }: { active: boolean }) {
@@ -135,7 +139,9 @@ function UserManagement({ active }: { active: boolean }) {
   const permissions = page?.permissions ?? { canManageRoles: false, canDeleteUsers: false, canSearchExactEmail: false };
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [initialForm, setInitialForm] = useState<EditFormState>(defaultEditFormState);
   const [formState, setFormState] = useState<EditFormState>(defaultEditFormState);
   const [keyword, setKeyword] = useState("");
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
@@ -183,7 +189,7 @@ function UserManagement({ active }: { active: boolean }) {
 
   if (!active) return <LoadingStatus>正在确认登录账号…</LoadingStatus>;
 
-  function reportWriteError(error: unknown, fallback: string) {
+  function reportRequestError(error: unknown, fallback: string) {
     if (error instanceof HttpRequestError && [401, 403].includes(error.status)) {
       setPage(undefined);
       cancelEdit();
@@ -192,10 +198,8 @@ function UserManagement({ active }: { active: boolean }) {
     toast.error(error instanceof Error ? error.message : fallback);
   }
 
-  function startEdit(user: AdminUserRecord) {
-    if (!permissions.canManageRoles) {
-      return;
-    }
+  async function startEdit(user: AdminUserRecord) {
+    if (!permissions.canManageRoles || submitting || loadingProfile) return;
 
     const competitionIds = user.roleAssignments
       .filter(
@@ -216,16 +220,28 @@ function UserManagement({ active }: { active: boolean }) {
       ),
     );
 
-    setEditingUserId(user.id);
-    setFormState({
-      status: user.status,
-      roles: roles.length > 0 ? roles : ["student_user"],
-      competitionIds,
-    });
+    cancelEdit();
+    setLoadingProfile(true);
+    try {
+      const payload = await requestJSON<{ profile: BasicProfile }>(`/api/admin/users/${user.id}`, { cache: "no-store" });
+      if (!payload.profile) throw new Error("读取用户资料失败");
+      const initial: EditFormState = {
+        profile: payload.profile, status: user.status,
+        roles: roles.length > 0 ? roles : ["student_user"], competitionIds,
+      };
+      setEditingUserId(user.id);
+      setInitialForm(initial);
+      setFormState(initial);
+    } catch (error) {
+      reportRequestError(error, "读取用户资料失败");
+    } finally {
+      setLoadingProfile(false);
+    }
   }
 
   function cancelEdit() {
     setEditingUserId(null);
+    setInitialForm(defaultEditFormState);
     setFormState(defaultEditFormState);
   }
 
@@ -244,8 +260,27 @@ function UserManagement({ active }: { active: boolean }) {
     });
   }
 
+  const isTeacher = formState.roles.includes("teacher_user");
+  const profileChanges = Object.entries(formState.profile)
+    .filter(([field, value]) => value !== initialForm.profile[field as keyof BasicProfile]);
+  const rolesChanged = formState.roles.length !== initialForm.roles.length ||
+    formState.roles.some(role => !initialForm.roles.includes(role)) ||
+    formState.competitionIds.length !== initialForm.competitionIds.length ||
+    formState.competitionIds.some(id => !initialForm.competitionIds.includes(id));
+  const statusChanged = formState.status !== initialForm.status;
+  const hasChanges = rolesChanged || statusChanged || profileChanges.length > 0;
+
   async function submitEdit() {
-    if (!editingUserId || !permissions.canManageRoles) return;
+    if (!editingUserId || !permissions.canManageRoles || submitting || !hasChanges) return;
+    if (!formState.profile.name.trim()) {
+      toast.error("姓名不能为空");
+      return;
+    }
+    const { studentNo } = formState.profile;
+    if (studentNo !== initialForm.profile.studentNo && studentNo && !/^[A-Za-z0-9]{9}$/.test(studentNo)) {
+      toast.error("学号须为恰好9位字母或数字");
+      return;
+    }
 
     if (formState.roles.includes("competition_admin") && formState.competitionIds.length === 0) {
       toast.error("比赛管理员必须至少指定一个比赛作用域");
@@ -271,14 +306,18 @@ function UserManagement({ active }: { active: boolean }) {
 
       await requestJSON(`/api/admin/users/${editingUserId}`, {
         method: "PATCH",
-        json: { status: formState.status, roleAssignments },
+        json: {
+          profile: profileChanges.length ? Object.fromEntries(profileChanges) : undefined,
+          status: statusChanged ? formState.status : undefined,
+          roleAssignments: rolesChanged ? roleAssignments : undefined,
+        },
       });
 
       toast.success("用户信息已更新");
       cancelEdit();
       reloadUsers();
     } catch (error) {
-      reportWriteError(error, "更新用户失败");
+      reportRequestError(error, "更新用户失败");
     } finally {
       setSubmitting(false);
     }
@@ -294,7 +333,7 @@ function UserManagement({ active }: { active: boolean }) {
       });
       reloadUsers();
       toast.success("社团授权已更新");
-    } catch (error) { reportWriteError(error, "社团授权更新失败"); }
+    } catch (error) { reportRequestError(error, "社团授权更新失败"); }
     finally { setSubmitting(false); }
   }
 
@@ -323,7 +362,7 @@ function UserManagement({ active }: { active: boolean }) {
       toast.success(payload.message ?? "用户已删除");
       reloadUsers();
     } catch (error) {
-      reportWriteError(error, "删除用户失败");
+      reportRequestError(error, "删除用户失败");
     } finally {
       setSubmitting(false);
     }
@@ -391,7 +430,7 @@ function UserManagement({ active }: { active: boolean }) {
         <div className="flex flex-wrap gap-2">
           {row.original.status === "active" && <ContactButton source={{ kind: "admin", id: row.original.id }} />}
           {permissions.canManageRoles ? (
-            <Button variant="outline" size="sm" onClick={() => startEdit(row.original)}>
+            <Button variant="outline" size="sm" disabled={loadingProfile || submitting} onClick={() => void startEdit(row.original)}>
               编辑
             </Button>
           ) : null}
@@ -420,35 +459,52 @@ function UserManagement({ active }: { active: boolean }) {
         <PageHeader
           eyebrow="用户管理"
           title="用户与权限组"
-          description="支持同一用户配置多项权限；安全权限可只读访问本页并执行用户删除。"
         />
         {submitting ? <LoadingStatus>正在更新用户…</LoadingStatus> : null}
 
-        <Card className="border-border/70">
-          <CardHeader>
-            <CardTitle>权限说明</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {roleCatalog.map((item) => (
-              <div key={item.role} className="rounded-xl border border-border/60 p-4">
-                <Badge variant="outline" className={item.colorClass}>
-                  {item.label}
-                </Badge>
-                <p className="mt-3 text-sm text-muted-foreground">{item.description}</p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        {loadingProfile ? <LoadingStatus>正在读取用户资料…</LoadingStatus> : null}
 
         {editingUserId && permissions.canManageRoles ? (
           <Card className="border-border/70">
             <CardHeader>
               <CardTitle key={editingUserId} ref={focusEditorTitle} tabIndex={-1} className="scroll-mt-24" role="heading" aria-level={2}>
-                编辑用户权限
+                编辑用户 · {initialForm.profile.name}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="space-y-2">
+              <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3" disabled={submitting}>
+                <legend className="mb-3 text-sm font-medium">个人基本资料</legend>
+                {profileFields.map(([field, label, maxLength]) => (
+                  <div key={field} className="min-w-0 space-y-2">
+                    <Label htmlFor={`profile-${field}`}>{label}</Label>
+                    <Input
+                      id={`profile-${field}`}
+                      type={field === "birthday" ? "date" : field === "phone" ? "tel" : "text"}
+                      autoComplete="off"
+                      required={field === "name"}
+                      maxLength={maxLength}
+                      value={formState.profile[field]}
+                      onChange={event => {
+                        const value = event.target.value;
+                        setFormState(prev => ({ ...prev, profile: { ...prev.profile, [field]: value } }));
+                      }}
+                    />
+                  </div>
+                ))}
+                <div className="space-y-2">
+                  <Label htmlFor="profile-gender">性别</Label>
+                  <NativeSelect id="profile-gender" value={formState.profile.gender ?? ""} onChange={event => {
+                    const gender = (event.target.value || null) as BasicProfile["gender"];
+                    setFormState(prev => ({ ...prev, profile: { ...prev.profile, gender } }));
+                  }}>
+                    <option value="">未填写</option>
+                    <option value="male">男</option>
+                    <option value="female">女</option>
+                    <option value="other">其他</option>
+                  </NativeSelect>
+                </div>
+              </fieldset>
+              {!isTeacher && <div className="space-y-2">
                 <Label>社团授权（单独保存，不改变平台或比赛权限）</Label>
                 <div className="grid gap-2 md:grid-cols-2">
                   {clubsData.map(club => {
@@ -459,7 +515,7 @@ function UserManagement({ active }: { active: boolean }) {
                     </label>;
                   })}
                 </div>
-              </div>
+              </div>}
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-2">
                   <Label>账号状态</Label>
@@ -480,7 +536,7 @@ function UserManagement({ active }: { active: boolean }) {
                   </Select>
                 </div>
 
-                <div className="min-w-0 space-y-2 md:col-span-2">
+                {formState.roles.includes("competition_admin") && <div className="min-w-0 space-y-2 md:col-span-2">
                   <Label>比赛作用域（可多选）</Label>
                   <div className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto rounded-xl border border-border/60 p-3 md:grid-cols-2 xl:grid-cols-3">
                     {competitions.length === 0 ? (
@@ -497,7 +553,7 @@ function UserManagement({ active }: { active: boolean }) {
                           >
                             <Checkbox
                               checked={checked}
-                              disabled={!formState.roles.includes("competition_admin")}
+                              disabled={submitting}
                               onCheckedChange={(value) => {
                                 setFormState((prev) => ({
                                   ...prev,
@@ -513,11 +569,10 @@ function UserManagement({ active }: { active: boolean }) {
                       })
                     )}
                   </div>
-                  {formState.roles.includes("competition_admin") &&
-                  formState.competitionIds.length === 0 ? (
+                  {formState.competitionIds.length === 0 ? (
                     <p className="text-xs text-amber-600">请至少选择一个比赛</p>
                   ) : null}
-                </div>
+                </div>}
               </div>
 
               <div className="space-y-3">
@@ -525,22 +580,18 @@ function UserManagement({ active }: { active: boolean }) {
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                   {roleCatalog.map((item) => {
                     const checked = formState.roles.includes(item.role);
+                    if (isTeacher && !checked) return null;
                     return (
                       <label
                         key={item.role}
-                        className="flex items-start gap-3 rounded-xl border border-border/60 p-4"
+                        className="flex items-center gap-3 rounded-lg border border-border/60 p-3"
                       >
                         <Checkbox
                           checked={checked}
+                          disabled={submitting || isTeacher || item.role === "teacher_user"}
                           onCheckedChange={(value) => toggleRole(item.role, value === true)}
-                          className="mt-1"
                         />
-                        <div className="space-y-2">
-                          <Badge variant="outline" className={item.colorClass}>
-                            {item.label}
-                          </Badge>
-                          <p className="text-sm text-muted-foreground">{item.description}</p>
-                        </div>
+                        <Badge variant="outline" className={item.colorClass}>{item.label}</Badge>
                       </label>
                     );
                   })}
@@ -548,7 +599,7 @@ function UserManagement({ active }: { active: boolean }) {
               </div>
 
               <div className="flex flex-wrap gap-3">
-                <Button loading={submitting} onClick={submitEdit} disabled={submitting}>
+                <Button loading={submitting} onClick={submitEdit} disabled={submitting || !hasChanges}>
                   {submitting ? "保存中..." : "保存"}
                 </Button>
                 <Button variant="outline" onClick={cancelEdit} disabled={submitting}>

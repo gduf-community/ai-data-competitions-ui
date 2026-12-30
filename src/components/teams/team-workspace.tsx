@@ -40,6 +40,7 @@ export function TeamRegistrationFields({ advisorsRequired, maxAdvisors }: { advi
   return <div className="min-w-0 space-y-4">
     <FormField control={form.control} name="statement" render={({ field }) => <FormItem><FormLabel>报名说明</FormLabel><FormControl><Textarea {...field} maxLength={10000} /></FormControl><FormMessage /></FormItem>} />
     <div className="space-y-3"><h3 className="font-semibold">指导老师{advisorsRequired ? "（必填）" : "（可选）"}</h3>
+      {advisors.fields.length > 0 && <p className="text-sm text-muted-foreground">填写老师的注册邮箱，正式报名时会自动关联教师账号。未注册的老师可直接填写常用邮箱。</p>}
       {advisors.fields.map((advisor, index) => <fieldset key={advisor.id} className="grid min-w-0 gap-3 rounded-lg border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm">指导老师 {index + 1}</legend>
         <FormTextField control={form.control} name={`advisors.${index}.name`} label="姓名" />
