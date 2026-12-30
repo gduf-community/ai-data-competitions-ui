@@ -67,6 +67,19 @@ test("dashboard sidebar immediately drops the previous profile and menu capabili
   assert.equal(render(), html);
 });
 
+test("security layout uses the server capability including secondary roles, never the primary role alone", async () => {
+  let user = { id: "admin", role: "business_admin", roles: ["business_admin", "security_admin"], capabilities: { canManageSecurityCenter: true } };
+  const layout = evaluate("src/app/(dashboard)/admin/security/layout.tsx", {
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "@/lib/web-session": { getSessionUser: async () => user },
+  }).default;
+  assert.equal(renderToStaticMarkup(await layout({ children: "allowed" })), "allowed");
+  user = { id: "changed", role: "super_admin", capabilities: { canManageSecurityCenter: false } };
+  await assert.rejects(layout({ children: "denied" }), /admin/);
+  delete user.capabilities;
+  await assert.rejects(layout({ children: "denied" }), /admin/);
+});
+
 test("official awards entry restricts competition options before search, paging and rendering", async () => {
   const first = { id: "10000000-0000-4000-8000-000000000001", title: "数学竞赛" };
   const second = { id: "10000000-0000-4000-8000-000000000002", title: "数据竞赛" };
@@ -90,7 +103,7 @@ test("official awards entry restricts competition options before search, paging 
           drafts: params.has("draftsFor") ? [{ sourceLabel: "合成草稿", batchId: second.id, createdAt: "2026-01-02T00:00:00Z" }] : [], hasMore: false,
         };
       }
-      assert.equal(url, "/api/admin/competitions?projection=options");
+      assert.equal(url, "/api/admin/competitions?projection=official-awards");
       reads++;
       return { competitions };
     } }),
@@ -456,6 +469,24 @@ test("client notification enhancement preserves user-scoped storage and the read
   dispose();
   state.mergeReadNoticeIdsFromServer(["new"], "user-1");
   assert.equal(updates, 1);
+});
+
+test("notice reads survive blocked storage, sync by account and recover on the next write", () => {
+  let denied = true;
+  const storage = new Map(), requests = [];
+  const state = evaluate("src/lib/notice-read-state.ts", {
+    "@/lib/http-client": { requestJSON: async (_, options) => requests.push(options.json.expectedUserId) },
+    "@/lib/safe-storage": { getSafeStorageItem: key => storage.get(key) ?? null,
+      setSafeStorageItem: (key, value) => { if (denied) return false; storage.set(key, value); return true; } },
+  }, { window: new EventTarget(), Event });
+  state.markNoticeRead("first", "a");
+  state.mergeReadNoticeIdsFromServer(["second"], "a");
+  assert.deepEqual(requests, ["a"]);
+  assert.equal(state.getReadNoticeSnapshot("a"), '["first","second"]');
+  assert.equal(state.getReadNoticeSnapshot("b"), null);
+  denied = false;
+  state.markNoticeRead("third", "a");
+  assert.equal(storage.get("read_notice_ids:a"), '["first","second","third"]');
 });
 
 test("late server read snapshots cannot undo local reads or cross user boundaries", () => {

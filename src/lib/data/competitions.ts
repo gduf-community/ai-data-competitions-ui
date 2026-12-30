@@ -23,11 +23,11 @@ export function searchCompetitions(search: SearchQuery, status: CompetitionStatu
 }
 
 export async function listOfficialAwardCompetitions(competitionIds: string[] | null) {
-  const payload = await readAPI<unknown>("/api/admin/competitions?projection=options");
+  const payload = await readAPI<unknown>("/api/admin/competitions?projection=official-awards");
   const { competitions } = z.object({
     competitions: z.array(z.object({ id: z.uuid(), title: z.string().trim().min(1) })),
   }).parse(payload);
-  // 管理台可能还有其他角色授予的赛事，不能把这些选项直接交给浏览器。
+  // 授权可能在会话与选项请求之间变化，页面只展示两次都允许的赛事。
   if (competitionIds === null) return competitions;
   const allowed = new Set(competitionIds);
   return competitions.filter(item => allowed.has(item.id));

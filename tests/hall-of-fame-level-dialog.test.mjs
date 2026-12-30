@@ -63,6 +63,16 @@ const original = {
   memberStatus: "serving", displayOrder: 0, tag: "", bio: "",
 };
 
+test("the private note field explains when the public biography is hidden", t => {
+  const view = render(h(HallOfFameEditDialog, {
+    open: true, entry: original, onOpenChange() {}, onSaved() {},
+  }));
+  t.after(() => view.unmount());
+  const field = view.getByLabelText("管理员备注（内部）");
+  const hint = field.ownerDocument.getElementById(field.getAttribute("aria-describedby"));
+  assert.match(hint.textContent, /公开页面和搜索会隐藏简介/);
+});
+
 async function openConflictedEdit(t, latest) {
   const promote = t.mock.fn();
   t.mock.method(globalThis, "fetch", async (url, init) => {

@@ -50,9 +50,19 @@ export function parseReadNoticeIds(raw: string | null) {
   }
 }
 
+// 缓存被禁用或配额不足时，保留当前页面内按账号隔离的快照。
+const pendingSnapshots = new Map<string, string>();
+
+function saveSnapshot(key: string, ids: string[]) {
+  const snapshot = JSON.stringify(ids);
+  if (setSafeStorageItem(key, snapshot)) pendingSnapshots.delete(key);
+  else pendingSnapshots.set(key, snapshot);
+  notifyUpdated();
+}
+
 export function getReadNoticeSnapshot(userId?: string | null) {
   const key = getReadStateKey(userId);
-  return key ? getSafeStorageItem(key) : null;
+  return key ? pendingSnapshots.get(key) ?? getSafeStorageItem(key) : null;
 }
 
 export function getReadNoticeIds(userId?: string | null) {
@@ -67,8 +77,7 @@ export function markNoticeRead(id: string, userId?: string | null) {
   const current = new Set(getReadNoticeIds(expectedUserId));
   if (!current.has(id)) {
     current.add(id);
-    if (!setSafeStorageItem(key, JSON.stringify([...current]))) return;
-    notifyUpdated();
+    saveSnapshot(key, [...current]);
   }
   void requestJSON("/api/me/notices/read", {
     method: "POST", json: { noticeIds: [id], expectedUserId }, keepalive: true,
@@ -83,7 +92,5 @@ export function mergeReadNoticeIdsFromServer(
   if (!key) return;
   // Read state is append-only. An older GET can finish after a local read/POST.
   const normalized = [...new Set([...getReadNoticeIds(userId), ...ids.filter(Boolean)])];
-  if (setSafeStorageItem(key, JSON.stringify(normalized))) {
-    notifyUpdated();
-  }
+  saveSnapshot(key, normalized);
 }

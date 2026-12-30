@@ -60,6 +60,7 @@ interface AdminUserRecord {
   college: string;
   status: UserStatus;
   primaryRole: UserRole;
+  canReplaceRoles?: boolean;
   roleAssignments: AdminRoleAssignmentRecord[];
 }
 
@@ -261,6 +262,8 @@ function UserManagement({ active }: { active: boolean }) {
   }
 
   const isTeacher = formState.roles.includes("teacher_user");
+  const editingUser = users.find(user => user.id === editingUserId);
+  const fixedRoles = isTeacher || editingUser?.canReplaceRoles === false;
   const profileChanges = Object.entries(formState.profile)
     .filter(([field, value]) => value !== initialForm.profile[field as keyof BasicProfile]);
   const rolesChanged = formState.roles.length !== initialForm.roles.length ||
@@ -508,7 +511,7 @@ function UserManagement({ active }: { active: boolean }) {
                 <Label>社团授权（单独保存，不改变平台或比赛权限）</Label>
                 <div className="grid gap-2 md:grid-cols-2">
                   {clubsData.map(club => {
-                    const grant = users.find(user => user.id === editingUserId)?.roleAssignments.find(item => item.scopeType === "club" && item.clubSlug === club.id);
+                    const grant = editingUser?.roleAssignments.find(item => item.scopeType === "club" && item.clubSlug === club.id);
                     return <label key={club.id} className="flex items-center gap-2 rounded-lg border p-3 text-sm">
                       <Checkbox checked={Boolean(grant)} disabled={submitting} onCheckedChange={() => void changeClubAssignment(club.id, grant)} />
                       {club.name}{grant?.expiresAt ? `（到期 ${new Date(grant.expiresAt).toLocaleString()}）` : ""}
@@ -553,7 +556,7 @@ function UserManagement({ active }: { active: boolean }) {
                           >
                             <Checkbox
                               checked={checked}
-                              disabled={submitting}
+                              disabled={submitting || fixedRoles}
                               onCheckedChange={(value) => {
                                 setFormState((prev) => ({
                                   ...prev,
@@ -577,6 +580,7 @@ function UserManagement({ active }: { active: boolean }) {
 
               <div className="space-y-3">
                 <Label>权限组</Label>
+                {fixedRoles && !isTeacher && <p className="text-sm text-muted-foreground">该账号含限定赛事或旧版赋权，仅可单独修改资料和状态。</p>}
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                   {roleCatalog.map((item) => {
                     const checked = formState.roles.includes(item.role);
@@ -588,7 +592,7 @@ function UserManagement({ active }: { active: boolean }) {
                       >
                         <Checkbox
                           checked={checked}
-                          disabled={submitting || isTeacher || item.role === "teacher_user"}
+                          disabled={submitting || fixedRoles || item.role === "teacher_user"}
                           onCheckedChange={(value) => toggleRole(item.role, value === true)}
                         />
                         <Badge variant="outline" className={item.colorClass}>{item.label}</Badge>

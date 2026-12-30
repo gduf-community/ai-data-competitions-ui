@@ -39,18 +39,6 @@ interface NewNavbarProps {
   currentUser?: PortalCurrentUser | null;
 }
 
-function canAccessAdmin(role: UserRole) {
-  return (
-    role === "super_admin" ||
-    role === "competition_admin" ||
-    role === "security_admin" ||
-    role === "business_admin" ||
-    role === "analytics_viewer" ||
-    role === "temporary_admin" ||
-    role === "supervisor"
-  );
-}
-
 function NavLink({
   href,
   label,
@@ -90,14 +78,14 @@ function NavLink({
 
 export function NewNavbar({ currentUser }: NewNavbarProps) {
   const pathname = usePathname();
-  const { navbarUser, status } = usePortalSession();
+  const { user, navbarUser, status } = usePortalSession();
   const [hasScrolled, setHasScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const resolvedUser = navbarUser === undefined ? currentUser : navbarUser;
   const awaitingSession = status === "loading" && resolvedUser === undefined;
   const isCompact = pathname !== "/" || hasScrolled;
-  const showAdminEntry = resolvedUser ? canAccessAdmin(resolvedUser.role) : false;
+  const showAdminEntry = user?.capabilities?.canAccessDashboard === true;
   const showPersonalEntry = resolvedUser && resolvedUser.role !== "teacher_user";
 
   useEffect(() => {

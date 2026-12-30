@@ -91,7 +91,7 @@ test("preview strips plaintext identifiers, errors never echo source and navigat
   assert.throws(() => savedBatchPath({ competitionId, batchId }, batchId), /赛事不一致/);
 });
 
-async function mountWizard(t) {
+async function mountWizard(t, withSession = false) {
   const dom = new JSDOM("<!doctype html><body></body>", { url: "http://localhost/admin/official-awards/import", pretendToBeVisual: true });
   const win = dom.window;
   win.SVGElement.prototype.getTotalLength = () => 1;
@@ -106,8 +106,13 @@ async function mountWizard(t) {
     requests.push({ url, init });
     return new Promise(resolve => pending.push(resolve));
   });
+  const wizard = h(OfficialAwardImportWizard, { initialCompetitionId: competitionId, competitions: [{ id: competitionId, title: "合成赛事" }] });
+  const { PortalSessionProvider } = await import("@/contexts/portal-session");
+  const { AwardSession } = await import("@/components/admin/official-awards/award-session");
   const view = render(h(AppRouterContext.Provider, { value: { replace: path => paths.push(path) } },
-    h(OfficialAwardImportWizard, { initialCompetitionId: competitionId, competitions: [{ id: competitionId, title: "合成赛事" }] })));
+    withSession ? h(PortalSessionProvider, null, h(AwardSession, {
+      ownerId: "first", competitionIds: [competitionId], canManage: true,
+    }, wizard)) : wizard));
   t.after(() => { view.unmount(); win.close(); });
   const click = label => fireEvent.click(view.getByRole("button", { name: label }));
   const fill = (label, value) => fireEvent.change(view.getByLabelText(label), { target: { value } });
@@ -203,3 +208,24 @@ test("manual team edits retain both members and a late write cannot redirect an 
   await finish({ competitionId, batchId }, 201);
   assert.deepEqual(paths, []);
 });
+
+for (const change of ["account", "scope", "read-only"]) {
+  test("award workspace preserves same-account input and clears it after a change of " + change, async t => {
+    const { view, fill, finish, fireEvent } = await mountWizard(t, true);
+    const capabilities = { canReadOfficialAwards: true, canManageOfficialAwards: true, officialAwardsCompetitionIds: [competitionId] };
+    const user = { id: "first", capabilities };
+    await finish({ user });
+    fill("来源说明", "合成名单");
+    fireEvent.focus(window);
+    assert.ok(view.queryByText("正在确认账号…"));
+    await finish({ user });
+    assert.equal(view.getByLabelText("来源说明").value, "合成名单");
+    fireEvent.focus(window);
+    if (change === "account") user.id = "second";
+    if (change === "scope") capabilities.officialAwardsCompetitionIds = [batchId];
+    if (change === "read-only") capabilities.canManageOfficialAwards = false;
+    await finish({ user });
+    assert.equal(view.queryByDisplayValue("合成名单"), null);
+    assert.match(view.getByRole("alert").textContent, /重新加载/);
+  });
+}
