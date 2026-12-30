@@ -458,6 +458,24 @@ test("client notification enhancement preserves user-scoped storage and the read
   assert.equal(updates, 1);
 });
 
+test("notice reads survive blocked storage, sync by account and recover on the next write", () => {
+  let denied = true;
+  const storage = new Map(), requests = [];
+  const state = evaluate("src/lib/notice-read-state.ts", {
+    "@/lib/http-client": { requestJSON: async (_, options) => requests.push(options.json.expectedUserId) },
+    "@/lib/safe-storage": { getSafeStorageItem: key => storage.get(key) ?? null,
+      setSafeStorageItem: (key, value) => { if (denied) return false; storage.set(key, value); return true; } },
+  }, { window: new EventTarget(), Event });
+  state.markNoticeRead("first", "a");
+  state.mergeReadNoticeIdsFromServer(["second"], "a");
+  assert.deepEqual(requests, ["a"]);
+  assert.equal(state.getReadNoticeSnapshot("a"), '["first","second"]');
+  assert.equal(state.getReadNoticeSnapshot("b"), null);
+  denied = false;
+  state.markNoticeRead("third", "a");
+  assert.equal(storage.get("read_notice_ids:a"), '["first","second","third"]');
+});
+
 test("late server read snapshots cannot undo local reads or cross user boundaries", () => {
   const storage = new Map(), requests = [];
   const state = evaluate("src/lib/notice-read-state.ts", {
