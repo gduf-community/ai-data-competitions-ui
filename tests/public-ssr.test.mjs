@@ -54,6 +54,19 @@ test("dashboard sidebar immediately drops the previous profile and menu capabili
   assert.doesNotMatch(html, /用户管理|告警中心|old@example.org/);
 });
 
+test("security layout uses the server capability including secondary roles, never the primary role alone", async () => {
+  let user = { id: "admin", role: "business_admin", roles: ["business_admin", "security_admin"], capabilities: { canManageSecurityCenter: true } };
+  const layout = evaluate("src/app/(dashboard)/admin/security/layout.tsx", {
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "@/lib/web-session": { getSessionUser: async () => user },
+  }).default;
+  assert.equal(renderToStaticMarkup(await layout({ children: "allowed" })), "allowed");
+  user = { id: "changed", role: "super_admin", capabilities: { canManageSecurityCenter: false } };
+  await assert.rejects(layout({ children: "denied" }), /admin/);
+  delete user.capabilities;
+  await assert.rejects(layout({ children: "denied" }), /admin/);
+});
+
 test("official awards entry restricts competition options before search, paging and rendering", async () => {
   const first = { id: "10000000-0000-4000-8000-000000000001", title: "数学竞赛" };
   const second = { id: "10000000-0000-4000-8000-000000000002", title: "数据竞赛" };
@@ -77,7 +90,7 @@ test("official awards entry restricts competition options before search, paging 
           drafts: params.has("draftsFor") ? [{ sourceLabel: "合成草稿", batchId: second.id, createdAt: "2026-01-02T00:00:00Z" }] : [], hasMore: false,
         };
       }
-      assert.equal(url, "/api/admin/competitions?projection=options");
+      assert.equal(url, "/api/admin/competitions?projection=official-awards");
       reads++;
       return { competitions };
     } }),

@@ -236,11 +236,11 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 
 ## 管理台其他合同
 
-消费者：[admin 组件](../src/components/admin)、[后台页面](<../src/app/(dashboard)/admin>)；类型见 [types](../src/lib/types.ts)、[profiles](../src/lib/contracts/profiles.ts)、[analytics-types](../src/lib/admin/analytics-types.ts)。所有读取/操作均受 API 当前身份与范围控制。
+消费者：[admin 组件](../src/components/admin)、[后台页面](<../src/app/(dashboard)/admin>)；类型见 [types](../src/lib/types.ts)、[profiles](../src/lib/contracts/profiles.ts)、[analytics-types](../src/lib/admin/analytics-types.ts)。所有读取/操作均受 API 当前身份与范围控制。用户列表返回 `canReplaceRoles=false` 时禁用整组权限替换，仍允许按授权修改资料和状态。
 
 | 方法/路径 | 输入 | 响应/使用说明 |
 | --- | --- | --- |
-| GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`，选择器传 `projection=options`。POST 为比赛编辑器请求 | GET 摘要 `{competitions,total,page,pageSize}`，options 仅返回授权比赛的 id/title。POST `{competition}` |
+| GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`，普通选择器传 `projection=options`，官方名单单独传 `projection=official-awards`。POST 为比赛编辑器请求 | GET 摘要 `{competitions,total,page,pageSize}`，options 仅返回授权比赛的 id/title。POST `{competition}` |
 | GET / PATCH / DELETE `/api/admin/competitions/[id]` | PATCH 编辑请求、DELETE 无业务体 | GET/PATCH `{competition}`；删除成功后重载列表 |
 | GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `{users,total,page,pageSize,competitions,permissions,roles}`；用户权限、可分配角色按响应显示 |
 | GET `/api/admin/users/[id]` | 仅可编辑用户的管理员按人读取 | `{profile}` 包含姓名、昵称、性别、生日、学号、学院、专业、年级、班级和手机号。列表仍脱敏 |

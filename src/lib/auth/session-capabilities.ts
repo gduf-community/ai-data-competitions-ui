@@ -1,30 +1,15 @@
-import {
-  canAccessDashboard,
-  canManageSecurityCenter,
-  canManageUserRoles,
-  canReadAnalytics,
-  canReadBusinessManagement,
-  canReadRestrictedContentManagement,
-  canReadUserManagement,
-  isAdminRole,
-  type RoleCarrier,
-} from "@/lib/auth/authorization";
-
-export function getSessionCapabilities(user: RoleCarrier) {
-  return {
-    canAccessDashboard: canAccessDashboard(user),
-    canReadAnalytics: canReadAnalytics(user),
-    canReadBusinessManagement: canReadBusinessManagement(user),
-    canReadRestrictedContentManagement:
-      canReadRestrictedContentManagement(user),
-    canReadUserManagement: canReadUserManagement(user),
-    canManageUserRoles: canManageUserRoles(user),
-    canManageSecurityCenter: canManageSecurityCenter(user),
-    canManageCompetitions: isAdminRole(user),
-  };
-}
-
-export type SessionCapabilities = ReturnType<typeof getSessionCapabilities> & {
+// Wire contract for /api/me/session. The API computes capabilities from current grants.
+export type SessionCapabilities = {
+  canAccessDashboard: boolean;
+  canReadAnalytics: boolean;
+  canReadBusinessManagement: boolean;
+  canReadRestrictedContentManagement: boolean;
+  canReadUserManagement: boolean;
+  canManageUserRoles: boolean;
+  canManageSecurityCenter: boolean;
+  canManageCompetitions: boolean;
+  canReadRegistrationPII: boolean;
+  canExportRegistrationPII: boolean;
   canAccessClubManagement: boolean;
   canModerateClubContent: boolean;
   /**

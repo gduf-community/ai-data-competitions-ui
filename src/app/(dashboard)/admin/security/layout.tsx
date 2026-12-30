@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 
-import { canManageSecurityCenter } from "@/lib/auth/authorization";
 import { getSessionUser } from "@/lib/web-session";
 
 export default async function SecurityLayout({
@@ -13,7 +12,7 @@ export default async function SecurityLayout({
     redirect("/sign-in?callbackUrl=/admin/security");
   }
 
-  if (!canManageSecurityCenter({ role: sessionUser.role })) {
+  if (!("capabilities" in sessionUser) || sessionUser.capabilities?.canManageSecurityCenter !== true) {
     redirect("/admin");
   }
 

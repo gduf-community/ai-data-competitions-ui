@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 
-import { canReadUserManagement } from "@/lib/auth/authorization";
 import { getSessionUser } from "@/lib/web-session";
 
 export default async function AdminUsersLayout({
@@ -9,7 +8,7 @@ export default async function AdminUsersLayout({
   children: React.ReactNode;
 }) {
   const sessionUser = await getSessionUser();
-  if (!canReadUserManagement(sessionUser)) {
+  if (!("capabilities" in sessionUser) || sessionUser.capabilities?.canReadUserManagement !== true) {
     redirect("/errors/forbidden");
   }
 

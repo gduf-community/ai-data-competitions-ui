@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { usePortalSession } from "@/contexts/portal-session";
 import { Button } from "@/components/ui/button";
-import { canAccessDashboard } from "@/lib/auth/authorization";
 
 export function NewCta() {
   const { user, status } = usePortalSession();
@@ -19,7 +18,7 @@ export function NewCta() {
           {showApplications ? "查看我的报名" : "查看通知公告"}
         </Link>
       </Button>
-      {user && canAccessDashboard(user) && (
+      {user?.capabilities?.canAccessDashboard === true && (
         <Button size="lg" variant="ghost" asChild><Link href="/admin">进入管理台</Link></Button>
       )}
       {status === "ready" && !user && (
