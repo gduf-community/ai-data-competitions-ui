@@ -131,13 +131,13 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | POST `/api/auth/callback/credentials` | 由 `signIn('credentials', ...)` 发送凭据及 Auth.js CSRF | 沿用 Auth.js 登录/重定向协议，不手工保存服务 Token |
 | POST `/api/auth/signout` | 由 Auth.js signOut 发送 | 退出后使用当前页面的刷新/跳转逻辑 |
 | POST `/api/auth/register/send-code` | `{email}` | `{message}`；邮箱重复 409、发送限流 429；响应成功不等于真实邮箱投递已核验 |
-| POST `/api/auth/register` | `{name,studentId,college,className,grade,email,password,verificationCode}` | 201 `{user:{id,name,email}}`；学号 6–12 位字母/数字，验证码 6 位数字，密码至少 8 位且含字母/数字 |
-| POST `/api/auth/register/teacher` | `{email,password}` | 201 `{user:{id,name,email}}`；沿用教师注册业务规则，不能从路径推断获得管理权限 |
+| POST `/api/auth/register` | `{name,studentId,college,className,grade,email,password,verificationCode}` | 201 `{user:{id,name,email}}`；学号恰好 9 位 ASCII 字母或数字，验证码 6 位数字，密码至少 8 位且含字母/数字 |
+| POST `/api/auth/register/teacher` | `{email,password}` | 201 `{user:{id,name,email}}`。教师注册授予只读的 `teacher_user`，学生正式报名时按指导老师邮箱自动关联有效教师账号 |
 | POST `/api/auth/forgot-password` | `{email}` | `{message}`；统一成功文案不暴露账号存在性 |
 | POST `/api/auth/reset-password` | `{email,password,confirmPassword,verificationCode? ,token?}` | `{message}`；要求有效 token 或 6 位验证码，密码两次一致 |
-| GET `/api/me/session` | 当前会话 Cookie | `{user: ClientSessionUser}`；401 表示未登录 |
+| GET `/api/me/session` | 当前会话 Cookie | `{user: ClientSessionUser}` 含本人 `studentNo: string \| null`，401 表示未登录 |
 
-`ClientSessionUser` 包含 `id/name/email/image/role/roles/scopedCompetitionIds/scopedClubSlugs/capabilities`。导航使用 API capability，敏感动作仍须 API 复核；不要仅用一个 role 推断所有权限。登录 callback 只保留经过 Web proxy 覆写/校验的内部路径，不能信任浏览器自带 `x-web-current-path`。
+`ClientSessionUser` 包含 `id/name/email/studentNo/image/role/roles/scopedCompetitionIds/scopedClubSlugs/capabilities`。导航使用 API capability，敏感动作仍须 API 复核；不要仅用一个 role 推断所有权限。登录 callback 只保留经过 Web proxy 覆写/校验的内部路径，不能信任浏览器自带 `x-web-current-path`。
 
 ## 报名与审核
 
@@ -185,7 +185,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 
 消费者：[profile 组件](../src/components/profile)、[通知组件](../src/components/notifications)、[个人 DTO](../src/lib/contracts/profiles.ts)。
 
-个人奖状分类与上传者更正由 [API #170](https://github.com/gduf-community/competition-Q-A-website/issues/170) 追踪，配套 API #159 / Web #158；先显式数据库增量与API、再Web，生产未发布。范围为亚洲级/世界级/国家级/省级/校级/其他；奖级保留非空原文，金银铜不换算，支持自定义名称；年份1900–2100整数，历史未知为NULL。奖级/展示文案的120个UTF-16单元上限分别集中在 `src/lib/contracts/profiles.ts` 的常量，POST/PATCH一致，清洗后超长400；公共限长组件仍由API #160跟踪。DTO同步包含 `awardScope/awardLevel/awardLevelText/awardYear`。
+个人奖状分类与上传者更正由 [API #170](https://github.com/gduf-community/competition-Q-A-website/issues/170) 追踪，配套 API #159 / Web #158；先显式数据库增量与API、再Web，生产未发布。范围为亚洲级/世界级/国家级/省级/校级/其他；奖级保留非空原文，金银铜不换算，支持自定义名称；年份1900–2100整数，历史未知为NULL。奖级/展示文案的120个UTF-16单元上限分别集中在 `src/lib/contracts/profiles.ts` 的常量，POST/PATCH一致，清洗后超长400；上传与管理弹窗共用 [LimitedInput](../src/components/ui/limited-input.tsx) 和 [awardLevelTextRule](../src/lib/award-level-text.ts)。DTO同步包含 `awardScope/awardLevel/awardLevelText/awardYear`。
 
 | 方法/路径 | 输入 | 返回/限制 |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | POST `/api/me/experience-posts` | 当前自助创建入口停用 | 403；管理员邀请草稿；`/me/experiences/new` 实际重定向到列表 |
 | GET / PUT / DELETE `/api/me/experience-posts/[id]` | PUT `{title?,content?,awardLevel?}` | GET/PUT `{data}`；DELETE `{success:true}` |
 | POST `/api/me/experience-posts/[id]/submit`、`/withdraw`、`/offline` | 对应文章动作 | 沿现有服务端状态校验，成功后刷新 |
-| GET / POST / PUT / DELETE `/api/me/hall-of-fame` | 首次 `invited`/`candidate` PUT 传展示快照（`displayName/displayGrade/displayCollege/displayMajor`）、`tag/bio`、`photoKey/photoThumbKey`、`publicConsent: true` 与可选 `expectedRevision`；`active` 仅允许 `{tag, bio, expectedRevision?}` | GET `{entry}` 可为 null；POST 403；PUT 推进至 `candidate`（待审未公开）；DELETE `{success:true}` |
+| GET / POST / PUT / DELETE `/api/me/hall-of-fame` | 首次 `invited`/`candidate` PUT 传展示快照（`displayName/displayGrade/displayCollege/displayMajor`）、`tag/bio`、`photoKey/photoThumbKey`、`publicConsent: true` 与可选 `expectedRevision`；`active` 仅允许 `{tag, bio, expectedRevision?}` | GET `{entry}` 可为 null；POST 403；PUT 推进至 `candidate`（待审未公开）。DELETE 仅用于未公开邀请，必须发送 JSON `{expectedRevision}`（含 0），成功返回 `{success:true}`。409 后刷新并由本人重新确认。本人撤回后不可通过管理员重邀流程恢复，已公开成员需联系管理员隐藏档案 |
 | GET / POST `/api/me/hall-of-fame/photo-requests` | POST `{photoKey,photoThumbKey?,expectedRevision}` | GET `{requests,currentRevision?,permissions?}`（仅会话本人，不含审核人/私有 key）；POST 201 创建待审申请，待审存在或版本冲突 409 |
 | DELETE `/api/me/hall-of-fame/photo-requests/[id]` | 本人 `pending` 申请 ID（UUID） | 204/200 空或确认体；若与审批竞争返回 409 时重拉服务端终态并刷新页面 |
 | GET / POST `/api/me/notices/read` | POST `{noticeIds:UUID[],expectedUserId?:UUID}`，1–100个通知；条件身份错配409无写 | GET `{noticeIds,userId}`，仅合并同身份快照；POST `{success:true}`；匿名不请求本人已读、不写 |
@@ -232,19 +232,20 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 
 ## 官方获奖
 
-单赛查询、字段、权限、文件流和版本冲突见[官方获奖名单](./官方获奖名单.md)。
+[官方获奖名单](./官方获奖名单.md)列出导入、逐行核对、确认、正式名单、更正撤销、汇总、人物、本人和文件下载的逐方法白名单。进度由服务端按当页赛事 UUID 调用 `GET /api/admin/official-awards/competitions?ids=…`，展开草稿时附加 `draftsFor` 和 `page`。浏览器仅在 trusted 模式使用名单接口，公开模式不转发。预览和保存均提交同一比赛 ID，创建批次和确认需分别携带 `Idempotency-Key`。汇总及本人导出发送筛选和 `expectedVersion`，不发送分页或身份选择参数。
 
 ## 管理台其他合同
 
-消费者：[admin 组件](../src/components/admin)、[后台页面](<../src/app/(dashboard)/admin>)；类型见 [types](../src/lib/types.ts)、[profiles](../src/lib/contracts/profiles.ts)、[analytics-types](../src/lib/admin/analytics-types.ts)。所有读取/操作均受 API 当前身份与范围控制。
+消费者：[admin 组件](../src/components/admin)、[后台页面](<../src/app/(dashboard)/admin>)；类型见 [types](../src/lib/types.ts)、[profiles](../src/lib/contracts/profiles.ts)、[analytics-types](../src/lib/admin/analytics-types.ts)。所有读取/操作均受 API 当前身份与范围控制。用户列表返回 `canReplaceRoles=false` 时禁用整组权限替换，仍允许按授权修改资料和状态。
 
 | 方法/路径 | 输入 | 响应/使用说明 |
 | --- | --- | --- |
-| GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`，选择器传 `projection=options`。POST 为比赛编辑器请求 | GET 摘要 `{competitions,total,page,pageSize}`，options 仅返回授权比赛的 id/title。POST `{competition}` |
+| GET / POST `/api/admin/competitions` | GET `q/keyword/mode/page/pageSize`，普通选择器传 `projection=options`，官方名单单独传 `projection=official-awards`。POST 为比赛编辑器请求 | GET 摘要 `{competitions,total,page,pageSize}`，options 仅返回授权比赛的 id/title。POST `{competition}` |
 | GET / PATCH / DELETE `/api/admin/competitions/[id]` | PATCH 编辑请求、DELETE 无业务体 | GET/PATCH `{competition}`；删除成功后重载列表 |
-| GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `{users,total,page,pageSize,competitions,permissions,roles}`；用户权限、可分配角色按响应显示 |
-| PATCH / DELETE `/api/admin/users/[id]` | PATCH `{status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`；删除走独立管理权限 |
-| GET / POST `/api/admin/notices` | GET可用 `id=UUID` 取单条正文；POST `{competitionId: string|null,title,content,status}` | 列表 `{notices,competitions,canManageGlobal}` 中notice为含excerpt的摘要；单条GET `{notice}`；POST 201 `{notice}` |
+| GET `/api/admin/users` | `q/keyword/mode/page/pageSize`，默认20、最多50 | `users[]` 含 `studentNo: string \| null`，保留脱敏邮箱。完整邮箱搜索依赖 `permissions.canSearchExactEmail`，分页、比赛和角色信息随响应返回 |
+| GET / POST `/api/admin/notices` | GET可用 `id=UUID` 取单条正文；POST `{competitionId: string|null,title,content,status}` | 列表 `{notices,competitions,canManageGlobal}` 的摘要含 `excerpt` 与对应更新时间的 `lastOperator`，仅 `kind=system` 显示系统，缺失显示未知。单条GET `{notice}`，POST 201 `{notice}` |
+| GET `/api/admin/users/[id]` | 仅可编辑用户的管理员按人读取 | `{profile}` 包含姓名、昵称、性别、生日、学号、学院、专业、年级、班级和手机号。列表仍脱敏 |
+| PATCH / DELETE `/api/admin/users/[id]` | PATCH `{profile?,status?,roleAssignments?}` 或独立 `{clubAssignment}` | PATCH `{user}`。仅传变更字段，资料编辑不重发赋权，邮箱保持只读。教师角色由注册入口授予 |
 | PATCH / DELETE `/api/admin/notices/[id]` | PATCH 上述可选字段 | PATCH `{notice}`；DELETE `{success:true}` |
 | GET `/api/admin/award-certificates` | `status=pending/approved/rejected` 可选 | `{data,permissions}` |
 | POST `/api/admin/award-certificates/[id]/review` | `{action:approve/reject,comment?}` | `{success:true}`；只有待审核记录可审核 |
@@ -254,7 +255,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | POST `/api/admin/experience-posts/[id]/review` | `{action:approve/reject/offline,comment?}` | `{success:true}` |
 | GET / POST `/api/admin/hall-of-fame` | POST `{userId,level,memberStatus,achievementYear,eventYear,inductionReason,tag?}` | GET `{data,permissions}`；POST 201 `{data}`，默认 invited（API 过渡期兼容旧 email） |
 | GET `/api/admin/hall-of-fame/candidates` | `?q=` 非空姓名关键词 | `{users:[{id,name,grade,college,major,alreadyInvited,maskedHint?}]}`；空白不请求 |
-| GET / PUT / DELETE `/api/admin/hall-of-fame/[id]` | PUT 携带 `expectedRevision`、展示快照、memberStatus、status、tag、bio、adminBio、displayOrder（不可直接改 level），DELETE 必须发送 JSON `{expectedRevision}`，版本 0 也要传 | GET/PUT `{data}`；409 冲突保留本地输入；DELETE 仅受控撤回未公开邀请，正式成员使用隐藏归档 |
+| GET / PUT / DELETE `/api/admin/hall-of-fame/[id]` | PUT 携带 `expectedRevision`、展示快照、memberStatus、status、tag、bio、adminBio、displayOrder（不可直接改 level），DELETE 必须发送 JSON `{expectedRevision}`，版本 0 也要传 | GET/PUT `{data}`。内部备注 `adminBio` 仅供管理端读取，值非 `null` 时公开简介和搜索不展示两段文字。409 冲突保留本地输入。DELETE 仅受控撤回未公开邀请，正式成员使用隐藏归档 |
 | PUT `/api/admin/hall-of-fame/[id]` 邀请操作 | `{action:"correctLevel",expectedRevision,toLevel}` 或 `{action:"reinvite",expectedRevision,invitation}`，invitation 为新式邀请表单 | `{success:true}`。分别检查管理列表的 canCorrectLevel 和 canReinvite，服务端复核状态、原账号与版本 |
 | POST `/api/admin/hall-of-fame/[id]/milestones` | `{eventType,fromLevel,toLevel,achievementYear,eventYear,reason,expectedRevision}`，首次定级另传 `memberStatus`（现役或荣誉） | 天骄、地英、人杰可双向调整，不允许同级调整。事务写入履历与等级并推进 revision；409 不静默覆盖 |
 | GET `/api/admin/hall-of-fame/photo-requests` | `status?,page?,pageSize?` | `{data,total?,page?,pageSize?,permissions:{canManage,canViewPreview}}` |

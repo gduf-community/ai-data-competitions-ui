@@ -21,15 +21,33 @@ function request(method: string, path: string) {
   });
 }
 
-test("#138 BFF：四个合法路径 + 方法组合放行", () => {
+test("official workflow BFF rejects public access, neighboring methods and non-UUID paths", () => {
   const allowed: Array<[string, string]> = [
     ["GET", `/api/admin/official-awards/competitions/${COMPETITION}`],
     ["GET", `/api/admin/official-awards/competitions/${COMPETITION}/export`],
     ["PATCH", `/api/admin/official-awards/${AWARD}`],
     ["POST", `/api/admin/official-awards/${AWARD}/void`],
+    ["POST", "/api/admin/official-awards/imports/preview"],
+    ["POST", "/api/admin/official-awards/imports"],
+    ["GET", `/api/admin/official-awards/imports/${AWARD}`],
+    ["GET", `/api/admin/official-awards/imports/${AWARD}/rows/${COMPETITION}/candidates`],
+    ["PATCH", `/api/admin/official-awards/imports/${AWARD}/rows/${COMPETITION}`],
+    ["POST", `/api/admin/official-awards/imports/${AWARD}/commit`],
+    ["GET", "/api/admin/official-awards/summary"],
+    ["GET", "/api/admin/official-awards/summary/export"],
+    ["GET", `/api/admin/official-awards/persons/${AWARD}`],
+    ["GET", "/api/me/official-awards"],
+    ["GET", "/api/me/official-awards/export"],
   ];
   for (const [method, path] of allowed) {
     assert.equal(hasBrowserApiCapability(request(method, path), config), true, `${method} ${path} 应放行`);
+    assert.equal(hasBrowserApiCapability(request(method, path), { ...config, business: false }), false);
+    for (const other of ["HEAD", "POST", "GET", "DELETE", "PATCH", "PUT"]) {
+      if (other !== method) assert.equal(hasBrowserApiCapability(request(other, path), config), false, other + " " + path);
+    }
+    for (const variant of [path + "/extra", path.replace(AWARD, "bad"), path.replace(COMPETITION, "bad")]) {
+      if (variant !== path) assert.equal(hasBrowserApiCapability(request(method, variant), config), false);
+    }
   }
 });
 
@@ -50,6 +68,7 @@ test("#138 BFF：错误方法一律拒绝（含 HEAD 与 DELETE）", () => {
 
 test("#138 BFF：非 UUID 动态段、额外子路径与通配路径拒绝", () => {
   const rejected = [
+    "/api/admin/official-awards/competitions",
     "/api/admin/official-awards/imports",
     `/api/admin/official-awards/award-0001`,
     `/api/admin/official-awards/${AWARD}/extra`,

@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { z } from "zod";
 import { readAPI, readOptionalAPI } from "@/lib/web-api";
 import type { Competition, CompetitionStatus } from "@/lib/types";
 import type { PublicCompetitionDetail, PublicCompetitionSummary } from "@/lib/contracts/public-portal";
@@ -19,6 +20,31 @@ export function searchCompetitions(search: SearchQuery, status: CompetitionStatu
     competitions: PublicCompetitionSummary[]; total: number; years: Array<{ year: number; total: number }>;
     resolvedYear: number | null; searchCapabilities?: { regex: boolean };
   }>("/api/competitions?" + query);
+}
+
+export async function listOfficialAwardCompetitions(competitionIds: string[] | null) {
+  const payload = await readAPI<unknown>("/api/admin/competitions?projection=official-awards");
+  const { competitions } = z.object({
+    competitions: z.array(z.object({ id: z.uuid(), title: z.string().trim().min(1) })),
+  }).parse(payload);
+  // 授权可能在会话与选项请求之间变化，页面只展示两次都允许的赛事。
+  if (competitionIds === null) return competitions;
+  const allowed = new Set(competitionIds);
+  return competitions.filter(item => allowed.has(item.id));
+}
+
+export async function getAwardProgress(ids: string[], draftsFor: string | undefined, page: number) {
+  const params = new URLSearchParams({ ids: ids.join(",") });
+  if (draftsFor) { params.set("draftsFor", draftsFor); params.set("page", String(page)); }
+  const payload = await readAPI<unknown>("/api/admin/official-awards/competitions?" + params);
+  return z.object({
+    items: z.array(z.object({
+      id: z.uuid(), competitionYear: z.number().int(), confirmed: z.number().int().nonnegative(),
+      pending: z.number().int().nonnegative(), lastImport: z.iso.datetime().nullable(),
+    })).max(50),
+    drafts: z.array(z.object({ batchId: z.uuid(), sourceLabel: z.string(), createdAt: z.iso.datetime() })).max(10),
+    hasMore: z.boolean(),
+  }).parse(payload);
 }
 
 export async function getPublicCompetition(

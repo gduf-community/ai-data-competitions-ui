@@ -63,6 +63,16 @@ const original = {
   memberStatus: "serving", displayOrder: 0, tag: "", bio: "",
 };
 
+test("the private note field explains when the public biography is hidden", t => {
+  const view = render(h(HallOfFameEditDialog, {
+    open: true, entry: original, onOpenChange() {}, onSaved() {},
+  }));
+  t.after(() => view.unmount());
+  const field = view.getByLabelText("管理员备注（内部）");
+  const hint = field.ownerDocument.getElementById(field.getAttribute("aria-describedby"));
+  assert.match(hint.textContent, /公开页面和搜索会隐藏简介/);
+});
+
 async function openConflictedEdit(t, latest) {
   const promote = t.mock.fn();
   t.mock.method(globalThis, "fetch", async (url, init) => {
@@ -236,4 +246,61 @@ test("when correction is no longer possible a conflict cannot convert it to a fo
   assert.equal(view.getByLabelText("目标等级").value, "");
   assert.equal(view.getByText("确认正式调级").disabled, true);
   assert.deepEqual(calls, [{ action: "correctLevel", toLevel: 1, expectedRevision: 0 }]);
+});
+
+test("a stale initial grading requires choosing a new operation after reading latest history", async t => {
+  const entry = { id: "member", userName: "合成成员", level: null, status: "invited", revision: 0 };
+  const latest = { ...entry, level: 2, memberStatus: "serving", revision: 1, canCorrectLevel: true,
+    milestones: [{ id: "initial", eventType: "inducted", fromLevel: null, toLevel: 2,
+      achievementYear: 2023, eventYear: 2024, reason: "另一位老师保存的入选记录" }] };
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ message: "资料已更新" }, { status: 409 }));
+  const view = render(h(HallOfFamePromoteDialog, {
+    open: true, entry, onOpenChange() {}, onPromoted() {}, onRefreshEntry: async () => latest,
+  }));
+  t.after(() => view.unmount());
+  fireEvent.change(view.getByLabelText("目标等级"), { target: { value: "1" } });
+  fireEvent.change(view.getByLabelText("成员身份（必填）"), { target: { value: "honorary" } });
+  fireEvent.change(view.getByLabelText("定级/入选理由"), { target: { value: "过期草稿" } });
+  fireEvent.click(view.getByText("确认定级"));
+  fireEvent.click(await view.findByText("读取最新版本并核对"));
+  await view.findByText("另一位老师保存的入选记录");
+  assert.equal(view.queryByText("确认纠正等级"), null);
+  assert.equal(view.queryByText("确认正式调级"), null);
+  fireEvent.click(view.getByText("选择正式调级"));
+  assert.equal(view.getByLabelText("等级调整原因").value, "");
+  assert.equal(view.getByText("确认正式调级").disabled, true);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("a second conflict after initial grading cannot turn a chosen correction into a promotion", async t => {
+  const entry = { id: "member", userName: "合成成员", level: null, status: "invited", revision: 0 };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    calls.push([init.method, JSON.parse(init.body)]);
+    return Response.json({ message: "资料已更新" }, { status: 409 });
+  });
+  const latest = { ...entry, level: 2, revision: 1, canCorrectLevel: true };
+  const view = render(h(HallOfFamePromoteDialog, {
+    open: true, entry, onOpenChange() {}, onPromoted() {},
+    onRefreshEntry: async () => ({ ...latest }),
+  }));
+  t.after(() => view.unmount());
+  fireEvent.change(view.getByLabelText("成员身份（必填）"), { target: { value: "honorary" } });
+  fireEvent.change(view.getByLabelText("定级/入选理由"), { target: { value: "首次定级" } });
+  fireEvent.click(view.getByText("确认定级"));
+  fireEvent.click(await view.findByText("读取最新版本并核对"));
+  fireEvent.click(await view.findByText("选择纠正录入错误"));
+  fireEvent.change(view.getByLabelText("目标等级"), { target: { value: "1" } });
+  Object.assign(latest, { level: 3, revision: 2, canCorrectLevel: false });
+  fireEvent.click(view.getByText("确认纠正等级"));
+  fireEvent.click(await view.findByText("读取最新版本并核对"));
+  await view.findByText("rev.2");
+  assert.equal(Boolean(view.queryByText("确认正式调级")), false);
+  fireEvent.click(view.getByText(/改用正式调级/));
+  assert.equal(view.getByLabelText("目标等级").value, "");
+  assert.equal(view.getByLabelText("等级调整原因").value, "");
+  assert.equal(view.getByText("确认正式调级").disabled, true);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], ["PUT", { action: "correctLevel", toLevel: 1, expectedRevision: 1 }]);
 });

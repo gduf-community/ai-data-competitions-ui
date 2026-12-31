@@ -14,6 +14,7 @@ export default async function MeLayout({
   children: React.ReactNode;
 }) {
   const sessionUser = await getSessionUser();
+  if (sessionUser.role === "teacher_user") redirect("/");
 
   if (!sessionUser.id) {
     const path = (await headers()).get("x-web-current-path") ?? "/me";

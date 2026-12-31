@@ -634,12 +634,16 @@ export function HallOfFameEditDialog({
                 <Label htmlFor="hof-edit-admin-bio">管理员备注（内部）</Label>
                 <Textarea
                   id="hof-edit-admin-bio"
+                  aria-describedby="hof-edit-admin-bio-hint"
                   rows={2}
                   maxLength={500}
                   value={adminBio}
                   onChange={(event) => setAdminBio(event.target.value)}
                   placeholder="仅管理员内部可见的补充备注"
                 />
+                <p id="hof-edit-admin-bio-hint" className="text-xs text-muted-foreground">
+                  有内部备注时，公开页面和搜索会隐藏简介。清空备注前，请先核对上方的公开介绍。
+                </p>
               </div>
             </>
           ) : (

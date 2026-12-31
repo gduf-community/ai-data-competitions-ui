@@ -33,12 +33,6 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
-const fallbackUser = {
-  name: "管理员用户",
-  email: "unknown@local",
-  avatar: "",
-};
-
 type NavItem = React.ComponentProps<typeof NavMain>["items"][number] & { capability?: keyof SessionCapabilities };
 const navGroups: Array<{ label: string; capability?: keyof SessionCapabilities; items: NavItem[] }> = [
   {
@@ -97,11 +91,6 @@ const navGroups: Array<{ label: string; capability?: keyof SessionCapabilities; 
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = usePortalSession();
-  const profile = user ? {
-    name: user.name?.trim() || fallbackUser.name,
-    email: user.email?.trim() || fallbackUser.email,
-    avatar: user.image ?? "",
-  } : fallbackUser;
 
   return (
     <Sidebar {...props}>
@@ -134,9 +123,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           return items.length ? <NavMain key={group.label} label={group.label} items={items} /> : null;
         })}
       </SidebarContent>
-      <SidebarFooter>
-        <NavUser user={profile} />
-      </SidebarFooter>
+      {user && (
+        <SidebarFooter className="group-data-[collapsible=offcanvas]:hidden">
+          <NavUser key={user.id} user={{ name: user.name, studentNo: user.studentNo }} />
+        </SidebarFooter>
+      )}
     </Sidebar>
   );
 }

@@ -640,20 +640,32 @@ export function HallOfFameStatusCardView({
 }: HallOfFameStatusCardViewProps) {
   const [editing, setEditing] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [conflictedRevision, setConflictedRevision] = useState<number>();
+  const withdrawConflict = conflictedRevision !== undefined && conflictedRevision === entry?.revision;
 
   async function handleWithdraw() {
-    if (withdrawing) return;
-    const message =
-      entry?.status === "active"
-        ? "撤回后你的名人堂公开展示将立即下线，之后需要重新提交资料并等待审核。确定撤回吗？"
-        : "撤回后已填写的资料和待审照片将清空，之后需要重新提交并等待审核。确定撤回吗？";
+    if (withdrawing || withdrawConflict) return;
+    if (entry?.revision == null) {
+      toast.error("请刷新资料后再确认撤回。");
+      onRefresh();
+      return;
+    }
+    const message = "撤回后将取消本次审核，待审照片将移除。本人撤回后无法自行重新提交，管理员也不能通过此流程重新邀请。确定撤回吗？";
     if (!window.confirm(message)) return;
     setWithdrawing(true);
     try {
       const res = await fetchWithCsrf("/api/me/hall-of-fame", {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expectedRevision: entry.revision }),
       });
 
+      if (res.status === 409) {
+        setConflictedRevision(entry.revision);
+        toast.error("资料已变化，请刷新后核对并重新确认撤回。");
+        onRefresh();
+        return;
+      }
       if (!res.ok) {
         const err = await res.json().catch(() => ({ message: "撤回失败" }));
         throw new Error(
@@ -839,7 +851,7 @@ export function HallOfFameStatusCardView({
               loading={withdrawing}
               variant="outline"
               size="sm"
-              disabled={withdrawing}
+              disabled={withdrawing || withdrawConflict}
               onClick={() => void handleWithdraw()}
             >
               {withdrawing ? "撤回中..." : "撤回资料"}
@@ -935,9 +947,12 @@ export function HallOfFameStatusCardView({
               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
                 {entry.bio || "暂无简介"}
               </p>
+              <p className="text-sm text-muted-foreground">
+                如需停止公开展示，请联系管理员隐藏名人堂档案。
+              </p>
             </div>
 
-            <div className="flex flex-wrap shrink-0 gap-2">
+            <div className="flex max-w-full flex-wrap gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -951,15 +966,6 @@ export function HallOfFameStatusCardView({
                   <ExternalLink className="mr-1 size-4" />
                   查看公开页
                 </Link>
-              </Button>
-              <Button
-                loading={withdrawing}
-                variant="destructive"
-                size="sm"
-                disabled={withdrawing}
-                onClick={() => void handleWithdraw()}
-              >
-                {withdrawing ? "撤回中..." : "撤回展示"}
               </Button>
             </div>
           </CardContent>

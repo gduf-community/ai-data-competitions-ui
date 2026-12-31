@@ -33,25 +33,112 @@ const empty = () => null;
 const notice = { id: "notice-1", title: "公开通知", content: "<p>公开正文</p>", priority: "normal", deliveryScope: "global", competitionId: "competition-1" };
 
 test("dashboard sidebar immediately drops the previous profile and menu capabilities on revalidation", () => {
-  let user = { name: "Old Admin", email: "old@example.org", capabilities: { canManageSecurityCenter: true } };
+  let user = { id: "first", name: "Old Admin", studentNo: "Ab123xy09", email: "old@example.org", role: "super_admin", capabilities: { canManageSecurityCenter: true } };
+  const nav = evaluate("src/components/nav-user.tsx", {
+    "next-auth/react": {}, "@/lib/auth/client-session": {}, "@/lib/i18n/toast": {},
+    "@/components/logo": { Logo: empty },
+    "@/components/ui/sidebar": { SidebarMenu: block, SidebarMenuItem: block, SidebarMenuButton: block, useSidebar: () => ({}) },
+    "@/components/ui/dropdown-menu": new Proxy({}, { get: () => block }),
+    "@/components/shared/euler-bridge-loader": {},
+  });
   const { AppSidebar } = evaluate("src/components/app-sidebar.tsx", {
     "@/contexts/portal-session": { usePortalSession: () => ({ user }) },
-    "@/components/nav-main": { NavMain: ({ items }) => items.map(item => item.title).join(",") },
-    "@/components/nav-user": { NavUser: ({ user }) => user.name + user.email },
+    "@/components/nav-main": { NavMain: ({ items }) => items.map(item => React.createElement("a", { key: item.url, href: item.url }, item.title)) },
+    "@/components/nav-user": nav,
     "@/components/logo": { Logo: () => null },
     "@/components/ui/sidebar": new Proxy({}, { get: () => "div" }),
     "next/link": "a",
   });
   const render = () => renderToStaticMarkup(React.createElement(AppSidebar));
-  assert.match(render(), /Old Admin/);
-  assert.match(render(), /告警中心/);
+  const first = render();
+  assert.equal(first.match(/Old Admin/g)?.length, 2);
+  assert.equal(first.match(/Ab123xy09/g)?.length, 2);
+  assert.match(first, /告警中心/);
+  assert.match(first, /退出登录/);
+  assert.doesNotMatch(first, /old@example.org|账号与权限|我的报名|>管理台</);
   user = null;
-  assert.doesNotMatch(render(), /Old Admin|old@example.org|告警中心/);
-  user = { name: "New User", capabilities: { canReadOfficialAwards: true, canReadUserManagement: true } };
+  assert.doesNotMatch(render(), /Old Admin|old@example.org|Ab123xy09|告警中心|退出登录|unknown@local/);
+  user = { id: "second", name: "New User", email: "new@example.org", studentNo: null, capabilities: { canReadOfficialAwards: true, canReadUserManagement: true } };
   const html = render();
   assert.match(html, /New User/);
-  assert.match(html, /官方获奖名单/);
-  assert.doesNotMatch(html, /用户管理|告警中心|old@example.org/);
+  assert.match(html, /href="\/admin\/official-awards">官方获奖名单/);
+  assert.doesNotMatch(html, /用户管理|告警中心|@example.org|Ab123xy09|<span[^>]*><\/span>/);
+  delete user.studentNo;
+  assert.equal(render(), html);
+});
+
+test("security layout uses the server capability including secondary roles, never the primary role alone", async () => {
+  let user = { id: "admin", role: "business_admin", roles: ["business_admin", "security_admin"], capabilities: { canManageSecurityCenter: true } };
+  const layout = evaluate("src/app/(dashboard)/admin/security/layout.tsx", {
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "@/lib/web-session": { getSessionUser: async () => user },
+  }).default;
+  assert.equal(renderToStaticMarkup(await layout({ children: "allowed" })), "allowed");
+  user = { id: "changed", role: "super_admin", capabilities: { canManageSecurityCenter: false } };
+  await assert.rejects(layout({ children: "denied" }), /admin/);
+  delete user.capabilities;
+  await assert.rejects(layout({ children: "denied" }), /admin/);
+});
+
+test("official awards entry restricts competition options before search, paging and rendering", async () => {
+  const first = { id: "10000000-0000-4000-8000-000000000001", title: "数学竞赛" };
+  const second = { id: "10000000-0000-4000-8000-000000000002", title: "数据竞赛" };
+  let capabilities, competitions = [first, second], reads = 0;
+  const progress = [];
+  const Page = evaluate("src/app/(dashboard)/admin/official-awards/page.tsx", {
+    "next/link": ({ href, children }) => React.createElement("a", { href }, children),
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "@/lib/web-session": { getWebSession: async () => ({ user: { capabilities, scopedCompetitionIds: [first.id, second.id] } }) },
+    "@/lib/search": await import("../src/lib/search.ts"),
+    "@/components/shared/search-query-form": { SearchQueryForm: empty },
+    "@/components/shared/list-pagination": { ListPagination: ({ totalLabel }) => totalLabel },
+    "@/components/shared/empty-state": { EmptyState: ({ title }) => title },
+    "@/components/shared/page-header": { PageHeader: empty },
+    ...withData("competitions", { WebApiError: class extends Error {}, readAPI: async url => {
+      if (url.startsWith("/api/admin/official-awards/competitions?")) {
+        const params = new URL(url, "https://test.invalid").searchParams;
+        progress.push(Object.fromEntries(params));
+        return {
+          items: params.get("ids").split(",").map(id => ({ id, competitionYear: 2026, pending: 2, confirmed: 1, lastImport: null })),
+          drafts: params.has("draftsFor") ? [{ sourceLabel: "合成草稿", batchId: second.id, createdAt: "2026-01-02T00:00:00Z" }] : [], hasMore: false,
+        };
+      }
+      assert.equal(url, "/api/admin/competitions?projection=official-awards");
+      reads++;
+      return { competitions };
+    } }),
+  }, { URLSearchParams }).default;
+  const render = async (params = {}) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve(params) }));
+  for (capabilities of [{}, { canReadOfficialAwards: false, officialAwardsCompetitionIds: null },
+    { canReadOfficialAwards: true }, { canReadOfficialAwards: true, officialAwardsCompetitionIds: [] }]) {
+    await assert.rejects(render(), /errors\/forbidden/);
+  }
+  assert.equal(reads, 0);
+  capabilities = { canReadOfficialAwards: true, officialAwardsCompetitionIds: [second.id] };
+  const scoped = await render({ pageSize: "1" });
+  assert.ok(scoped.includes(`href="/admin/official-awards/competitions/${second.id}"`));
+  assert.match(scoped, /共 1 场赛事/);
+  assert.ok(!scoped.includes(first.id) && !scoped.includes(first.title));
+  assert.doesNotMatch(scoped, /导入名单|继续草稿/);
+  assert.match(scoped, /已确认 1 项 · 待处理 2 行/);
+  assert.deepEqual(progress, [{ ids: second.id }]);
+  capabilities.canManageOfficialAwards = true;
+  assert.doesNotMatch(await render({ draftsFor: first.id }), /合成草稿/);
+  const managed = await render({ draftsFor: second.id, draftPage: "2" });
+  assert.match(managed, /导入名单/); assert.match(managed, /合成草稿/);
+  assert.deepEqual(progress.at(-1), { ids: second.id, draftsFor: second.id, page: "2" });
+  assert.match(await render({ q: first.title }), /没有匹配的赛事/);
+  capabilities.officialAwardsCompetitionIds = null;
+  assert.match(await render(), /共 2 场赛事/);
+  assert.match(await render({ pageSize: "1", page: "2" }), /数据竞赛/);
+  competitions = [first, { ...second, title: first.title }];
+  assert.ok((await render({ pageSize: "1" })).includes("赛事 ID · " + first.id));
+  capabilities.officialAwardsCompetitionIds = [first.id];
+  assert.doesNotMatch(await render(), /赛事 ID/);
+  competitions = [];
+  assert.match(await render(), /暂无可查看的赛事/);
+  competitions = [{ id: "invalid", title: "错误数据" }];
+  assert.match(await render(), /赛事列表加载失败/);
 });
 
 test("moderation, club management and public lists restore the same dates without changing the wire data", async () => {
@@ -384,6 +471,24 @@ test("client notification enhancement preserves user-scoped storage and the read
   assert.equal(updates, 1);
 });
 
+test("notice reads survive blocked storage, sync by account and recover on the next write", () => {
+  let denied = true;
+  const storage = new Map(), requests = [];
+  const state = evaluate("src/lib/notice-read-state.ts", {
+    "@/lib/http-client": { requestJSON: async (_, options) => requests.push(options.json.expectedUserId) },
+    "@/lib/safe-storage": { getSafeStorageItem: key => storage.get(key) ?? null,
+      setSafeStorageItem: (key, value) => { if (denied) return false; storage.set(key, value); return true; } },
+  }, { window: new EventTarget(), Event });
+  state.markNoticeRead("first", "a");
+  state.mergeReadNoticeIdsFromServer(["second"], "a");
+  assert.deepEqual(requests, ["a"]);
+  assert.equal(state.getReadNoticeSnapshot("a"), '["first","second"]');
+  assert.equal(state.getReadNoticeSnapshot("b"), null);
+  denied = false;
+  state.markNoticeRead("third", "a");
+  assert.equal(storage.get("read_notice_ids:a"), '["first","second","third"]');
+});
+
 test("late server read snapshots cannot undo local reads or cross user boundaries", () => {
   const storage = new Map(), requests = [];
   const state = evaluate("src/lib/notice-read-state.ts", {
@@ -530,6 +635,24 @@ test("navigation and focus keep the navbar stable until revalidation, but an exp
   harness.unmount();
 });
 
+test("a slow session cannot restore a prior student number after a switch or logout", async () => {
+  let finish;
+  let session = new Promise(resolve => { finish = resolve; });
+  const harness = providerHarness(() => session);
+  await harness.settle();
+  session = { id: "second", name: "B", studentNo: null };
+  harness.invalidate();
+  await harness.settle();
+  finish({ id: "first", name: "A", studentNo: "Old000001" });
+  await harness.settle();
+  assert.equal(harness.tree().props.value.user, session);
+  session = null;
+  harness.invalidate();
+  await harness.settle();
+  assert.equal(harness.tree().props.value.user, null);
+  harness.unmount();
+});
+
 test("a late read snapshot is discarded after an identity change", async () => {
   let user = { id: "user-a", name: "A", role: "student_user" }, resolveRead;
   const read = new Promise(resolve => { resolveRead = resolve; });
@@ -559,6 +682,15 @@ test("concurrent imperative session readers share one request and fresh calls do
   assert.equal(calls, 2);
   resolve({ user: { id: "second" } });
   assert.equal((await fresh).id, "second");
+  const slow = state.fetchClientSessionUser();
+  const finishSlow = resolve;
+  const switched = state.fetchClientSessionUser({ fresh: true });
+  assert.equal(calls, 4);
+  finishSlow({ user: { id: "old", studentNo: "Old000001" } });
+  await slow;
+  assert.equal(state.fetchClientSessionUser(), switched);
+  resolve({ user: { id: "switched", studentNo: null } });
+  assert.equal((await switched).studentNo, null);
 });
 
 test("competition list uses a single paged request for latest and explicit years", async () => {

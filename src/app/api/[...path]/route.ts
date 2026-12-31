@@ -37,6 +37,39 @@ async function checkedDownloadBody(body: ReadableStream<Uint8Array> | null, form
     throw error;
   }
 }
+// Bound the real incoming bytes, then replay the original multipart envelope byte for byte.
+async function readAwardImport(request: Request) {
+  const fileLimit = 5 * 1024 * 1024;
+  const reject = (status: number) => Response.json(status === 413
+    ? { code: "BODY_LIMIT", message: "导入文件或正文超出限额。" }
+    : { code: "INVALID_BODY", message: "无法读取导入内容，请检查文件和表单。" },
+  { status, headers: privateNoStoreHeaders() });
+  if (!request.body) return reject(400);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > fileLimit + 64 * 1024) {
+        await reader.cancel().catch(() => {});
+        return reject(413);
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const body = Buffer.concat(chunks, size);
+  const type = request.headers.get("content-type") ?? "";
+  if (/^multipart\/form-data\s*;/i.test(type)) {
+    const form = await new Response(body, { headers: { "content-type": type } }).formData().catch(() => null);
+    const files = form?.getAll("file");
+    if (!files || files.length !== 1 || typeof files[0] === "string") return reject(400);
+    if (files[0].size > fileLimit) return reject(413);
+  }
+  return body;
+}
 async function relay(request: Request) {
   const config = getTransportConfig();
   if (!hasBrowserApiCapability(request, config)) return Response.json({ message: "接口不存在。" }, { status: 404, headers: privateNoStoreHeaders() });
@@ -62,6 +95,11 @@ async function relay(request: Request) {
       cache: "no-store", signal: request.signal,
     };
     if (!["GET", "HEAD"].includes(request.method)) { options.body = request.body; options.duplex = "half"; }
+    if (request.method === "POST" && /^\/api\/admin\/official-awards\/imports(?:\/preview)?$/.test(target.pathname)) {
+      const input = await readAwardImport(request);
+      if (input instanceof Response) return input;
+      options.body = input;
+    }
     const upstream = request.method === "POST" && target.pathname === "/api/uploads"
       ? await relayUpload(target, request, options.headers as Headers)
       : await fetch(target, options);
@@ -70,7 +108,8 @@ async function relay(request: Request) {
       await upstream.body?.cancel();
       return Response.json({ message: "下载文件协议不合法，请稍后重试。" }, { status: 502, headers: privateNoStoreHeaders() });
     }
-    const body = upstream.ok && /^\/api\/admin\/official-awards\/competitions\/[^/]+\/export$/.test(target.pathname)
+    const official = target.pathname.startsWith("/api/admin/official-awards/") || target.pathname.startsWith("/api/me/official-awards");
+    const body = upstream.ok && official && target.pathname.endsWith("/export")
       ? await checkedDownloadBody(upstream.body as ReadableStream<Uint8Array> | null, target.searchParams.get("format"), request.signal) : upstream.body;
     const responseHeaders = new Headers();
     upstream.headers.forEach((value, name) => { if (!hop.has(name)) responseHeaders.set(name, value); });
@@ -87,7 +126,7 @@ async function relay(request: Request) {
     }
     const forcePrivateNoStore =
       target.pathname.startsWith("/api/me/messages/") ||
-      target.pathname.startsWith("/api/admin/official-awards/") ||
+      official ||
       target.pathname.startsWith("/api/admin/hall-of-fame/photo-requests/");
     responseHeaders.set(
       "Cache-Control",

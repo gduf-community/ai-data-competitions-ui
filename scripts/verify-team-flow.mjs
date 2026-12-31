@@ -67,6 +67,31 @@ try {
     });
   }
   const captain = pages.captain, member = pages.member, reviewer = pages.reviewer;
+  await check("competition reviewer opens only the authorized official roster from the sidebar", async () => {
+    const { page } = reviewer;
+    const entry = "/admin/official-awards";
+    const detail = entry + "/competitions/" + fixture.competitionId;
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(new URL("/admin/applications", origin).href);
+      if (width === 360) await page.getByRole("button", { name: "切换侧边栏" }).click();
+      await page.getByRole("link", { name: "官方获奖名单", exact: true }).click();
+      await page.waitForURL(url => url.pathname === entry);
+      if (width === 360) await page.getByRole("dialog", { name: "侧边栏" }).waitFor({ state: "hidden" });
+      await page.getByRole("heading", { name: "官方获奖名单", exact: true }).waitFor();
+      const links = page.getByRole("list", { name: "赛事列表" }).getByRole("link", { name: "查看名单" });
+      assert.equal(await links.count(), 1);
+      assert.equal(await links.first().getAttribute("href"), detail);
+      await noOverflow(page);
+      const roster = responseFor(page, "/api" + detail, "GET");
+      await links.first().press("Enter");
+      assert.equal((await roster).status(), 200);
+      await page.waitForURL(url => url.pathname === detail);
+      await page.getByText(width === 360 ? "暂无获奖事实" : "该比赛在当前筛选下还没有已确认的获奖事实。").waitFor();
+    }
+    await page.goto(new URL(entry + "/competitions/" + fixture.individualCompetitionId, origin).href);
+    await page.getByText("没有查看该比赛获奖名单的权限").waitFor();
+  });
   let teamId;
   const teamName = "浏览器合成长名称-" + "TeamName".repeat(8);
   const statement = "组队时填写的合成报名说明";

@@ -18,6 +18,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 
 export function NavMain({
@@ -38,6 +39,8 @@ export function NavMain({
   }[]
 }) {
   const pathname = usePathname()
+  const { setOpenMobile } = useSidebar()
+  const closeMobileSidebar = () => setOpenMobile(false)
 
   // 子菜单命中时默认展开父菜单
   const shouldBeOpen = (item: typeof items[0]) => {
@@ -71,7 +74,7 @@ export function NavMain({
                       {item.items?.map((subItem) => (
                         <SidebarMenuSubItem key={subItem.title}>
                           <SidebarMenuSubButton asChild className="cursor-pointer" isActive={pathname === subItem.url}>
-                            <Link href={subItem.url}>
+                            <Link href={subItem.url} onNavigate={closeMobileSidebar}>
                               <span>{subItem.title}</span>
                             </Link>
                           </SidebarMenuSubButton>
@@ -82,7 +85,7 @@ export function NavMain({
                 </>
               ) : (
                 <SidebarMenuButton asChild tooltip={item.title} className="cursor-pointer" isActive={pathname === item.url}>
-                  <Link href={item.url}>
+                  <Link href={item.url} onNavigate={closeMobileSidebar}>
                     {item.icon && <item.icon />}
                     <span>{item.title}</span>
                   </Link>

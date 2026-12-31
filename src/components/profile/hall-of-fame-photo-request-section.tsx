@@ -120,10 +120,9 @@ export function HallOfFamePhotoRequestSectionView({
 }: HallOfFamePhotoRequestSectionViewProps) {
   const pendingRequest =
     requests.find((item) => item.status === "pending") ?? null;
-  const latestRejected =
-    !pendingRequest
-      ? requests.find((item) => item.status === "rejected")
-      : null;
+  // The API returns newest requests first, including historical invitations.
+  const latestRequest = requests[0];
+  const latestRejected = latestRequest?.status === "rejected" ? latestRequest : null;
 
   return (
     <Card>

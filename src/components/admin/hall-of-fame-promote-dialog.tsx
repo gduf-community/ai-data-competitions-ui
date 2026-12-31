@@ -78,6 +78,7 @@ export function HallOfFamePromoteDialog({
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [conflictEntry, setConflictEntry] =
     useState<AdminHallOfFameEntry | null>(null);
+  const [chooseAfterGrading, setChooseAfterGrading] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
 
   if (!entry) {
@@ -89,14 +90,14 @@ export function HallOfFamePromoteDialog({
   const activeRevision = effectiveEntry.revision;
   const effectiveFromLevel = effectiveEntry.level ?? null;
   const correcting = effectiveEntry.canCorrectLevel && !recordChange;
-  const correctionUnavailable = entry.canCorrectLevel && !effectiveEntry.canCorrectLevel &&
+  const correctionUnavailable = effectiveFromLevel !== null && !effectiveEntry.canCorrectLevel &&
     !recordChange && effectiveEntry.status !== "hidden";
   const effectiveTargets = effectiveEntry.status === "hidden"
     ? []
     : getAllowedPromotionTargets(effectiveFromLevel);
 
   async function handleSubmit() {
-    if (!entry || submitting || refreshing || hasConflict || correctionUnavailable || effectiveTargets.length === 0) return;
+    if (!entry || submitting || refreshing || hasConflict || chooseAfterGrading || correctionUnavailable || effectiveTargets.length === 0) return;
     if (activeRevision === undefined) {
       setErrorMessage("缺少资料版本，请刷新列表后再调整等级。");
       return;
@@ -161,6 +162,13 @@ export function HallOfFamePromoteDialog({
     try {
       const latest = await onRefreshEntry(entry.id);
       if (latest) {
+        if (effectiveFromLevel === null && latest.level != null && latest.status !== "hidden") {
+          setChooseAfterGrading(true);
+          setAchievementYear(String(currentYear));
+          setEventYear(String(currentYear));
+          setReason("");
+          setMemberStatus(undefined);
+        }
         setConflictEntry(latest);
         setHasConflict(false);
         setErrorMessage("");
@@ -181,6 +189,8 @@ export function HallOfFamePromoteDialog({
   let guidance = "后续取得新成绩需要调级时，填写年份和原因。原记录会保留，并新增一条调级履历。";
   if (effectiveEntry.status === "hidden") {
     guidance = "该记录已隐藏，无法调整等级。";
+  } else if (chooseAfterGrading) {
+    guidance = "另一位管理员已完成首次定级。请核对最新履历，再选择要进行的操作。";
   } else if (correctionUnavailable) {
     guidance = "记录已变化，当前不能再纠正原入选等级。请先核对最新履历。";
   } else if (effectiveFromLevel === null) {
@@ -262,7 +272,20 @@ export function HallOfFamePromoteDialog({
             </div>
           ) : null}
 
-          {correctionUnavailable ? (
+          {chooseAfterGrading ? (
+            <div className="flex flex-wrap gap-2">
+              {effectiveEntry.canCorrectLevel && (
+                <Button type="button" variant="outline" onClick={() => {
+                  setRecordChange(false);
+                  setChooseAfterGrading(false);
+                }}>选择纠正录入错误</Button>
+              )}
+              <Button type="button" variant="outline" onClick={() => {
+                setRecordChange(true);
+                setChooseAfterGrading(false);
+              }}>选择正式调级</Button>
+            </div>
+          ) : correctionUnavailable ? (
             <Button type="button" variant="outline" onClick={() => setRecordChange(true)}>
               改用正式调级（新增履历）
             </Button>
@@ -382,7 +405,7 @@ export function HallOfFamePromoteDialog({
           >
             取消
           </Button>
-          {!correctionUnavailable && effectiveTargets.length > 0 ? (
+          {!chooseAfterGrading && !correctionUnavailable && effectiveTargets.length > 0 ? (
             <Button
               type="button"
               loading={submitting}

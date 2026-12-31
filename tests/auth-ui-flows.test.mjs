@@ -16,6 +16,8 @@ import { ResetPasswordForm1 } from "../src/app/(auth)/reset-password/components/
 import { LoginForm1 } from "../src/app/(auth)/sign-in/components/login-form-1.tsx";
 import { SignupForm1 } from "../src/app/(auth)/sign-up/components/signup-form-1.tsx";
 import { TeacherSignupForm } from "../src/app/(auth)/sign-up/teacher/components/teacher-signup-form.tsx";
+import { getRoleLabel, pickPrimaryRole } from "../src/lib/auth/role-utils.ts";
+import { canAccessDashboard } from "../src/lib/auth/authorization.ts";
 import { ForgotPasswordForm1 } from "../src/app/(auth)/forgot-password/components/forgot-password-form-1.tsx";
 import { newPasswordFields, postAuthForm } from "../src/app/(auth)/components/credentials.ts";
 
@@ -187,13 +189,15 @@ test("admin logout uses an accessible disabled menu action rather than a sign-in
 test("admin logout calls Auth.js once during repeated activation and unlocks afterward", async () => {
   let finish;
   const calls = [], pending = [], navigation = [], signingOut = { current: false };
+  let invalidated = false;
   const signOut = options => {
     calls.push(JSON.parse(JSON.stringify(options)));
     return new Promise(resolve => { finish = resolve; });
   };
   const logout = handler(nav, "handleSignOut", {
     signingOut, signOut, setIsSigningOut: value => pending.push(value),
-    fetchClientSessionUser: async () => null,
+    invalidateClientSession: () => { invalidated = true; },
+    fetchClientSessionUser: async () => { assert.ok(invalidated); return null; },
     window: { location: { assign: path => navigation.push(path) } },
     toast: { error: () => assert.fail("unexpected logout failure") },
   });
@@ -246,6 +250,7 @@ test("resolved Auth.js responses cannot redirect while a session remains or cann
       });
       const logout = handler(nav, "handleSignOut", {
         signingOut: { current: false }, signOut,
+        invalidateClientSession: () => {},
         setIsSigningOut: value => pending.push(value),
         fetchClientSessionUser: async () => {
           if (session === "unavailable") throw new Error("session API unavailable");
@@ -280,6 +285,12 @@ test("student signup and optional profile schemas enforce nine ASCII alphanumeri
   }
 });
 
+test("teacher is a distinct public-only role", () => {
+  assert.equal(getRoleLabel("teacher_user"), "教师用户");
+  assert.equal(pickPrimaryRole(["teacher_user"]), "teacher_user");
+  assert.equal(canAccessDashboard("teacher_user"), false);
+});
+
 for (const [name, Component] of Object.entries({
   login: LoginForm1,
   studentSignup: SignupForm1,
@@ -294,6 +305,7 @@ for (const [name, Component] of Object.entries({
     assert.match(html.match(/<fieldset\b[^>]*>/)?.[0] ?? "", /\bdisabled=""/);
     assert.match(html, /正在加载安全表单/);
     assert.match(html, /启用 JavaScript/);
+    if (name === "teacherSignup") assert.match(html, /仅可浏览公开内容.*邮箱.*关联指导老师/);
     assert.match(html, /type="submit"/);
   });
 }

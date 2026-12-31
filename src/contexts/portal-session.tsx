@@ -14,6 +14,11 @@ const PortalSessionContext = createContext<PortalSession>(initialSession);
 
 export function usePortalSession() { return useContext(PortalSessionContext); }
 
+export function HideForTeacher({ children }: { children: React.ReactNode }) {
+  const { navbarUser } = usePortalSession();
+  return navbarUser?.role === "teacher_user" ? null : children;
+}
+
 export function PortalSessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<PortalSession>(initialSession);
   const pathname = usePathname();
@@ -29,7 +34,8 @@ export function PortalSessionProvider({ children }: { children: React.ReactNode 
       // Explicitly clear any server-rendered name too. Undefined permits the initial server fallback.
       setSession(previous => ({ ...initialSession, navbarUser: invalidated ? null : previous.navbarUser }));
       if (document.visibilityState === "hidden") return;
-      void fetchClientSessionUser().then(user => {
+      // A request started before switching tabs may still carry the previous cookie.
+      void fetchClientSessionUser({ fresh: event?.type === "focus" || event?.type === "visibilitychange" }).then(user => {
         if (active && current === generation) {
           setSession({ user, navbarUser: user && { name: user.name, role: user.role }, status: "ready" });
         }
