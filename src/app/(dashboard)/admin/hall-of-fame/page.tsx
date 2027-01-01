@@ -206,7 +206,7 @@ export default function AdminHallOfFamePage() {
     if (busyEntryId || canManage !== true) return;
     if (
       !confirm(
-        `确定撤回「${resolveAdminEntryDisplayName(entry)}」尚未公开的名人堂邀请吗？撤回后该条目将隐藏，已有履历会保留。`,
+        `确定撤回「${resolveAdminEntryDisplayName(entry)}」尚未公开的名人堂邀请吗？仅选错等级时，请取消并使用“调整等级”。撤回后条目将隐藏，原履历保留，重新邀请时成员需再次确认资料。`,
       )
     ) {
       return;
@@ -215,7 +215,7 @@ export default function AdminHallOfFamePage() {
     setBusyEntryId(entry.id);
     try {
       await withdrawHallOfFameInvitation(entry);
-      toast.success("已撤回未公开名人堂邀请");
+      toast.success("邀请已撤回，可在“已隐藏”中重新邀请");
       await reloadEntries();
     } catch (error) {
       const parsedError = parseAdminRequestError(error, "撤回邀请失败");
@@ -492,7 +492,7 @@ export default function AdminHallOfFamePage() {
                         {HALL_OF_FAME_STATUS_LABELS.active}
                       </SelectItem>
                       <SelectItem value="hidden">
-                        {HALL_OF_FAME_STATUS_LABELS.hidden}
+                        已隐藏（含撤回邀请）
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -621,7 +621,7 @@ export default function AdminHallOfFamePage() {
                               {displayName}
                             </span>
                             <Badge variant={statusVariants[entry.status]}>
-                              {formatAdminInviteStatusLabel(entry.status)}
+                              {entry.canReinvite ? "邀请已撤回" : formatAdminInviteStatusLabel(entry.status)}
                             </Badge>
                             <Badge variant="outline">
                               {formatAdminHallOfFameLevelLabel(entry.level)}
@@ -756,7 +756,7 @@ export default function AdminHallOfFamePage() {
                               ) : null}
                               <Button
                                 type="button"
-                                variant="outline"
+                                variant={entry.canReinvite ? "default" : "outline"}
                                 size="sm"
                                 disabled={isBusy}
                                 onClick={() => {
@@ -765,13 +765,13 @@ export default function AdminHallOfFamePage() {
                                 }}
                               >
                                 <Pencil className="mr-1 size-3.5" />
-                                编辑
+                                {entry.canReinvite ? "重新邀请" : "编辑"}
                               </Button>
-                              <Button
+                              {entry.status !== "hidden" && <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                disabled={isBusy || entry.status === "hidden"}
+                                disabled={isBusy}
                                 onClick={() => {
                                   setPromoting(entry);
                                   setPromoteOpen(true);
@@ -779,7 +779,7 @@ export default function AdminHallOfFamePage() {
                               >
                                 <ArrowUpRight className="mr-1 size-3.5" />
                                 {entry.level ? "调整等级" : "定级"}
-                              </Button>
+                              </Button>}
                               {canWithdrawUnpublished ? (
                                 <Button
                                   type="button"
@@ -846,6 +846,7 @@ export default function AdminHallOfFamePage() {
             }
           }}
           entry={editing}
+          reinvite={editing?.canReinvite}
           onSaved={reloadEntries}
           onRefreshEntry={handleRefreshSingleEntry}
           onOpenPromote={(targetEntry) => {

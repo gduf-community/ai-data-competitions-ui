@@ -61,8 +61,11 @@ export function HallOfFamePromoteDialog({
   const targets = getAllowedPromotionTargets(fromLevel);
   const currentYear = new Date().getFullYear();
 
+  const [operation, setOperation] = useState<"initial" | "correct" | "promote" | "choose">(
+    fromLevel === null ? "initial" : entry?.canCorrectLevel ? "correct" : "promote",
+  );
   const [toLevel, setToLevel] = useState<string>(
-    targets[0] ? String(targets[0]) : "",
+    entry?.canCorrectLevel ? "" : targets[0] ? String(targets[0]) : "",
   );
   const [memberStatus, setMemberStatus] = useState<HallOfFameMemberStatus | undefined>(
     entry?.memberStatus ?? undefined,
@@ -87,12 +90,17 @@ export function HallOfFamePromoteDialog({
   const displayName = resolveAdminEntryDisplayName(effectiveEntry);
   const activeRevision = effectiveEntry.revision;
   const effectiveFromLevel = effectiveEntry.level ?? null;
+  const chooseAfterGrading = operation === "choose" ||
+    (operation === "initial" && effectiveFromLevel !== null);
+  const correcting = operation === "correct";
+  const correctionUnavailable = correcting && !effectiveEntry.canCorrectLevel &&
+    effectiveEntry.status !== "hidden";
   const effectiveTargets = effectiveEntry.status === "hidden"
     ? []
     : getAllowedPromotionTargets(effectiveFromLevel);
 
   async function handleSubmit() {
-    if (!entry || submitting || refreshing || hasConflict || effectiveTargets.length === 0) return;
+    if (!entry || submitting || refreshing || hasConflict || chooseAfterGrading || correctionUnavailable || effectiveTargets.length === 0) return;
     if (activeRevision === undefined) {
       setErrorMessage("缺少资料版本，请刷新列表后再调整等级。");
       return;
@@ -105,7 +113,7 @@ export function HallOfFamePromoteDialog({
       return;
     }
 
-    const payloadResult = buildHallOfFameMilestonePayload({
+    const payloadResult = correcting ? null : buildHallOfFameMilestonePayload({
       fromLevel: effectiveFromLevel,
       memberStatus,
       toLevel: targetLevel,
@@ -115,7 +123,7 @@ export function HallOfFamePromoteDialog({
       expectedRevision: activeRevision,
     });
 
-    if (!payloadResult.ok) {
+    if (payloadResult && !payloadResult.ok) {
       setErrorMessage(payloadResult.message);
       return;
     }
@@ -123,16 +131,17 @@ export function HallOfFamePromoteDialog({
     setSubmitting(true);
     setErrorMessage("");
     try {
-      await requestJSON<unknown>(
-        `/api/admin/hall-of-fame/${encodeURIComponent(entry.id)}/milestones`,
-        {
-          method: "POST",
-          json: payloadResult.data,
-        },
-      );
-      toast.success(
-        effectiveFromLevel === null ? "已记录初始定级与履历" : "等级调整已保存",
-      );
+      const base = "/api/admin/hall-of-fame/" + encodeURIComponent(entry.id);
+      if (payloadResult) {
+        await requestJSON(base + "/milestones", { method: "POST", json: payloadResult.data });
+        toast.success(effectiveFromLevel === null ? "已记录初始定级与履历" : "等级调整已保存");
+      } else {
+        await requestJSON(base, {
+          method: "PUT",
+          json: { action: "correctLevel", toLevel: targetLevel, expectedRevision: activeRevision },
+        });
+        toast.success("已纠正入选等级，未新增调级履历");
+      }
       onOpenChange(false);
       await onPromoted();
     } catch (error) {
@@ -156,11 +165,18 @@ export function HallOfFamePromoteDialog({
     try {
       const latest = await onRefreshEntry(entry.id);
       if (latest) {
+        if (effectiveFromLevel === null && latest.level != null && latest.status !== "hidden") {
+          setOperation("choose");
+          setAchievementYear(String(currentYear));
+          setEventYear(String(currentYear));
+          setReason("");
+          setMemberStatus(undefined);
+        }
         setConflictEntry(latest);
         setHasConflict(false);
         setErrorMessage("");
-        // 其他管理员可能已完成相同调整，不能自动改选另一个等级。
-        if ((latest.level ?? null) !== effectiveFromLevel) {
+        // 保留老师选择的操作和草稿，只清空需要重新核对的目标等级。
+        if ((latest.level ?? null) !== effectiveFromLevel || latest.canCorrectLevel !== effectiveEntry.canCorrectLevel) {
           setToLevel("");
         }
         toast.info("已读取最新版本信息，请核对后决定是否提交");
@@ -173,6 +189,19 @@ export function HallOfFamePromoteDialog({
     }
   }
 
+  let guidance = "后续取得新成绩需要调级时，填写年份和原因。原记录会保留，并新增一条调级履历。";
+  if (effectiveEntry.status === "hidden") {
+    guidance = "该记录已隐藏，无法调整等级。";
+  } else if (chooseAfterGrading) {
+    guidance = "另一位管理员已完成首次定级。请核对最新履历，再选择要进行的操作。";
+  } else if (correctionUnavailable) {
+    guidance = "记录已变化，当前不能再纠正原入选等级。请先核对最新履历。";
+  } else if (effectiveFromLevel === null) {
+    guidance = "请确认首次入选的等级和成员身份。";
+  } else if (correcting) {
+    guidance = "邀请时选错等级，可以直接改正原入选记录，不新增调级履历。";
+  }
+
   return (
     <Dialog open={open} onOpenChange={submitting ? undefined : onOpenChange}>
       <DialogContent showCloseButton={!submitting} className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -182,7 +211,7 @@ export function HallOfFamePromoteDialog({
             {effectiveFromLevel === null ? "成员定级与初始履历" : "调整成员等级"}
           </DialogTitle>
           <DialogDescription>
-            成员：{displayName}。提交后将同步保存等级与履历。
+            成员：{displayName}。{guidance}
           </DialogDescription>
         </DialogHeader>
 
@@ -215,7 +244,7 @@ export function HallOfFamePromoteDialog({
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                 <div className="space-y-1">
-                  <p className="font-medium">检测到并发版本冲突（409）</p>
+                  <p className="font-medium">成员资料已更新，请先核对</p>
                   <p>
                     {errorMessage ||
                       "该成员资料已被其他管理员更新。已保留你当前输入的年份与理由，请先读取最新版本核对。"}
@@ -246,12 +275,36 @@ export function HallOfFamePromoteDialog({
             </div>
           ) : null}
 
-          {effectiveTargets.length === 0 ? (
+          {chooseAfterGrading ? (
+            <div className="flex flex-wrap gap-2">
+              {effectiveEntry.canCorrectLevel && (
+                <Button type="button" variant="outline" onClick={() => setOperation("correct")}>选择纠正录入错误</Button>
+              )}
+              <Button type="button" variant="outline" onClick={() => setOperation("promote")}>选择正式调级</Button>
+            </div>
+          ) : correctionUnavailable ? (
+            <Button type="button" variant="outline" onClick={() => setOperation("promote")}>
+              改用正式调级（新增履历）
+            </Button>
+          ) : effectiveTargets.length === 0 ? (
             <div className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
               当前成员暂无可调整的目标等级。
             </div>
           ) : (
             <>
+              {effectiveEntry.canCorrectLevel && (
+                <fieldset disabled={submitting || refreshing || hasConflict} className="space-y-1 text-sm">
+                  <legend className="font-medium">调整方式</legend>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input type="radio" name="level-mode" checked={correcting} onChange={() => setOperation("correct")} />
+                    纠正录入错误（保留入选年份和理由）
+                  </label>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input type="radio" name="level-mode" checked={operation === "promote"} onChange={() => setOperation("promote")} />
+                    正式调级（新增一条履历）
+                  </label>
+                </fieldset>
+              )}
               <div className="grid gap-2">
                 <Label htmlFor="hof-promote-target">目标等级</Label>
                 <Select value={toLevel} onValueChange={setToLevel}>
@@ -286,52 +339,56 @@ export function HallOfFamePromoteDialog({
                 </div>
               ) : null}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="grid gap-2">
-                  <Label htmlFor="hof-promote-achievement-year">成绩年份</Label>
-                  <Input
-                    id="hof-promote-achievement-year"
-                    type="number"
-                    min={HALL_OF_FAME_YEAR_MIN}
-                    max={HALL_OF_FAME_YEAR_MAX}
-                    value={achievementYear}
-                    onChange={(event) => setAchievementYear(event.target.value)}
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    取得获奖或竞赛成绩的年份
-                  </p>
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="hof-promote-event-year">
-                    {effectiveFromLevel === null ? "入选年份" : "调整年份"}
-                  </Label>
-                  <Input
-                    id="hof-promote-event-year"
-                    type="number"
-                    min={HALL_OF_FAME_YEAR_MIN}
-                    max={HALL_OF_FAME_YEAR_MAX}
-                    value={eventYear}
-                    onChange={(event) => setEventYear(event.target.value)}
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    实际完成定级或等级调整的年份
-                  </p>
-                </div>
-              </div>
+              {!correcting && (
+                <>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                      <Label htmlFor="hof-promote-achievement-year">成绩年份</Label>
+                      <Input
+                        id="hof-promote-achievement-year"
+                        type="number"
+                        min={HALL_OF_FAME_YEAR_MIN}
+                        max={HALL_OF_FAME_YEAR_MAX}
+                        value={achievementYear}
+                        onChange={(event) => setAchievementYear(event.target.value)}
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        取得获奖或竞赛成绩的年份
+                      </p>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="hof-promote-event-year">
+                        {effectiveFromLevel === null ? "入选年份" : "调整年份"}
+                      </Label>
+                      <Input
+                        id="hof-promote-event-year"
+                        type="number"
+                        min={HALL_OF_FAME_YEAR_MIN}
+                        max={HALL_OF_FAME_YEAR_MAX}
+                        value={eventYear}
+                        onChange={(event) => setEventYear(event.target.value)}
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        实际完成定级或等级调整的年份
+                      </p>
+                    </div>
+                  </div>
 
-              <div className="grid gap-2">
-                <Label htmlFor="hof-promote-reason">
-                  {effectiveFromLevel === null ? "定级/入选理由" : "等级调整原因"}
-                </Label>
-                <Textarea
-                  id="hof-promote-reason"
-                  rows={4}
-                  maxLength={500}
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  placeholder="请填写本次定级或等级调整所依据的竞赛表现与原因（纯文本，最多 500 字）"
-                />
-              </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="hof-promote-reason">
+                      {effectiveFromLevel === null ? "定级/入选理由" : "等级调整原因"}
+                    </Label>
+                    <Textarea
+                      id="hof-promote-reason"
+                      rows={4}
+                      maxLength={500}
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                      placeholder="请填写本次定级或等级调整所依据的竞赛表现与原因（纯文本，最多 500 字）"
+                    />
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>
@@ -345,14 +402,14 @@ export function HallOfFamePromoteDialog({
           >
             取消
           </Button>
-          {effectiveTargets.length > 0 ? (
+          {!chooseAfterGrading && !correctionUnavailable && effectiveTargets.length > 0 ? (
             <Button
               type="button"
               loading={submitting}
               disabled={submitting || refreshing || hasConflict || !toLevel}
               onClick={() => void handleSubmit()}
             >
-              {submitting ? "提交中..." : "确认提交"}
+              {submitting ? "提交中..." : correcting ? "确认纠正等级" : effectiveFromLevel === null ? "确认定级" : "确认正式调级"}
             </Button>
           ) : null}
         </DialogFooter>

@@ -17,7 +17,8 @@ import type {
 import {
   getHallOfFameLevelMeta,
   HALL_OF_FAME_MEMBER_STATUS_LABELS,
-  HALL_OF_FAME_MILESTONE_TYPE_LABELS,
+  firstInduction,
+  milestoneLabel,
   sanitizePublicPortraitSrc,
 } from "@/lib/hall-of-fame";
 
@@ -70,6 +71,7 @@ export function HallOfFameMilestoneList({
 }: {
   milestones?: PublicHallOfFameMilestone[];
 }) {
+  const first = firstInduction(milestones);
   return (
     <section className="space-y-4" aria-labelledby="hof-milestones-heading">
       <div className="flex items-center gap-2">
@@ -99,7 +101,7 @@ export function HallOfFameMilestoneList({
                           variant={item.eventType === "promoted" ? "secondary" : "outline"}
                           className="rounded-full"
                         >
-                          {HALL_OF_FAME_MILESTONE_TYPE_LABELS[item.eventType]}
+                          {milestoneLabel(item, first)}
                         </Badge>
                         <span className="text-sm font-semibold text-foreground">
                           {formatMilestoneTransition(item)}

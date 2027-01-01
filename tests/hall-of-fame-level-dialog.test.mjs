@@ -43,7 +43,7 @@ test("a concurrent level change requires a new choice before submitting the pres
   t.after(() => view.unmount());
   const target = view.getByLabelText("目标等级");
   const reason = view.getByLabelText("等级调整原因");
-  const submit = view.getByRole("button", { name: "确认提交" });
+  const submit = view.getByRole("button", { name: "确认正式调级" });
   fireEvent.change(target, { target: { value: "2" } });
   fireEvent.change(reason, { target: { value: "合成竞赛记录" } });
   fireEvent.click(submit);
@@ -125,11 +125,182 @@ test("a pending level write cannot dismiss the dialog until it succeeds", async 
   }));
   t.after(() => view.unmount());
   fireEvent.change(view.getByLabelText("等级调整原因"), { target: { value: "合成记录" } });
-  fireEvent.click(view.getByText("确认提交"));
+  fireEvent.click(view.getByText("确认正式调级"));
   fireEvent.keyDown(document, { key: "Escape" });
   assert.equal(change.mock.callCount(), 0);
   assert.equal(view.queryByRole("button", { name: "Close" }), null);
   assert.equal(view.getByText("取消").disabled, true);
   await act(async () => finish(Response.json({ data: {} }, { status: 201 })));
   assert.deepEqual(change.mock.calls.map(call => call.arguments), [[false]]);
+});
+
+test("unpublished invitation corrects an explicit choice without recording a promotion", async t => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push([url, init.method, JSON.parse(init.body)]);
+    return Response.json({ success: true });
+  });
+  const saved = t.mock.fn();
+  const view = render(h(HallOfFamePromoteDialog, {
+    open: true, entry: { ...original, canCorrectLevel: true }, onOpenChange() {}, onPromoted: saved,
+  }));
+  t.after(() => view.unmount());
+  const submit = view.getByText("确认纠正等级");
+  assert.equal(submit.disabled, true);
+  assert.equal(view.queryByLabelText("等级调整原因"), null);
+  fireEvent.click(view.getByLabelText(/正式调级/));
+  assert.ok(view.getByLabelText("等级调整原因"));
+  fireEvent.click(view.getByLabelText(/纠正录入错误/));
+  fireEvent.change(view.getByLabelText("目标等级"), { target: { value: "1" } });
+  fireEvent.click(submit);
+  await waitFor(() => assert.equal(saved.mock.callCount(), 1));
+  assert.deepEqual(calls, [["/api/admin/hall-of-fame/member", "PUT",
+    { action: "correctLevel", toLevel: 1, expectedRevision: 0 }]]);
+});
+
+test("reinvite requires confirmation, locks the account and submits the new invitation at the displayed revision", async t => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push([url, init.method, JSON.parse(init.body)]);
+    return Response.json({ success: true });
+  });
+  const saved = t.mock.fn();
+  const view = render(h(HallOfFameEditDialog, {
+    open: true, reinvite: true, entry: { ...original, status: "hidden", userId: "original-user", revision: 5, canReinvite: true },
+    onOpenChange() {}, onSaved: saved,
+  }));
+  t.after(() => view.unmount());
+  const submit = view.getByText("确认重新邀请");
+  fireEvent.click(submit);
+  assert.equal(calls.length, 0);
+  fireEvent.click(view.getByRole("checkbox"));
+  fireEvent.change(view.getByLabelText("入选等级"), { target: { value: "2" } });
+  fireEvent.change(view.getByLabelText(/入选理由/), { target: { value: "合成竞赛获奖" } });
+  fireEvent.click(submit);
+  await waitFor(() => assert.equal(saved.mock.callCount(), 1));
+  const year = new Date().getFullYear();
+  assert.deepEqual(calls, [["/api/admin/hall-of-fame/member", "PUT", {
+    action: "reinvite", expectedRevision: 5, invitation: {
+      userId: "original-user", level: 2, memberStatus: "serving", achievementYear: year,
+      eventYear: year, inductionReason: "合成竞赛获奖",
+    },
+  }]]);
+});
+
+test("refreshing after another teacher corrects the invitation preserves the selected formal change", async t => {
+  const entry = { ...original, canCorrectLevel: true };
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push([url, init.method, JSON.parse(init.body)]);
+    return requests.length === 1
+      ? Response.json({ message: "成员已变化" }, { status: 409 })
+      : Response.json({ data: {} }, { status: 201 });
+  });
+  const saved = t.mock.fn();
+  const view = render(h(HallOfFamePromoteDialog, {
+    open: true, entry, onOpenChange() {}, onPromoted: saved,
+    onRefreshEntry: async () => ({ ...entry, level: 2, revision: 1 }),
+  }));
+  t.after(() => view.unmount());
+  const formal = view.getByLabelText(/正式调级/);
+  fireEvent.click(formal);
+  const target = view.getByLabelText("目标等级");
+  fireEvent.change(target, { target: { value: "1" } });
+  fireEvent.change(view.getByLabelText("等级调整原因"), { target: { value: "后来取得新成绩" } });
+  fireEvent.change(view.getByLabelText("成绩年份"), { target: { value: "2024" } });
+  fireEvent.change(view.getByLabelText("调整年份"), { target: { value: "2025" } });
+  fireEvent.click(view.getByRole("button", { name: "确认正式调级" }));
+  fireEvent.click(await view.findByText("读取最新版本并核对"));
+  await waitFor(() => assert.equal(target.value, ""));
+  assert.equal(formal.checked, true);
+  assert.equal(view.getByLabelText("等级调整原因").value, "后来取得新成绩");
+  assert.equal(requests.length, 1);
+  fireEvent.change(target, { target: { value: "1" } });
+  fireEvent.click(view.getByRole("button", { name: "确认正式调级" }));
+  await waitFor(() => assert.equal(saved.mock.callCount(), 1));
+  assert.deepEqual(requests[1], ["/api/admin/hall-of-fame/member/milestones", "POST", {
+    eventType: "promoted", expectedRevision: 1, fromLevel: 2, toLevel: 1,
+    achievementYear: 2024, eventYear: 2025, reason: "后来取得新成绩",
+  }]);
+});
+
+test("when correction is no longer possible a conflict cannot convert it to a formal change", async t => {
+  const entry = { ...original, canCorrectLevel: true };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    calls.push(JSON.parse(init.body));
+    return Response.json({ message: "记录已变化" }, { status: 409 });
+  });
+  const view = render(h(HallOfFamePromoteDialog, {
+    open: true, entry, onOpenChange() {}, onPromoted() {},
+    onRefreshEntry: async () => ({ ...entry, level: 2, revision: 1, canCorrectLevel: false }),
+  }));
+  t.after(() => view.unmount());
+  fireEvent.change(view.getByLabelText("目标等级"), { target: { value: "1" } });
+  fireEvent.click(view.getByText("确认纠正等级"));
+  fireEvent.click(await view.findByText("读取最新版本并核对"));
+  const change = await view.findByRole("button", { name: /改用正式调级/ });
+  assert.equal(view.queryByText("确认正式调级"), null);
+  assert.equal(view.queryByText("确认纠正等级"), null);
+  fireEvent.click(change);
+  assert.equal(view.getByLabelText("目标等级").value, "");
+  assert.equal(view.getByText("确认正式调级").disabled, true);
+  assert.deepEqual(calls, [{ action: "correctLevel", toLevel: 1, expectedRevision: 0 }]);
+});
+
+test("a stale initial grading requires choosing a new operation after reading latest history", async t => {
+  const entry = { id: "member", userName: "合成成员", level: null, status: "invited", revision: 0 };
+  const latest = { ...entry, level: 2, memberStatus: "serving", revision: 1, canCorrectLevel: true,
+    milestones: [{ id: "initial", eventType: "inducted", fromLevel: null, toLevel: 2,
+      achievementYear: 2023, eventYear: 2024, reason: "另一位老师保存的入选记录" }] };
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ message: "资料已更新" }, { status: 409 }));
+  const view = render(h(HallOfFamePromoteDialog, {
+    open: true, entry, onOpenChange() {}, onPromoted() {}, onRefreshEntry: async () => latest,
+  }));
+  t.after(() => view.unmount());
+  fireEvent.change(view.getByLabelText("目标等级"), { target: { value: "1" } });
+  fireEvent.change(view.getByLabelText("成员身份（必填）"), { target: { value: "honorary" } });
+  fireEvent.change(view.getByLabelText("定级/入选理由"), { target: { value: "过期草稿" } });
+  fireEvent.click(view.getByText("确认定级"));
+  fireEvent.click(await view.findByText("读取最新版本并核对"));
+  await view.findByText("另一位老师保存的入选记录");
+  assert.equal(view.queryByText("确认纠正等级"), null);
+  assert.equal(view.queryByText("确认正式调级"), null);
+  fireEvent.click(view.getByText("选择正式调级"));
+  assert.equal(view.getByLabelText("等级调整原因").value, "");
+  assert.equal(view.getByText("确认正式调级").disabled, true);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("a second conflict after initial grading cannot turn a chosen correction into a promotion", async t => {
+  const entry = { id: "member", userName: "合成成员", level: null, status: "invited", revision: 0 };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    calls.push([init.method, JSON.parse(init.body)]);
+    return Response.json({ message: "资料已更新" }, { status: 409 });
+  });
+  const latest = { ...entry, level: 2, revision: 1, canCorrectLevel: true };
+  const view = render(h(HallOfFamePromoteDialog, {
+    open: true, entry, onOpenChange() {}, onPromoted() {},
+    onRefreshEntry: async () => ({ ...latest }),
+  }));
+  t.after(() => view.unmount());
+  fireEvent.change(view.getByLabelText("成员身份（必填）"), { target: { value: "honorary" } });
+  fireEvent.change(view.getByLabelText("定级/入选理由"), { target: { value: "首次定级" } });
+  fireEvent.click(view.getByText("确认定级"));
+  fireEvent.click(await view.findByText("读取最新版本并核对"));
+  fireEvent.click(await view.findByText("选择纠正录入错误"));
+  fireEvent.change(view.getByLabelText("目标等级"), { target: { value: "1" } });
+  Object.assign(latest, { level: 3, revision: 2, canCorrectLevel: false });
+  fireEvent.click(view.getByText("确认纠正等级"));
+  fireEvent.click(await view.findByText("读取最新版本并核对"));
+  await view.findByText("rev.2");
+  assert.equal(Boolean(view.queryByText("确认正式调级")), false);
+  fireEvent.click(view.getByText(/改用正式调级/));
+  assert.equal(view.getByLabelText("目标等级").value, "");
+  assert.equal(view.getByLabelText("等级调整原因").value, "");
+  assert.equal(view.getByText("确认正式调级").disabled, true);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], ["PUT", { action: "correctLevel", toLevel: 1, expectedRevision: 1 }]);
 });

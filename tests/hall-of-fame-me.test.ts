@@ -166,6 +166,11 @@ test("W2 invited form displays read-only admin assignments, keeps consent unchec
     expectedRevision: 1,
   });
   assert.equal(validFirst.success, true);
+  const first = { ...validFirst.data, expectedRevision: 0 };
+  assert.equal(meHallOfFameFirstSubmissionSchema.safeParse(first).success, true);
+  for (const expectedRevision of [undefined, null, -1]) {
+    assert.equal(meHallOfFameFirstSubmissionSchema.safeParse({ ...first, expectedRevision }).success, false);
+  }
 });
 
 test("W2 candidate and legacy active views preserve compatibility and strip disallowed active fields", () => {
@@ -226,6 +231,8 @@ test("W2 candidate and legacy active views preserve compatibility and strip disa
   );
   assert.match(legacyActiveHtml, /历史正式成员档案补录说明/);
   assert.match(legacyActiveHtml, /编辑标签与简介/);
+  assert.doesNotMatch(legacyActiveHtml, /撤回展示|撤回资料/);
+  assert.match(legacyActiveHtml, /如需停止公开展示，请联系管理员/);
   assert.match(legacyActiveHtml, /申请修改名人堂展示照片/);
 
   // 正式 active 兼容编辑 schema 会剥离 level、photoKey 等越权字段
@@ -285,6 +292,25 @@ test("W6 load errors render retry instead of an empty queue or application contr
   ));
   assert.match(emptyHtml, /暂无历史换照申请记录/);
   assert.match(emptyHtml, /提交更换照片申请/);
+});
+
+test("the latest photo decision wins after re-invitation and older reasons remain in history", () => {
+  const approvedThisRound = { ...syntheticMePhotoRequests[1], expectedRevision: 4 };
+  const rejectedBeforeReinvite = { ...syntheticMePhotoRequests[2], expectedRevision: 0,
+    rejectionReason: "上一轮合成照片驳回理由",
+  };
+  const html = renderToStaticMarkup(React.createElement(HallOfFamePhotoRequestSectionView, {
+    requests: [approvedThisRound, rejectedBeforeReinvite],
+    loading: false, loadError: null, canApply: true,
+    currentPortraitUrl: SYNTHETIC_PORTRAIT_THUMB_URL, photoRef: null,
+    uploadingPhoto: false, submitting: false, withdrawingId: null, actionError: null,
+    onPhotoChange: () => undefined, onUploadingChange: () => undefined,
+    onSubmit: () => undefined, onWithdraw: () => undefined, onRetryLoad: () => undefined,
+  }));
+  assert.doesNotMatch(html, /最近一次换照申请已被驳回/, "a new approval supersedes the previous invitation's rejection");
+  assert.match(html, /已通过/);
+  assert.match(html, /上一轮合成照片驳回理由/);
+  assert.equal(html.split("上一轮合成照片驳回理由").length - 1, 1);
 });
 
 test("W6 photo request normalization strips private/reviewer fields and renders pending, rejected, and normal states safely", () => {

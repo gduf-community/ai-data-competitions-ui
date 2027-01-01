@@ -137,6 +137,24 @@ export const HALL_OF_FAME_MILESTONE_TYPE_LABELS = {
   promoted: "等级调整",
 } as const;
 
+type Milestone = {
+  id: string;
+  eventType: keyof typeof HALL_OF_FAME_MILESTONE_TYPE_LABELS;
+  eventYear: number;
+};
+
+// 与公开列表的最早入选年一致。保留同年事件的服务端顺序，不把调级记作入选。
+export function firstInduction(milestones: readonly Milestone[] = []) {
+  return milestones.reduce<Milestone | undefined>((first, item) =>
+    item.eventType === "inducted" && (!first || item.eventYear < first.eventYear)
+      ? item : first, undefined);
+}
+
+export function milestoneLabel(item: Milestone, first: Milestone | undefined) {
+  if (item.eventType === "inducted" && item.id !== first?.id) return "再次入选";
+  return HALL_OF_FAME_MILESTONE_TYPE_LABELS[item.eventType];
+}
+
 export const HALL_OF_FAME_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const HALL_OF_FAME_PHOTO_ALLOWED_TYPES = [
   "image/jpeg",

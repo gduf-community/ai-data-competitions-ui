@@ -294,6 +294,8 @@ export function HallOfFamePhotoField({
           : caughtError instanceof Error && caughtError.message.trim()
             ? caughtError.message
             : "照片上传失败，请稍后重试";
+        releaseObjectUrl();
+        setLocalPreviewUrl(null);
         onChange(null);
         setUploadError(message);
         setCanRetry(Boolean(lastFileRef.current));
@@ -338,13 +340,13 @@ export function HallOfFamePhotoField({
     typeof rawExistingPreview === "string" &&
     rawExistingPreview.trim().length > 0;
   const safeFallbackUrl = sanitizeOwnerPortraitPreviewSrc(rawExistingPreview);
-  const candidatePreview = localPreviewUrl ?? safeFallbackUrl;
+  const candidatePreview = (uploading || value) && localPreviewUrl ? localPreviewUrl : safeFallbackUrl;
   const displayPreview =
     candidatePreview && failedPreviewSrc !== candidatePreview
       ? candidatePreview
       : null;
   const previewUnavailable =
-    !localPreviewUrl && hasRawExistingPreview && !displayPreview;
+    !value && !uploading && hasRawExistingPreview && !displayPreview;
   const combinedError = uploadError ?? error ?? null;
   const isInteractiveDisabled = disabled || uploading;
 
@@ -395,7 +397,7 @@ export function HallOfFamePhotoField({
             </div>
           ) : null}
 
-          {(value || localPreviewUrl) && !uploading && !disabled ? (
+          {value && !uploading && !disabled ? (
             <button
               type="button"
               onClick={handleClear}
@@ -453,7 +455,7 @@ export function HallOfFamePhotoField({
               </Button>
             ) : null}
 
-            {(value || localPreviewUrl) && !uploading && !disabled ? (
+            {value && !uploading && !disabled ? (
               <Button
                 type="button"
                 variant="ghost"

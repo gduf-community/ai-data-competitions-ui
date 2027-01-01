@@ -120,10 +120,9 @@ export function HallOfFamePhotoRequestSectionView({
 }: HallOfFamePhotoRequestSectionViewProps) {
   const pendingRequest =
     requests.find((item) => item.status === "pending") ?? null;
-  const latestRejected =
-    !pendingRequest
-      ? requests.find((item) => item.status === "rejected")
-      : null;
+  // The API returns newest requests first, including historical invitations.
+  const latestRequest = requests[0];
+  const latestRejected = latestRequest?.status === "rejected" ? latestRequest : null;
 
   return (
     <Card>
@@ -421,6 +420,7 @@ export function HallOfFamePhotoRequestSection({
     } catch (error) {
       if (error instanceof HttpRequestError) {
         if (error.status === 409) {
+          setPhotoRef(null);
           const msg =
             error.message ||
             "状态版本已变化或已有待审核申请，正在同步最新记录...";

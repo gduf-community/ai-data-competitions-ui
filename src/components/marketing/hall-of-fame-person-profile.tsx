@@ -8,7 +8,8 @@ import {
   getHallOfFameLevelHref,
   getHallOfFameLevelMeta,
   HALL_OF_FAME_MEMBER_STATUS_LABELS,
-  HALL_OF_FAME_MILESTONE_TYPE_LABELS,
+  firstInduction,
+  milestoneLabel,
   sanitizePublicPortraitSrc,
 } from "@/lib/hall-of-fame";
 
@@ -26,7 +27,8 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
     entry.displayCollege ?? profile.college,
     entry.displayMajor ?? profile.major,
   ].filter(Boolean).join(" · ");
-  const inductionYear = entry.milestones?.find((item) => item.eventType === "inducted")?.eventYear
+  const first = firstInduction(entry.milestones);
+  const inductionYear = first?.eventYear
     ?? entry.inductionYear
     ?? null;
 
@@ -64,7 +66,7 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
           </div>
           {inductionYear && (
             <dl className="flex min-w-0 flex-col-reverse gap-1 rounded-2xl bg-secondary px-4 py-3 dark:bg-secondary">
-              <dt className="text-sm text-muted-foreground">入选年份</dt>
+              <dt className="text-sm text-muted-foreground">首次入选年份</dt>
               <dd className="text-2xl font-semibold text-primary tabular-nums dark:text-secondary-foreground">{inductionYear}</dd>
             </dl>
           )}
@@ -100,13 +102,13 @@ export function HallOfFamePersonProfile({ profile }: { profile: PublicProfile })
                 <Card className="h-full gap-0 rounded-2xl bg-card p-0">
                   <CardContent className="px-5 py-5">
                     <p className="text-sm font-semibold">
-                      {HALL_OF_FAME_MILESTONE_TYPE_LABELS[milestone.eventType]}
+                      {milestoneLabel(milestone, first)}
                       {milestone.eventType === "promoted"
                         ? `：${getHallOfFameLevelMeta(milestone.fromLevel!).name} → ${getHallOfFameLevelMeta(milestone.toLevel).name}`
                         : `：${getHallOfFameLevelMeta(milestone.toLevel).name}`}
                     </p>
                     <p className="mt-1 text-sm tabular-nums text-muted-foreground">
-                      成绩 {milestone.achievementYear} 年 · 事件 {milestone.eventYear} 年
+                      成绩 {milestone.achievementYear} 年 · {milestone.eventType === "promoted" ? "调级" : "入选"} {milestone.eventYear} 年
                     </p>
                     <p className="mt-3 whitespace-pre-wrap break-words text-base leading-7">
                       {milestone.reason}
