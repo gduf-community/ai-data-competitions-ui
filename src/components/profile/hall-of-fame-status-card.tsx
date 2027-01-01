@@ -209,6 +209,7 @@ function HallOfFameFirstSubmissionForm({
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [conflicted, setConflicted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState(
@@ -238,6 +239,29 @@ function HallOfFameFirstSubmissionForm({
         entry.photoStatus === "pending" ||
         entry.pendingPortraitPreviewUrl,
     );
+
+  if (conflicted || entry.revision == null) {
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-6">
+          <p role="alert" className="text-sm">
+            当前页面的资料版本已失效。请刷新后重新核对照片并确认公开同意。
+          </p>
+          <Button type="button" variant="outline" onClick={onRefresh}>刷新资料</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  function handleConflict(error: unknown) {
+    if (!(error instanceof HttpRequestError) || error.status !== 409) return false;
+    setConflicted(true);
+    setPhotoRef(null);
+    setPublicConsent(false);
+    toast.error("资料已变化，这次提交未生效。请核对最新资料和照片后重新确认。");
+    onRefresh();
+    return true;
+  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -280,10 +304,12 @@ function HallOfFameFirstSubmissionForm({
         onRefresh();
         onCancel?.();
       } catch (error) {
+        if (handleConflict(error)) return;
         if (error instanceof HttpRequestError && error.status === 400) {
           const msg = error.message || "提交资料校验失败，请核对后重试";
           if (/照片|photo/i.test(msg)) {
             setPhotoRef(null);
+            setPublicConsent(false);
           }
           setSubmitError(msg);
           toast.error(msg);
@@ -329,6 +355,7 @@ function HallOfFameFirstSubmissionForm({
       onRefresh();
       onCancel?.();
     } catch (error) {
+      if (handleConflict(error)) return;
       const msg = readPutErrorMessage(error, "保存失败，请稍后重试");
       setSubmitError(msg);
       toast.error(msg);
@@ -441,6 +468,7 @@ function HallOfFameFirstSubmissionForm({
             }
             onChange={(next) => {
               setPhotoRef(next);
+              setPublicConsent(false);
               if (next) setSubmitError(null);
             }}
             onUploadingChange={setUploadingPhoto}
@@ -462,7 +490,7 @@ function HallOfFameFirstSubmissionForm({
                 setPublicConsent(checked === true);
                 if (checked === true) setSubmitError(null);
               }}
-              disabled={submitting}
+              disabled={submitting || uploadingPhoto}
             />
             <Label
               htmlFor="hof-public-consent"
@@ -730,6 +758,7 @@ export function HallOfFameStatusCardView({
         </Card>
         <PhotoRejectionAlert entry={entry} />
         <HallOfFameFirstSubmissionForm
+          key={`${entry.id}:${entry.revision}`}
           entry={entry}
           userName={userName}
           userSnapshot={userSnapshot}
@@ -744,6 +773,7 @@ export function HallOfFameStatusCardView({
     if (editing) {
       return (
         <HallOfFameFirstSubmissionForm
+          key={`${entry.id}:${entry.revision}`}
           entry={entry}
           userName={userName}
           userSnapshot={userSnapshot}
@@ -974,6 +1004,7 @@ export function HallOfFameStatusCardView({
 
       {photoRequestSlot ?? (
         <HallOfFamePhotoRequestSection
+          key={`${entry.id}:${entry.revision}`}
           entryRevision={entry.revision ?? 0}
           currentPortraitUrl={safePortraitUrl}
         />

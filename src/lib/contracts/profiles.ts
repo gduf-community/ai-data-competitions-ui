@@ -345,7 +345,7 @@ export const meHallOfFameFirstSubmissionSchema = z.object({
   publicConsent: z.literal(true, {
     message: "请勾选同意公开展示你的名人堂资料与照片",
   }),
-  expectedRevision: hallOfFameRevisionSchema.optional(),
+  expectedRevision: hallOfFameRevisionSchema,
 });
 export type MeHallOfFameFirstSubmission = z.infer<
   typeof meHallOfFameFirstSubmissionSchema

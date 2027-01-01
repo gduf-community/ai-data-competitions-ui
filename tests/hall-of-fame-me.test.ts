@@ -166,6 +166,11 @@ test("W2 invited form displays read-only admin assignments, keeps consent unchec
     expectedRevision: 1,
   });
   assert.equal(validFirst.success, true);
+  const first = { ...validFirst.data, expectedRevision: 0 };
+  assert.equal(meHallOfFameFirstSubmissionSchema.safeParse(first).success, true);
+  for (const expectedRevision of [undefined, null, -1]) {
+    assert.equal(meHallOfFameFirstSubmissionSchema.safeParse({ ...first, expectedRevision }).success, false);
+  }
 });
 
 test("W2 candidate and legacy active views preserve compatibility and strip disallowed active fields", () => {

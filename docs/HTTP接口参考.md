@@ -198,7 +198,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | POST `/api/me/experience-posts` | 当前自助创建入口停用 | 403；管理员邀请草稿；`/me/experiences/new` 实际重定向到列表 |
 | GET / PUT / DELETE `/api/me/experience-posts/[id]` | PUT `{title?,content?,awardLevel?}` | GET/PUT `{data}`；DELETE `{success:true}` |
 | POST `/api/me/experience-posts/[id]/submit`、`/withdraw`、`/offline` | 对应文章动作 | 沿现有服务端状态校验，成功后刷新 |
-| GET / POST / PUT / DELETE `/api/me/hall-of-fame` | 首次 `invited`/`candidate` PUT 传展示快照（`displayName/displayGrade/displayCollege/displayMajor`）、`tag/bio`、`photoKey/photoThumbKey`、`publicConsent: true` 与可选 `expectedRevision`；`active` 仅允许 `{tag, bio, expectedRevision?}` | GET `{entry}` 可为 null；POST 403；PUT 推进至 `candidate`（待审未公开）。DELETE 仅用于未公开邀请，必须发送 JSON `{expectedRevision}`（含 0），成功返回 `{success:true}`。409 后刷新并由本人重新确认。本人撤回后不可通过管理员重邀流程恢复，已公开成员需联系管理员隐藏档案 |
+| GET / POST / PUT / DELETE `/api/me/hall-of-fame` | 首次 `invited`/`candidate` PUT 传展示快照（`displayName/displayGrade/displayCollege/displayMajor`）、`tag/bio`、`photoKey/photoThumbKey`、`publicConsent: true` 与必填的页面版本 `expectedRevision`（含 0，缺失或 null 返回 400）。选新照片后须重新勾选公开同意，409 时清除本次草稿并刷新，不自动重试。`active` 仅允许 `{tag, bio, expectedRevision?}` | GET `{entry}` 可为 null；POST 403；PUT 推进至 `candidate`（待审未公开）。DELETE 仅用于未公开邀请，必须发送 JSON `{expectedRevision}`（含 0），成功返回 `{success:true}`。409 后刷新并由本人重新确认。本人撤回后不可通过管理员重邀流程恢复，已公开成员需联系管理员隐藏档案 |
 | GET / POST `/api/me/hall-of-fame/photo-requests` | POST `{photoKey,photoThumbKey?,expectedRevision}` | GET `{requests,currentRevision?,permissions?}`（仅会话本人，不含审核人/私有 key）；POST 201 创建待审申请，待审存在或版本冲突 409 |
 | DELETE `/api/me/hall-of-fame/photo-requests/[id]` | 本人 `pending` 申请 ID（UUID） | 204/200 空或确认体；若与审批竞争返回 409 时重拉服务端终态并刷新页面 |
 | GET / POST `/api/me/notices/read` | POST `{noticeIds:UUID[],expectedUserId?:UUID}`，1–100个通知；条件身份错配409无写 | GET `{noticeIds,userId}`，仅合并同身份快照；POST `{success:true}`；匿名不请求本人已读、不写 |
@@ -312,7 +312,7 @@ API 路径和方法从 [API 仓库](https://github.com/gduf-community/competitio
 | --- | --- | --- |
 | GET/HEAD `/api/portal/assets` | `key`、64 位小写 hex `version`，可选 `check=1` | 默认文件字节；check 返回 `{version}`；当前资格/版本失效 404，格式不符 415；按源站 Cache-Control 重新验证 |
 | GET/HEAD `/api/uploads` | 单个 `key` | 历史/私有素材按 API 规则读取；public BFF 仅接受规范公开候选路径及唯一 key 参数 |
-| POST `/api/uploads` | multipart `scope,files`，按范围带 `competitionId` 或 `clubSlug`；旧 clubId 仅兼容且不得与 slug 冲突 | 201 `{files:[{publicUrl,...}]}` 或 `{files:[{photoKey,photoThumbKey?,previewUrl?}]}`；scope 为 notice/competition/avatar/club/`hall_portrait`，其中 `hall_portrait`（PNG/JPEG/WebP，前端 5 MiB 预校验）仅存私有待审草稿，不替换公开图或 `users.image` |
+| POST `/api/uploads` | multipart `scope,files`，按范围带 `competitionId` 或 `clubSlug`；旧 clubId 仅兼容且不得与 slug 冲突 | 201 `{files:[{publicUrl,...}]}` 或 `{files:[{photoKey,photoThumbKey?,previewUrl?}]}`；scope 为 notice/competition/avatar/club/`hall_portrait`，其中 `hall_portrait`（PNG/JPEG/WebP，前端 5 MiB 预校验）仅暂存本人私有草稿。提交资料或明确提交换照申请后才送审，单独上传不改变待审照片、公开图或 `users.image` |
 | GET/HEAD `/api/competitions/[id]/official-link` | 比赛 ID | 公开官网跳转，按响应 Location 导航，不解析 JSON |
 | GET/HEAD `/api/notices/[id]/open` | 通知 ID | 通知目标跳转，按 Location 导航 |
 

@@ -420,6 +420,7 @@ export function HallOfFamePhotoRequestSection({
     } catch (error) {
       if (error instanceof HttpRequestError) {
         if (error.status === 409) {
+          setPhotoRef(null);
           const msg =
             error.message ||
             "状态版本已变化或已有待审核申请，正在同步最新记录...";
