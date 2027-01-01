@@ -312,7 +312,6 @@ export const meHallOfFameEntrySchema = z.object({
   displayGrade: z.string().nullable().optional(),
   displayCollege: z.string().nullable().optional(),
   displayMajor: z.string().nullable().optional(),
-  memberNumber: z.string().nullable().optional(),
   awardProject: z.string().nullable().optional(),
   tag: z.string(),
   bio: z.string(),
@@ -326,6 +325,7 @@ export const meHallOfFameEntrySchema = z.object({
   portraitUrl: z.string().nullable().optional(),
   portraitThumbUrl: z.string().nullable().optional(),
   pendingPortraitPreviewUrl: z.string().nullable().optional(),
+  currentPhotoRequestId: z.uuid().optional(),
   hasPortrait: z.boolean().optional(),
   publicConsentAt: z.string().nullable().optional(),
   revision: hallOfFameRevisionSchema.optional(),
@@ -350,6 +350,11 @@ export const meHallOfFameFirstSubmissionSchema = z.object({
 export type MeHallOfFameFirstSubmission = z.infer<
   typeof meHallOfFameFirstSubmissionSchema
 >;
+
+export const meHallOfFameCandidateUpdateSchema = meHallOfFameFirstSubmissionSchema
+  .omit({ photoKey: true, photoThumbKey: true })
+  .extend({ keepPhotoRequestId: z.uuid() })
+  .strict();
 
 export const meHallOfFameActiveUpdateSchema = z.object({
   tag: z.string().trim().min(1, "请填写你的竞赛标签").max(120),

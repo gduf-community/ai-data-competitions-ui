@@ -61,7 +61,9 @@ export function HallOfFamePromoteDialog({
   const targets = getAllowedPromotionTargets(fromLevel);
   const currentYear = new Date().getFullYear();
 
-  const [recordChange, setRecordChange] = useState(fromLevel !== null && !entry?.canCorrectLevel);
+  const [operation, setOperation] = useState<"initial" | "correct" | "promote" | "choose">(
+    fromLevel === null ? "initial" : entry?.canCorrectLevel ? "correct" : "promote",
+  );
   const [toLevel, setToLevel] = useState<string>(
     entry?.canCorrectLevel ? "" : targets[0] ? String(targets[0]) : "",
   );
@@ -78,7 +80,6 @@ export function HallOfFamePromoteDialog({
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [conflictEntry, setConflictEntry] =
     useState<AdminHallOfFameEntry | null>(null);
-  const [chooseAfterGrading, setChooseAfterGrading] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
 
   if (!entry) {
@@ -89,9 +90,11 @@ export function HallOfFamePromoteDialog({
   const displayName = resolveAdminEntryDisplayName(effectiveEntry);
   const activeRevision = effectiveEntry.revision;
   const effectiveFromLevel = effectiveEntry.level ?? null;
-  const correcting = effectiveEntry.canCorrectLevel && !recordChange;
-  const correctionUnavailable = effectiveFromLevel !== null && !effectiveEntry.canCorrectLevel &&
-    !recordChange && effectiveEntry.status !== "hidden";
+  const chooseAfterGrading = operation === "choose" ||
+    (operation === "initial" && effectiveFromLevel !== null);
+  const correcting = operation === "correct";
+  const correctionUnavailable = correcting && !effectiveEntry.canCorrectLevel &&
+    effectiveEntry.status !== "hidden";
   const effectiveTargets = effectiveEntry.status === "hidden"
     ? []
     : getAllowedPromotionTargets(effectiveFromLevel);
@@ -163,7 +166,7 @@ export function HallOfFamePromoteDialog({
       const latest = await onRefreshEntry(entry.id);
       if (latest) {
         if (effectiveFromLevel === null && latest.level != null && latest.status !== "hidden") {
-          setChooseAfterGrading(true);
+          setOperation("choose");
           setAchievementYear(String(currentYear));
           setEventYear(String(currentYear));
           setReason("");
@@ -275,18 +278,12 @@ export function HallOfFamePromoteDialog({
           {chooseAfterGrading ? (
             <div className="flex flex-wrap gap-2">
               {effectiveEntry.canCorrectLevel && (
-                <Button type="button" variant="outline" onClick={() => {
-                  setRecordChange(false);
-                  setChooseAfterGrading(false);
-                }}>选择纠正录入错误</Button>
+                <Button type="button" variant="outline" onClick={() => setOperation("correct")}>选择纠正录入错误</Button>
               )}
-              <Button type="button" variant="outline" onClick={() => {
-                setRecordChange(true);
-                setChooseAfterGrading(false);
-              }}>选择正式调级</Button>
+              <Button type="button" variant="outline" onClick={() => setOperation("promote")}>选择正式调级</Button>
             </div>
           ) : correctionUnavailable ? (
-            <Button type="button" variant="outline" onClick={() => setRecordChange(true)}>
+            <Button type="button" variant="outline" onClick={() => setOperation("promote")}>
               改用正式调级（新增履历）
             </Button>
           ) : effectiveTargets.length === 0 ? (
@@ -299,11 +296,11 @@ export function HallOfFamePromoteDialog({
                 <fieldset disabled={submitting || refreshing || hasConflict} className="space-y-1 text-sm">
                   <legend className="font-medium">调整方式</legend>
                   <label className="flex min-h-11 items-center gap-2">
-                    <input type="radio" name="level-mode" checked={!recordChange} onChange={() => setRecordChange(false)} />
+                    <input type="radio" name="level-mode" checked={correcting} onChange={() => setOperation("correct")} />
                     纠正录入错误（保留入选年份和理由）
                   </label>
                   <label className="flex min-h-11 items-center gap-2">
-                    <input type="radio" name="level-mode" checked={recordChange} onChange={() => setRecordChange(true)} />
+                    <input type="radio" name="level-mode" checked={operation === "promote"} onChange={() => setOperation("promote")} />
                     正式调级（新增一条履历）
                   </label>
                 </fieldset>

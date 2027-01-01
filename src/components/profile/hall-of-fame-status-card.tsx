@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   meHallOfFameActiveUpdateSchema,
+  meHallOfFameCandidateUpdateSchema,
   meHallOfFameFirstSubmissionSchema,
   type MeHallOfFameEntry,
 } from "@/lib/contracts/profiles";
@@ -161,10 +162,6 @@ function AdminAssignedSummary({ entry }: { entry: MeHallOfFameEntry }) {
         <p className="font-medium">{statusLabel}</p>
       </div>
       <div>
-        <span className="text-xs text-muted-foreground">学生编号</span>
-        <p className="break-words font-medium">{entry.memberNumber || "待管理员补充"}</p>
-      </div>
-      <div>
         <span className="text-xs text-muted-foreground">获奖项目</span>
         <p className="break-words font-medium">{entry.awardProject || "待管理员补充"}</p>
       </div>
@@ -175,7 +172,7 @@ function AdminAssignedSummary({ entry }: { entry: MeHallOfFameEntry }) {
         </p>
       </div>
       <div>
-        <span className="text-xs text-muted-foreground">入选年份</span>
+        <span className="text-xs text-muted-foreground">本轮入选年份</span>
         <p className="font-medium">
           {entry.eventYear ? `${entry.eventYear} 年` : "待补充"}
         </p>
@@ -227,18 +224,13 @@ function HallOfFameFirstSubmissionForm({
   const [tag, setTag] = useState(entry.tag ?? "");
   const [bio, setBio] = useState(entry.bio ?? "");
   const [photoRef, setPhotoRef] = useState<HallPortraitUploadRef | null>(null);
-  const [publicConsent, setPublicConsent] = useState<boolean>(
-    mode === "candidate" ? Boolean(entry.publicConsentAt) : false,
-  );
-
-  const hasExistingCandidatePortrait =
+  const [publicConsent, setPublicConsent] = useState(false);
+  const keepPhotoRequestId =
     mode === "candidate" &&
-    entry.photoReviewStatus !== "rejected" &&
-    Boolean(
-      entry.hasPortrait ||
-        entry.photoStatus === "pending" ||
-        entry.pendingPortraitPreviewUrl,
-    );
+    (entry.photoReviewStatus === "pending" || entry.photoReviewStatus === "approved") &&
+    sanitizeOwnerPortraitPreviewSrc(entry.pendingPortraitPreviewUrl)
+      ? entry.currentPhotoRequestId
+      : undefined;
 
   if (conflicted || entry.revision == null) {
     return (
@@ -269,77 +261,19 @@ function HallOfFameFirstSubmissionForm({
 
     setSubmitError(null);
 
-    if (photoRef || !hasExistingCandidatePortrait) {
-      const parsed = meHallOfFameFirstSubmissionSchema.safeParse({
-        displayName,
-        displayGrade,
-        displayCollege,
-        displayMajor,
-        tag,
-        bio,
-        photoKey: photoRef?.photoKey ?? "",
-        photoThumbKey: photoRef?.photoThumbKey ?? null,
-        publicConsent,
-        expectedRevision: entry.revision,
-      });
-
-      if (!parsed.success) {
-        const message = zodMessage(parsed.error);
-        setSubmitError(message);
-        toast.error(message);
-        return;
-      }
-
-      setSubmitting(true);
-      try {
-        await requestJSON<unknown>("/api/me/hall-of-fame", {
-          method: "PUT",
-          json: parsed.data,
+    const profile = {
+      displayName, displayGrade, displayCollege, displayMajor, tag, bio,
+      publicConsent, expectedRevision: entry.revision,
+    };
+    const parsed = !photoRef && keepPhotoRequestId
+      ? meHallOfFameCandidateUpdateSchema.safeParse({ ...profile, keepPhotoRequestId })
+      : meHallOfFameFirstSubmissionSchema.safeParse({
+          ...profile,
+          photoKey: photoRef?.photoKey ?? "",
+          photoThumbKey: photoRef?.photoThumbKey ?? null,
         });
-        toast.success(
-          mode === "invited"
-            ? "资料已提交，等待超级管理员审核（审核通过前不会公开展示）"
-            : "待审核资料已更新，请继续等待管理员审核",
-        );
-        onRefresh();
-        onCancel?.();
-      } catch (error) {
-        if (handleConflict(error)) return;
-        if (error instanceof HttpRequestError && error.status === 400) {
-          const msg = error.message || "提交资料校验失败，请核对后重试";
-          if (/照片|photo/i.test(msg)) {
-            setPhotoRef(null);
-            setPublicConsent(false);
-          }
-          setSubmitError(msg);
-          toast.error(msg);
-        } else {
-          const msg = readPutErrorMessage(error, "提交失败，请稍后重试");
-          setSubmitError(msg);
-          toast.error(msg);
-        }
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    // candidate 修订文本但沿用服务端已有待审照片
-    const textOnlyCheck = meHallOfFameFirstSubmissionSchema
-      .omit({ photoKey: true, photoThumbKey: true })
-      .safeParse({
-        displayName,
-        displayGrade,
-        displayCollege,
-        displayMajor,
-        tag,
-        bio,
-        publicConsent,
-        expectedRevision: entry.revision,
-      });
-
-    if (!textOnlyCheck.success) {
-      const message = zodMessage(textOnlyCheck.error);
+    if (!parsed.success) {
+      const message = zodMessage(parsed.error);
       setSubmitError(message);
       toast.error(message);
       return;
@@ -349,16 +283,20 @@ function HallOfFameFirstSubmissionForm({
     try {
       await requestJSON<unknown>("/api/me/hall-of-fame", {
         method: "PUT",
-        json: textOnlyCheck.data,
+        json: parsed.data,
       });
-      toast.success("待审核资料已更新");
+      toast.success(mode === "invited" ? "资料已提交，审核通过前不会公开展示" : "待审核资料已更新");
       onRefresh();
       onCancel?.();
     } catch (error) {
       if (handleConflict(error)) return;
-      const msg = readPutErrorMessage(error, "保存失败，请稍后重试");
-      setSubmitError(msg);
-      toast.error(msg);
+      const message = readPutErrorMessage(error, "保存失败，请稍后重试");
+      if (error instanceof HttpRequestError && error.status === 400 && /照片|photo/i.test(message)) {
+        setPhotoRef(null);
+        setPublicConsent(false);
+      }
+      setSubmitError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -458,14 +396,7 @@ function HallOfFameFirstSubmissionForm({
 
           <HallOfFamePhotoField
             value={photoRef}
-            existingPreviewUrl={
-              hasExistingCandidatePortrait
-                ? entry.pendingPortraitPreviewUrl ??
-                  entry.portraitThumbUrl ??
-                  entry.portraitUrl ??
-                  null
-                : null
-            }
+            existingPreviewUrl={keepPhotoRequestId ? entry.pendingPortraitPreviewUrl : null}
             onChange={(next) => {
               setPhotoRef(next);
               setPublicConsent(false);
@@ -476,8 +407,8 @@ function HallOfFameFirstSubmissionForm({
             inputId="hof-first-photo-input"
             label={mode === "invited" ? "本人展示照片（必填）" : "更新待审核展示照片"}
             helperText={
-              hasExistingCandidatePortrait
-                ? "你已上传待审核照片；如需更换可重新选择上传，否则将沿用当前待审照片。"
+              keepPhotoRequestId
+                ? "只改文字会保留当前照片和审核进度。更换照片后需要重新审核。"
                 : "请上传清晰的 JPG / PNG / WebP 正面照片（最大 5MB）。上传成功不代表已提交或公开，也不会修改账号头像。"
             }
           />
@@ -773,7 +704,7 @@ export function HallOfFameStatusCardView({
     if (editing) {
       return (
         <HallOfFameFirstSubmissionForm
-          key={`${entry.id}:${entry.revision}`}
+          key={`${entry.id}:${entry.revision}:${entry.currentPhotoRequestId}:${entry.photoReviewStatus}`}
           entry={entry}
           userName={userName}
           userSnapshot={userSnapshot}

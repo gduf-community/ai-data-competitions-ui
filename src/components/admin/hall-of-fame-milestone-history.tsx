@@ -3,7 +3,7 @@ import { Calendar, History } from "lucide-react";
 import { formatAdminHallOfFameLevelLabel } from "@/components/admin/hall-of-fame-helpers";
 import { Badge } from "@/components/ui/badge";
 import type { AdminHallOfFameMilestone } from "@/lib/contracts/profiles";
-import { HALL_OF_FAME_MILESTONE_TYPE_LABELS } from "@/lib/hall-of-fame";
+import { firstInduction, milestoneLabel } from "@/lib/hall-of-fame";
 
 function formatAdminMilestoneTransition(
   item: AdminHallOfFameMilestone,
@@ -23,6 +23,7 @@ export function AdminHallOfFameMilestoneHistory({
   milestones?: AdminHallOfFameMilestone[];
   title?: string;
 }) {
+  const first = firstInduction(milestones);
   return (
     <div className="space-y-2 rounded-md border bg-muted/20 p-3 text-xs">
       <div className="flex items-center justify-between gap-2 font-medium text-foreground">
@@ -50,7 +51,7 @@ export function AdminHallOfFameMilestoneHistory({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="outline" className="text-[11px]">
-                      {HALL_OF_FAME_MILESTONE_TYPE_LABELS[item.eventType]}
+                      {milestoneLabel(item, first)}
                     </Badge>
                     <span className="font-medium text-foreground">
                       {formatAdminMilestoneTransition(item)}

@@ -96,25 +96,43 @@ async function verify(browser, origin, scenario, output) {
   };
   admin.on("dialog", dialog => dialog.accept());
   await admin.goto(origin + "/admin/hall-of-fame");
+  const dialog = admin.getByRole("dialog");
+  const crossYear = scenario === "stale";
+  if (crossYear) {
+    await button(admin, "调整等级").click();
+    await dialog.getByLabel(/正式调级/).check();
+    await admin.locator("#hof-promote-target").selectOption("2");
+    await admin.locator("#hof-promote-achievement-year").fill("2024");
+    await admin.locator("#hof-promote-event-year").fill("2025");
+    await admin.locator("#hof-promote-reason").fill("合成竞赛调级");
+    await change(admin, "确认正式调级", "POST", entryUrl + "/milestones", 201);
+    await dialog.waitFor({ state: "hidden" });
+    await admin.reload();
+  }
   await change(admin, "撤回邀请", "DELETE", entryUrl, 200);
   await button(admin, "重新邀请").click();
-  const dialog = admin.getByRole("dialog");
   await dialog.getByRole("checkbox").check();
+  await admin.locator("#hof-invite-achievement-year").fill("2025");
+  await admin.locator("#hof-invite-event-year").fill("2026");
   await admin.locator("#hof-invite-reason").fill("合成账号重新邀请");
   await change(admin, "确认重新邀请", "PUT", entryUrl, 200);
   await dialog.waitFor({ state: "hidden" });
-  assert.equal((await own()).revision, 2);
+  const revision = crossYear ? 3 : 2;
+  const reinvited = await own();
+  assert.deepEqual([reinvited.revision, reinvited.eventYear, reinvited.inductionReason],
+    [revision, 2026, "合成账号重新邀请"]);
 
   const current = await old.context().newPage();
   watch(current);
   await current.goto(origin + "/me/hall-of-fame");
+  assert.match(await current.getByText("本轮入选年份").locator("..").innerText(), /2026 年/);
   const a = await choose(current, "A", "#185ea6");
   assert.equal(await pending(), undefined);
   await current.locator("#hof-public-consent").click();
   const first = await change(current, "提交资料进入审核", "PUT", ownPath, 200);
-  assert.deepEqual([first.expectedRevision, first.photoKey, first.publicConsent], [2, a.photoKey, true]);
+  assert.deepEqual([first.expectedRevision, first.photoKey, first.publicConsent], [revision, a.photoKey, true]);
   const row = await pending();
-  assert.equal(row.expectedRevision, 3);
+  assert.equal(row.expectedRevision, revision + 1);
   const original = await bytes(current, "/api/uploads?key=" + encodeURIComponent(a.photoKey));
   const thumb = await bytes(current, a.previewUrl);
   const writes = [];
@@ -146,6 +164,35 @@ async function verify(browser, origin, scenario, output) {
   assert.ok((await bytes(admin, row.previewUrl)).equals(thumb));
   await current.reload();
   assert.equal(await current.getByAltText(/待审照片预览/).getAttribute("src"), a.previewUrl);
+  const editBio = async (status, expectedRevision) => {
+    await button(current, "修改待审资料").click();
+    const consent = current.locator("#hof-public-consent");
+    assert.equal(await consent.getAttribute("aria-checked"), "false");
+    const bio = "合成资料修订 " + expectedRevision;
+    await current.locator("#hof-bio").fill(bio);
+    if (status === "pending") {
+      await current.locator("form img").evaluate(img => img.decode());
+      const viewport = current.viewportSize();
+      await current.setViewportSize({ width: 1280, height: 1600 });
+      await current.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await current.locator('[data-slot="card"]').filter({ has: consent }).last().screenshot({
+        path: join(output, "candidate.png"), animations: "disabled",
+      });
+      await current.setViewportSize(viewport);
+    }
+    await consent.click();
+    const edit = await change(current, "保存待审资料", "PUT", ownPath, 200);
+    assert.deepEqual([edit.expectedRevision, edit.keepPhotoRequestId, edit.publicConsent], [expectedRevision, row.id, true]);
+    assert.ok(!("photoKey" in edit || "photoThumbKey" in edit));
+    await current.getByText(bio, { exact: true }).waitFor();
+    const updated = await own();
+    assert.deepEqual([updated.bio, updated.revision, updated.currentPhotoRequestId, updated.photoReviewStatus,
+      updated.pendingPortraitPreviewUrl], [bio, expectedRevision + 1, row.id, status, a.previewUrl]);
+  };
+  if (scenario === "stale") {
+    await editBio("pending", revision + 1);
+    assert.equal((await pending()).id, row.id);
+  }
   await admin.getByRole("tab", { name: /照片申请/ }).click();
   await button(admin, "对比审核").click();
   const review = dialog.locator('img[alt*="申请替换"]');
@@ -154,16 +201,27 @@ async function verify(browser, origin, scenario, output) {
   await dialog.screenshot({ path: join(output, "review-A.png"), animations: "disabled" });
   await change(admin, "通过照片", "POST", queue + "/" + row.id + "/review", 200);
   await dialog.waitFor({ state: "hidden" });
+  if (scenario === "stale") {
+    await current.reload();
+    await editBio("approved", revision + 2);
+  }
   await admin.reload();
   await change(admin, "通过并发布", "PUT", entryUrl, 200);
   const visitor = await browser.newPage();
   watch(visitor);
   await visitor.goto(origin + "/hall-of-fame/people/" + row.userId);
   await visitor.getByText("本地验收成员", { exact: true }).first().waitFor();
+  const firstYear = visitor.getByText("首次入选年份", { exact: true }).locator("..");
+  assert.match(await firstYear.innerText(), crossYear ? /2024/ : /2026/);
+  if (crossYear) {
+    const history = visitor.getByRole("list").filter({ hasText: "合成竞赛调级" });
+    assert.match(await history.innerText(), /首次入选.*2024.*等级调整.*2025.*再次入选.*2026/s);
+  }
   const published = visitor.locator('img[src*="/api/portal/assets"]').first();
   await published.evaluate(img => img.decode());
   const image = await bytes(visitor, await published.getAttribute("src"));
   assert.ok(image.equals(original) || image.equals(thumb));
+  await visitor.setViewportSize({ width: 1280, height: 900 });
   await visitor.screenshot({ path: join(output, "published-A.png"), animations: "disabled" });
   assert.deepEqual(writes, scenario === "close" ? [] : [0]);
   assert.deepEqual(errors, []);

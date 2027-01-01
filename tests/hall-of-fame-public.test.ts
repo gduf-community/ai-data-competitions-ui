@@ -4,6 +4,7 @@ import { test } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { AdminHallOfFameMilestoneHistory } from "../src/components/admin/hall-of-fame-milestone-history";
 import { HallOfFameLevelsOverview } from "../src/components/marketing/hall-of-fame-level-section";
 import { HallOfFameLevelDetailView } from "../src/components/marketing/hall-of-fame-member-card";
 import { HallOfFamePersonProfile } from "../src/components/marketing/hall-of-fame-person-profile";
@@ -425,4 +426,24 @@ test("F4 separates formal portraits from account avatars and limits avatar fallb
   );
   assert.doesNotMatch(legacyHiddenHtml, /<img\b/i);
   assert.doesNotMatch(legacyHiddenHtml, /统计与数学学院/);
+});
+
+test("reinvitation after promotion labels only the earliest induction as the first", () => {
+  const milestones = [
+    { id: "first", eventType: "inducted", fromLevel: null, toLevel: 3, achievementYear: 2023, eventYear: 2024, reason: "初次" },
+    { id: "change", eventType: "promoted", fromLevel: 3, toLevel: 2, achievementYear: 2024, eventYear: 2025, reason: "获奖" },
+    { id: "new", eventType: "inducted", fromLevel: null, toLevel: 1, achievementYear: 2025, eventYear: 2026, reason: "重邀" },
+  ] as const;
+  const profile = { ...syntheticPublicProfile, hallOfFame: { ...syntheticPublicProfile.hallOfFame, milestones: [...milestones] } };
+  const person = renderToStaticMarkup(React.createElement(HallOfFamePersonProfile, { profile }));
+  assert.match(person, /首次入选年份<\/dt><dd[^>]*>2024<\/dd>/);
+  for (const html of [
+    person,
+    renderToStaticMarkup(React.createElement(HallOfFameMilestoneList, { milestones: [...milestones] })),
+    renderToStaticMarkup(React.createElement(AdminHallOfFameMilestoneHistory, { milestones: [...milestones] })),
+  ]) {
+    assert.equal(html.match(/首次入选(?!年份)/g)?.length, 1);
+    assert.equal(html.match(/再次入选/g)?.length, 1);
+    assert.match(html, /首次入选.*2024.*等级调整.*2025.*再次入选.*2026/);
+  }
 });
